@@ -8516,3 +8516,198 @@ Wave-cost observations:
   hiding the skip variance.
 
 Full compact evidence is in `evidence/source-reupgrade-wave15a-20261231/`.
+## 2026-12-31 — Wave-16a source-level re-upgrade: `lib/rhashtable` (RCU resizable-hashtable concurrency lane)
+
+### Scope, inheritance assessment, and census result
+
+`kernel-rust/lib/rhashtable.c.rs` has been converted from the inherited
+object-level byte-exact transcription into a genuine source-level Rust
+implementation of the complete active Linux 7.3.7 x86-64 `lib/rhashtable.c`
+translation unit.  The inherited artifact was not trusted: it was preserved
+byte-for-byte as `pretranscription-rhashtable.c.rs`, the pristine upstream
+source was copied as `upstream-rhashtable.c`, and both oracle/Rust objects
+were disassembled before implementation.  The finished 3,037-line Rust
+translation implements the jhash/jhash2/fls helpers, parameter validation and
+rounding, bucket-table/nested-table allocation and teardown, insertion and
+duplicate-rhlist surgery, elasticity/grow/shrink rehash decisions, future-table
+attachment, tail-first migration, deferred irq/workqueue bounce, RCU freeing,
+walker enter/start/next/peek/stop/exit state, cross-table `next_key`, and the
+exported nested-cell helpers.  It contains no `rust_helper_*` edge, kernel C
+fallback, compatibility wrapper, dummy hash table, bytecode/ELF/machine-code
+payload, panic path, or object-level transcription blob.
+
+The semantic integrated census is now **271 genuine source-level
+implementation artifacts** (**265** production-only excluding the six KUnit
+framework units), **434 integrated explicit byte-exact transcription
+artifacts**, and unchanged residual classes totaling 726 integrated artifacts
+exactly.  The manifest has **436** remaining `byte-exact-transcription` rows;
+the paradigm-bearing split is **438 object-level / 288 source-level**.  Legacy
+tier accounting is 271 `source-level-genuine` plus the separate objpool
+composition row.  In the historical matrix's 171 non-test implementation
+rows the split is now **65 transcription-converted / 106 source-level**
+because `lib/rhashtable.c` was part of that population.
+
+The canonical artifact sha256 is
+`69aa7f8f9228137c476b427d3a1ecde1ffffcb9b1eb2e0198e43cf8f3edca98b`; the
+pre-upgrade transcription sha256 was
+`81788bd987c5c15a2d9036d4fe4d5b92dc16b3e95e0f588377029170368f1a83`
+(`oracle-and-pretranscription-hashes.txt`).  A byte-identical canonical copy
+is integrated as `lib/rhashtable_rust.rs` (`integrate-source-hashes.txt`).
+
+### Implementation and interface closure
+
+The conversion is a source-level implementation of upstream's exact state
+machines, not a wrapper around copied machine code.  Bucket words preserve the
+low-bit bitlock/nulls representation; insertion initializes successor links
+before bucket publication; duplicate rhlist insertion performs the upstream
+two-link surgery; resize publishes fully initialized future tables and nested
+pages with LOCKed qword cmpxchg; migration moves the tail of each chain first
+and intentionally permits upstream's transient duplicate-visibility window;
+walkers preserve slot/skip/list rewinding, `-EAGAIN` resize restart, peek
+rollback, and RCU-callback teardown discrimination; destruction walks the
+future chain and uses the upstream `irq_work_sync` then `cancel_work_sync`
+order.  Volatile single-copy accesses, compiler barriers, exact x86 interrupt
+save/restore, preempt-count RMW/thunk edges, LOCKed bitlock operations, and
+LOCKed `nelems` increments are explicit where they are part of the machine
+contract.  Mutexes, spinlocks, RCU callbacks, workqueues, allocation, and
+DEBUG_LIST validation remain the real kernel externs.
+
+The integrated undefined surface is the exact 23-symbol oracle surface with no
+extra/missing symbols and no shim contamination.  All nineteen oracle-local
+helper symbols are localized lowercase by the consumed
+`rust-localize/rhashtable_rust.list`.  Export metadata is exact: fifteen GPL
+records have identical ordered names, offsets, license/padding bytes, and
+relocation targets (`export-metadata-compare.txt`).  The static `rhnull.0`
+object is the same eight-byte `.bss` shape as the oracle.  Panic/rust-helper
+scans are empty.  The final localized `lib/rhashtable_rust.o` has sha256
+`dc0fc2de2073c5afa0623caad223bc9c38f32d61286c24e3457d3e885e6f8d7b`
+(`integrated-object-provenance.txt`).  The separately linked host validation
+object is preserved as `oracle-objects/rhashtable-rust-standalone.o` and is
+byte-identical to the standalone compile artifact.
+
+### Differential and memory-ordering evidence
+
+The host differential harness (`rhashtable_differential.c`,
+`run_rhashtable_differential.sh`) links the genuine Rust object and GCC oracle
+object separately with the same controlled x86-64 execution environment.  It
+reproduces allocation/cache behavior, mutex/spin/list-validation extern
+events, RCU/workqueue draining, random seeds, object identity canonicalization,
+nested page storage, and the exact kernel stack-alignment expectations.  The
+only host-only instruction rewriting is same-length NOP replacement of decoded
+privileged CLI/STI bytes in validation copies; implementation relocations and
+all locking/atomic/publication/resize/walker/teardown machine code remain the
+objects under test.
+
+The final oracle and Rust transcripts are byte-identical with sha256
+`65eb8e0e8d8570a7fb3ef941e060b128882731065bed9401886e97b338b3cecd`:
+**byte-identical 792-line transcripts, zero diff bytes, both executables rc 0**.
+Five consecutive repeated harness runs reproduced the same hash and verdict
+(`differential-summary.txt`, compressed transcript
+`differential-oracle.out.gz`).  The matrix covers hash/bit-scan vectors,
+initialization validation/rounding/min/max/custom-callback cases, insertion
+and duplicate detection, regular/rhlist walking, elasticity-collision same-size
+rehash, insertion into unmigrated future tables, collision-chain rehash
+saturation returning `-EBUSY` while migration is pending and post-migration
+retry success, grow-100 future insertion, allocation-failure `-ENOMEM`,
+max-size `-E2BIG`, cross-future `next_key`, automatic shrinking, nested-table
+fallback/migration/unnesting and stable 520-object shape hashes, walker
+detachment, multi-table `-EAGAIN` restart, walker validation restart,
+cancel-with-unmigrated-future teardown, exported nested level-two addressing,
+allocation liveness, callback/list/lock counters, and final preempt-count
+restoration.  Final matched counters are `mutex=17:20:20`, `spin=40:40`,
+`list=8:8`, `memcmp=14`, `custom=126:836`, `freecb=27`,
+`alloc=0:39:8`, `free=47`, `failures=0`, with zero live allocations.
+
+`memory-ordering-review.txt` adjudicates the bitlock acquire/release forms,
+nulls representation, insertion publication, tail-first migration, future_tbl
+and nested-page cmpxchg publication, volatile/compiler-barrier reader
+composition, `nelems` atomics, RCU lifetime, walker callback discrimination,
+mutex/spin/list ordering, workqueue teardown, and allocation initialization.
+It explicitly records the controlled-harness scope limit: the host matrix is
+deterministic and is not a formal weak-memory proof.
+
+### Representation and byteverify adjudication
+
+Strict byteverify was run as a representation classifier rather than the
+correctness gate (`byteverify.log`, `byteverify.json`).  The genuine port
+FAILs strict byte equality only for independently compiled representation
+classes: missing dead `.discard.addressable` metadata, `.text` 5,523 versus
+6,099 bytes, and 99 versus 135 relocations.  `byteverify-classification.txt`
+accounts for every class.  Export relocations are exactly 15/15 ordered
+matches; additional Rust text relocations are exact-name oracle-local helper
+calls that GCC folds into inlined or anonymous section-relative forms.  Live
+export metadata, `.bss` shape, the exact 23-symbol undefined interface,
+oracle-local bindings, and zero-helper contamination are the positive
+interface evidence.  The Rust object is genuinely independently compiled
+machine code, not a copied oracle payload.
+
+### Integrated build, boot, and stress validation
+
+The full localized kernel build completed rc 0 and produced bzImage sha256
+`90b5b66f72bf5eb3fa3f1874ad34a9dcf9bd2c47968a478b0edf29a7df2e6edb`
+(`kernel-build.log`, `integrated-object-provenance.txt`).  The standalone
+rhashtable compile is explicitly clean (`compile-rhashtable.log`).  The only
+visible integrated-build diagnostic is the known unrelated objtool
+`.ibt_endbr_seal` message.
+
+Final population boot validation passed with both initramfs markers, 88
+top-level KUnit suites, **651 pass / 0 fail / 7 skip / 658 total**, and zero
+panic, BUG, WARNING, Oops, not-ok, Call Trace, RIP, or general-protection
+patterns (`boot-final.audit`).  The upstream rhashtable selftest executed in
+the final image: four 50,000-key insert/traverse/delete rounds all reported
+`counted=50000, nelems=50000, entries=50000`; max-size enforcement passed;
+duplicate/rhlist checks ran; `Testing rhashtable_next_key: pass` appeared;
+concurrent access ran from 10 threads; 3,125 rhlist add/delete pairs and 3,125
+random rhlist operations completed; and the test ended with `Started 10
+threads, 0 failed, rhltable test returns 0`.
+
+Quick two-CPU stress validation passed rc 0 in 34 seconds
+(`stress-quick.audit`, `stress-quick.stress.log`): 11 tests started, 10 unique
+tests passed, four environment-dependent skips, zero failures, two activated
+CPUs, canonical 88/651/0/7/658 KUnit population, clean shutdown, and zero
+kernel-anomaly lines.
+
+The mandatory unshortened 240-second two-CPU soak passed rc 0 in 269 seconds
+end-to-end (`stress-soak-final.audit`, `stress-soak-final.stress.log`):
+mode=soak, two tests started and passed, zero failures, canonical 88/651/0/7
+KUnit population, clean shutdown, zero kernel-anomaly lines,
+`duration_s=240`, `elapsed_ms=240006`, errors=0, 16,112,465 mmap operations,
+1,742,684 file operations, 3,838,912 syscall operations, 6,767,800 scheduler
+increments, 57,398 forks, and 2,869 pipe rounds.
+
+### Scope caveats and cost observations
+
+Validation is x86-64 active-config plus oracle-co-linked exact-machine-code
+host evidence, final-image boot selftest evidence, quick SMP2 stress, and the
+mandatory SMP2 soak.  The active configuration has SMP, tree RCU, DEBUG_LIST,
+built-in TEST_RHASHTABLE, no lockdep/PROVE_LOCKING diagnostics, no allocation
+tag profiling, no SLAB_BUCKETS, and 4 KiB pages.  Non-x86 architectures,
+alternate configs, more than two CPUs, formal weak-memory proof, broad
+production workload diversity, fault injection beyond the controlled matrices,
+and performance parity are outside the per-file claim.  The host matrix is
+exact but deterministic; concurrent confidence rests on preserved machine
+ordering plus the real ten-thread selftest and SMP stress, not on a formal
+proof.
+
+Wave-cost observations:
+
+- rhashtable is a core RCU/resize concurrency primitive, so API behavior alone
+  was insufficient.  The hard part was reproducing exact bucket-word/nulls
+  representation, bitlock and preempt/irq composition, future-table ownership,
+  tail-first migration, walker lifetime, and nested-page publication in
+  executable machine code;
+- the differential harness had to model real callback publication: an early
+  controlled `call_rcu` model omitted `head->func`, which hid walk-stop
+  teardown discrimination.  That was a harness-model defect and was corrected
+  before final matching;
+- LLVM and GCC make different inlining/relocation spelling choices even when
+  the same state machine and machine operations are implemented.  The
+  byteverify result is therefore adjudicated by exact interface/export/local
+  binding evidence and execution equality, not by insisting on impossible
+  cross-compiler byte identity;
+- the upstream boot selftest is unusually valuable here because it exercises
+  concurrent insertion/removal through the public inline removal layer while
+  the migrated translation unit performs resize, migration, walker, and
+  teardown work underneath.
+
+Full compact evidence is in `evidence/source-reupgrade-wave16a-20261231/`.

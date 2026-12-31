@@ -1,0 +1,39 @@
+wave-16a host exact-machine-code differential summary — lib/rhashtable.c
+
+result=DIFFERENTIAL_MATCH bytes_identical=true exit_oracle=0 exit_rust=0
+transcript_lines=792 repeat_runs=5 repeat_stable=true diff_lines=0
+oracle_transcript_sha256=65eb8e0e8d8570a7fb3ef941e060b128882731065bed9401886e97b338b3cecd
+rust_transcript_sha256=65eb8e0e8d8570a7fb3ef941e060b128882731065bed9401886e97b338b3cecd
+
+The validation driver links the GCC oracle and genuine Rust object separately
+into the same controlled harness.  It preserves implementation relocations,
+removes only export/discard metadata needed for host linking, globalizes
+oracle-local validation symbols, and NOPs only decoded privileged CLI/STI
+bytes required by ring 3.  All locking, atomic, preempt, publication,
+allocation, resize, walker, nested-table, callback, and teardown machine code
+remains the object under test.  Implementation-facing harness entries use
+force_align_arg_pointer because kernel objects use kernel stack alignment.
+
+Coverage includes jhash/jhash2/fls vectors; initialization validation,
+rounding, max-size, min-size, custom hash/cmp, and invalid-parameter matrix;
+insert/duplicate/next_key; regular and rhlist walking; elasticity-collision
+same-size rehash; insertion retry into an unmigrated future table;
+collision-chain rehash saturation returning -EBUSY while a migration is
+already pending, followed by successful insertion after migration;
+grow-100 insertion into an unmigrated future table; cross-future next_key;
+synchronous atomic allocation failure (-ENOMEM); tail-first migration;
+automatic shrinking; nested-table allocation fallback, migration, unnesting,
+RCU freeing, and shape checksums at 520 elements; walker detachment and
+multi-table EAGAIN restart; walker validation restart; cancel_work_sync
+destruction with an unmigrated future chain; exported nested level-two cell
+addressing/allocation; mutex/spin/list-validation/memcmp and custom callback
+counters; allocation liveness; and final preempt-count restoration.
+
+Final canonical counters from the matched transcript:
+final_counters mutex=17:20:20 spin=40:40 list=8:8 thunk=0 memcmp=14 custom=126:836 freecb=27 alloc=0:39:8 free=47 failures=0
+HARNESS_END checks=complete
+
+Raw regenerated transcripts and executables are intentionally not retained in
+host-differential/; run_rhashtable_differential.sh reproduces them.  The
+canonical oracle transcript is retained compressed as differential-oracle.out.gz;
+both uncompressed transcript hashes and the empty diff are preserved.

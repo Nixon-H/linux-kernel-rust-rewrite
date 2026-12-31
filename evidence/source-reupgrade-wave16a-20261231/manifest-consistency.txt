@@ -1,0 +1,114 @@
+wave-16a manifest/consistency audit — lib/rhashtable
+
+PASS manifest paradigm object-level count is 438
+PASS manifest paradigm source-level count is 288
+PASS manifest byte-exact validation rows are 436
+PASS manifest source-level-genuine tier rows are 271
+PASS rhashtable exactly one integrated manifest row
+PASS rhashtable manifest kind c_source
+PASS rhashtable manifest paradigm source-level-rust
+PASS rhashtable manifest tier source-level-genuine
+PASS rhashtable validation level exact
+PASS rhashtable manifest hash matches canonical artifact
+PASS rhashtable migration-tree byte identity
+PASS rhashtable pristine source deleted from migration tree
+PASS pretranscription artifact hash preserved
+PASS archived upstream copy matches pristine source
+PASS rhashtable integrated object exists
+PASS integrated object hash exact
+PASS rhashtable canonical source zero rust_helper code references
+PASS rhashtable canonical source zero embedded binary/source payload macros
+PASS rhashtable integrated object zero rust_helper references
+PASS rhashtable integrated object zero panic helper references
+PASS rhashtable oracle-local binding lowercase: __rhashtable_walk_find_next
+PASS rhashtable oracle-local binding lowercase: bucket_table_alloc.isra.0
+PASS rhashtable oracle-local binding lowercase: bucket_table_free
+PASS rhashtable oracle-local binding lowercase: bucket_table_free_rcu
+PASS rhashtable oracle-local binding lowercase: fls_long
+PASS rhashtable oracle-local binding lowercase: jhash
+PASS rhashtable oracle-local binding lowercase: jhash2
+PASS rhashtable oracle-local binding lowercase: nested_bucket_table_free
+PASS rhashtable oracle-local binding lowercase: nested_table_alloc.isra.0
+PASS rhashtable oracle-local binding lowercase: nested_table_free.isra.0
+PASS rhashtable oracle-local binding lowercase: rhashtable_jhash2
+PASS rhashtable oracle-local binding lowercase: rhashtable_rehash_alloc.isra.0
+PASS rhashtable oracle-local binding lowercase: rht_bucket
+PASS rhashtable oracle-local binding lowercase: rht_deferred_irq_work
+PASS rhashtable oracle-local binding lowercase: rht_deferred_worker
+PASS rhashtable oracle-local binding lowercase: rht_grow_above_75
+PASS rhashtable oracle-local binding lowercase: rht_lock.isra.0
+PASS rhashtable oracle-local binding lowercase: rht_ptr_rcu
+PASS rhashtable oracle-local binding lowercase: rht_unlock.isra.0
+PASS rhashtable build localization list exists
+PASS rhashtable localization list covers exact locals
+PASS interface-rhashtable-integrated.json exact interface MATCH
+PASS interface-rhashtable-standalone.json exact interface MATCH
+PASS compressed oracle transcript decompresses to recorded hash
+PASS differential transcript is 792 lines
+PASS differential diff is empty
+PASS differential summary has 792-line five-repeat stable verdict
+PASS differential summary includes pending-rehash EBUSY coverage
+PASS five differential repetitions byte-identical
+PASS 15-record export metadata exact
+PASS eight-byte rhnull bss and export section shape recorded
+PASS strict byteverify expected representation-only failure classes
+PASS byteverify representation adjudication present
+PASS memory-ordering review covers LOCKed btsq
+PASS memory-ordering review covers LOCKed cmpxchg
+PASS memory-ordering review covers tail-first migration
+PASS memory-ordering review covers preempt-disable/preempt-enable
+PASS memory-ordering review covers call_rcu
+PASS population boot canonical zero-failure KUnit population
+PASS boot rhashtable selftest evidence: Running rhashtable test nelem=8
+PASS boot rhashtable selftest evidence: Traversal complete: counted=50000, nelems=50000
+PASS boot rhashtable selftest evidence: Testing rhashtable_next_key: pass
+PASS boot rhashtable selftest evidence: Testing concurrent rhashtable access from 10 threads
+PASS boot rhashtable selftest evidence: Started 10 threads, 0 failed, rhltable test returns 0
+PASS quick stress PASS with two activated cpus
+PASS quick ten stress passes zero failures
+PASS quick canonical KUnit population
+PASS quick zero kernel anomaly lines
+PASS soak stress PASS with two activated cpus
+PASS soak two tests passed zero failed
+PASS soak canonical KUnit population
+PASS soak zero kernel anomaly lines
+PASS unshortened 240-second soak present
+PASS mixedsoak zero errors and PASS
+PASS completion matrix integrated count 271
+PASS completion matrix transcription count 434
+PASS completion matrix paradigm split updated
+PASS completion matrix wave16a evidence sentence
+PASS completion matrix historical row split updated
+PASS implementation log wave16a section
+PASS implementation log differential result
+PASS implementation log soak result
+PASS evidence file present: audit-adjudication.txt
+PASS evidence file present: audit_wave16a_consistency.py
+PASS evidence file present: boot-final.audit
+PASS evidence file present: byteverify-classification.txt
+PASS evidence file present: byteverify.json
+PASS evidence file present: compile-rhashtable.log
+PASS evidence file present: differential-summary.txt
+PASS evidence file present: differential-oracle.out.gz
+PASS evidence file present: differential.diff
+PASS evidence file present: export-metadata-compare.txt
+PASS evidence file present: harness-object-hashes.txt
+PASS evidence file present: integrated-object-provenance.txt
+PASS evidence file present: integrate-source-hashes.txt
+PASS evidence file present: interface-rhashtable-integrated.json
+PASS evidence file present: interface-rhashtable-standalone.json
+PASS evidence file present: kernel-build.log
+PASS evidence file present: memory-ordering-review.txt
+PASS evidence file present: oracle-and-pretranscription-hashes.txt
+PASS evidence file present: pretranscription-rhashtable.c.rs
+PASS evidence file present: run_rhashtable_differential.sh
+PASS evidence file present: stress-quick.audit
+PASS evidence file present: stress-quick.stress.log
+PASS evidence file present: stress-soak-final.audit
+PASS evidence file present: stress-soak-final.stress.log
+PASS evidence file present: rhashtable_differential.c
+PASS evidence file present: upstream-rhashtable.c
+PASS evidence file present: evidence-index.txt
+PASS evidence file present: evidence-hashes.txt
+
+wave16a_consistency checks=110 failures=0

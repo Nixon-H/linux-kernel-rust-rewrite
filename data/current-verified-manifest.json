@@ -1649,11 +1649,13 @@
   {
    "artifact_path": "kernel-rust/lib/rhashtable.c.rs",
    "integrated_path": "lib/rhashtable_rust.rs",
-   "kind": "bulk-transcription",
-   "sha256": "81788bd987c5c15a2d9036d4fe4d5b92dc16b3e95e0f588377029170368f1a83",
+   "kind": "c_source",
+   "sha256": "69aa7f8f9228137c476b427d3a1ecde1ffffcb9b1eb2e0198e43cf8f3edca98b",
    "source_path": "lib/rhashtable.c",
-   "paradigm": "object-level-transcription",
-   "validation_level": "byte-exact-transcription"
+   "paradigm": "source-level-rust",
+   "validation_level": "interface-oracle-match+differential-functional-verified+memory-ordering-reviewed+population-boot+stress",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2026-12-31"
   },
   {
    "artifact_path": "kernel-rust/lib/iov_iter.c.rs",

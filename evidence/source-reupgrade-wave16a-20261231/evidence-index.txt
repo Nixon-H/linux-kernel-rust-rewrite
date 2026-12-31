@@ -1,0 +1,33 @@
+wave-16a evidence index — lib/rhashtable.c source re-upgrade (2026-12-31)
+
+upstream-rhashtable.c — pristine Linux 7.3.7 upstream source used for complete translation-unit analysis; byte-identical to the pristine tree copy
+pretranscription-rhashtable.c.rs — pre-conversion byte-exact object-level transcription preserved before replacement
+oracle-and-pretranscription-hashes.txt — sha256 inventory for upstream source, pretranscription artifact, oracle object, and final canonical artifact
+rhashtable-oracle.objdump / rhashtable-rust.objdump — relocation-preserving disassembly inventories used for interface/layout/composition analysis
+
+compile-rhashtable.log/rc — clean standalone rustc compile result; the final object itself is preserved once in oracle-objects/rhashtable-rust-standalone.o
+interface-rhashtable-standalone.json/.stderr/.rc — standalone oracle-interface comparison, MATCH with zero contamination
+interface-rhashtable-integrated.json/.stderr/.rc — final integrated oracle-interface comparison, exact semantic 23-symbol undefined surface MATCH
+export-metadata-compare.txt / export-sections/*.bin — exact fifteen-record GPL export order, offsets, license/padding bytes, relocation types/targets, and byte proof
+integrated-sections.txt — integrated section shape proof including the eight-byte rhnull .bss and exact-size export section
+integrate-source-hashes.txt / integrated-object-provenance.txt — canonical-to-migration-tree byte identity, final object/image hashes, bindings, undefined/defined surfaces, zero panic references, and final RUSTC build line
+build-logs/ — compact raw final localization/interface/build logs, including the consumed nineteen-symbol rhashtable_rust localization list
+harness-object-hashes.txt / oracle-objects/ — preserved GCC oracle and standalone Rust objects used by the reproducible host harness
+
+rhashtable_differential.c / run_rhashtable_differential.sh — oracle-co-linked exact-machine-code differential harness covering hash/bit-scan vectors, initialization/rounding/validation, insertion/duplicate/rhlist surgery, elasticity collision and same-size rehash, unmigrated-future insertion, pending-rehash -EBUSY, allocation failure, max-size, grow/shrink, nested fallback/unnesting/RCU teardown, walker lifetime/EAGAIN/revalidation/peek, cross-future next_key, exported nested level-two addressing, cancel/teardown, allocation liveness, and preempt restoration
+rhashtable-differential.log/rc / differential-summary.txt / differential-repeat.txt — final result and five-repeat stability evidence: DIFFERENTIAL_MATCH=1, byte-identical 792-line transcripts, zero diff
+differential-oracle.out.gz / differential-oracle.out.sha256 / differential-rust.out.sha256 / differential.diff — compressed byte-identical oracle transcript, uncompressed transcript hashes for both sides, and empty diff; run_rhashtable_differential.sh regenerates raw transcripts in host-differential/
+host-differential/README.txt — explanation of the deliberately unretained bulky regenerated executables/transcripts
+memory-ordering-review.txt — detailed synchronization/memory-ordering adjudication for bitlocks/nulls, insertion publication, tail-first migration, future/nested cmpxchg publication, RCU lifetime, walker teardown, counters/locks/lists, allocation initialization, and scope limits
+audit-adjudication.txt — compact active-config/inheritance/interface/representation/runtime/non-claim adjudication
+
+byteverify-input.txt / byteverify.log/json/rc / byteverify-classification.txt — strict byteverify representation classifier output and exhaustive adjudication of independently compiled LLVM/GCC differences
+kernel-build.log/rc / runtime-bzimage.sha256 — final integrated kernel build rc 0 and runtime image hash 90b5b66f72bf5eb3fa3f1874ad34a9dcf9bd2c47968a478b0edf29a7df2e6edb
+runtime-meta.txt — shared-lock runtime validation timestamps, final image hash, and qemu_rc interpretation
+
+boot-final.log / boot-final.audit / boot-final.rc / boot-driver.log — final population boot: both initramfs markers, 88 top-level KUnit suites, 651 pass / 0 fail / 7 skip / 658 total, zero kernel failure patterns, upstream rhashtable selftest with four exact 50,000-key rounds, rhashtable_next_key pass, and ten-thread concurrent rhltable success; qemu_rc=124 is normal baseline harness timeout after completion
+stress-quick.log / stress-quick.stress.log / stress-quick.audit / stress-quick.rc — quick SMP2 stress PASS rc 0 in 34 seconds, two activated CPUs, 10 unique passes / 0 failures / 4 baseline skips, canonical 88/651/0/7/658 KUnit population, clean shutdown, zero anomalies
+stress-soak-final.log / stress-soak-final.stress.log / stress-soak-final.audit / stress-soak-final.rc — mandatory unshortened 240-second SMP2 soak PASS rc 0 in 269 seconds end-to-end, zero failures, clean shutdown, zero kernel anomalies, canonical 88/651/0/7/658 KUnit population, mixedsoak duration_s=240 elapsed_ms=240006 errors=0 with 16,112,465 mmap / 1,742,684 file / 3,838,912 syscall operations, 6,767,800 scheduler increments, 57,398 forks, and 2,869 pipe rounds
+
+audit_wave16a_consistency.py / manifest-consistency.txt — reproducible post-bookkeeping audit of manifest counts/row/hash, integrated-copy identity, localization/interface, differential/runtime evidence, matrix/log updates, and evidence presence; 110 checks, zero failures, status PASS
+evidence-hashes.txt — sha256 of evidence files in this directory except itself

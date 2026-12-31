@@ -1,0 +1,19 @@
+integrated object provenance
+6c9e72a0ef629e359fbe335d73d82c9a17abca8f275fd51b068bd81e49d8ab33  /home/nixon/kernel-build-env/build/lib/rhashtable.o
+dc0fc2de2073c5afa0623caad223bc9c38f32d61286c24e3457d3e885e6f8d7b  /home/nixon/kernel-build-env/build/lib/rhashtable_rust.o
+90b5b66f72bf5eb3fa3f1874ad34a9dcf9bd2c47968a478b0edf29a7df2e6edb  /home/nixon/kernel-build-env/build/arch/x86/boot/bzImage
+69aa7f8f9228137c476b427d3a1ecde1ffffcb9b1eb2e0198e43cf8f3edca98b  /home/nixon/linux-kernel-rust-rewrite/kernel-rust/lib/rhashtable.c.rs
+69aa7f8f9228137c476b427d3a1ecde1ffffcb9b1eb2e0198e43cf8f3edca98b  /home/nixon/kernel-build-env/tree/lib/rhashtable_rust.rs
+undefined:
+call_rcu cancel_work_sync get_random_u32 irq_work_queue irq_work_sync kfree __kmalloc_cache_noprof kmalloc_caches kvfree kvfree_atomic __kvmalloc_node_noprof __list_add_valid_or_report __list_del_entry_valid_or_report memcmp mutex_init_generic mutex_lock mutex_unlock __preempt_count preempt_schedule_thunk queue_work_on _raw_spin_lock _raw_spin_unlock system_percpu_wq 
+defined:
+b .bss t bucket_table_alloc.isra.0 t bucket_table_free t bucket_table_free_rcu r __export_symbol_rhashtable_destroy r __export_symbol_rhashtable_free_and_destroy r __export_symbol___rhashtable_init_noprof r __export_symbol_rhashtable_insert_slow r __export_symbol_rhashtable_next_key r __export_symbol_rhashtable_walk_enter r __export_symbol_rhashtable_walk_exit r __export_symbol_rhashtable_walk_next r __export_symbol_rhashtable_walk_peek r __export_symbol_rhashtable_walk_start_check r __export_symbol_rhashtable_walk_stop r __export_symbol___rhltable_init_noprof r __export_symbol___rht_bucket_nested r __export_symbol_rht_bucket_nested r __export_symbol_rht_bucket_nested_insert t fls_long t jhash t jhash2 t nested_bucket_table_free t nested_table_alloc.isra.0 t nested_table_free.isra.0 T rhashtable_destroy T rhashtable_free_and_destroy T __rhashtable_init_noprof T rhashtable_insert_slow t rhashtable_jhash2 T rhashtable_next_key t rhashtable_rehash_alloc.isra.0 a rhashtable_rust.35892ecdd64ab864-cgu.0 T rhashtable_walk_enter T rhashtable_walk_exit t __rhashtable_walk_find_next T rhashtable_walk_next T rhashtable_walk_peek T rhashtable_walk_start_check T rhashtable_walk_stop T __rhltable_init_noprof b rhnull.0 t rht_bucket T __rht_bucket_nested T rht_bucket_nested T rht_bucket_nested_insert t rht_deferred_irq_work t rht_deferred_worker t rht_grow_above_75 t rht_lock.isra.0 t rht_ptr_rcu t rht_unlock.isra.0 
+panic refs:
+none
+rhashtable rust compile lines:
+1-  DESCEND objtool
+2:  RUSTC     lib/rhashtable_rust.o
+3-  AR      lib/built-in.a
+4-  AR      built-in.a
+5-  AR      built-in-fixup.a
+6-  COPY    vmlinux.a

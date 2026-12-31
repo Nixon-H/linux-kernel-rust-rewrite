@@ -1,0 +1,161 @@
+wave-16a memory-ordering and synchronization review — lib/rhashtable.c
+
+Scope and machine model
+
+This review covers the genuine Rust implementation in
+kernel-rust/lib/rhashtable.c.rs for the active x86-64 Linux 7.3.7
+configuration: SMP, tree RCU whose read-side critical section is the
+preempt-disable/preempt-enable composition, DEBUG_LIST enabled, lockdep and
+PROVE_LOCKING disabled, 4 KiB pages, and no allocation-tag profiling.  x86
+TSO plus LOCKed RMW instructions are therefore part of the required machine
+composition; they are not optional abstraction details.
+
+1. Bucket bitlocks and nulls representation
+
+Bucket heads are qwords whose low bit is the bucket bitlock.  A zero stored
+bucket word denotes an empty chain and decodes to the bucket-address nulls
+marker; a nonzero value is decoded after clearing bit zero.  The Rust port
+implements exactly that representation in rht_ptr_decode(),
+rht_assign_locked(), and rht_assign_unlock().
+
+rht_lock() first performs native pushf/pop/cli interrupt save, then the
+upstream bit_spin_lock state machine: non-LOCKed per-CPU preempt increment,
+one LOCKed btsq acquisition attempt, and on contention a preempt-count drop
+(with the conditional preempt_schedule_thunk edge), pause-first polling of
+bit zero, re-disable, and retry.  rht_unlock() is one LOCKed byte clear of
+bit zero followed by preempt decrement/thunk and conditional STI from the
+saved IF bit.  These are acquire/release RMW edges on x86.  The final object
+retains the LOCK btsq and LOCK andb forms; the only host-harness alteration
+is NOPing CLI/STI in validation copies because ring 3 cannot execute those
+privileged instructions.  No locking machine operation is substituted in the
+kernel object.
+
+The pause-first contention order was deliberately adjusted to the oracle's
+shape.  LLVM still uses setc/test where GCC branches directly from CF; that
+is an instruction-selection representation difference, not an ordering or
+state-machine difference.
+
+2. Insertion publication
+
+Normal insertion initializes obj->next before publishing the object in the
+locked bucket head.  rht_assign_locked() writes the object pointer with bit
+zero still set; the subsequent LOCKed bit-clearing unlock is the release
+edge that publishes both the bucket head and the already initialized chain
+node.  Interior duplicate-rhlist surgery initializes the new rhlist links
+and rhead next pointer before rcu_assign_qword() publishes the replacement
+chain link.  rcu_assign_qword() is a compiler barrier plus one volatile
+single-copy qword store; on x86 TSO this is the required store-release
+composition used by the C oracle.
+
+Readers perform volatile single-copy bucket/chain pointer reads.  The
+compiler barriers at iteration initialization and before future_tbl
+observation are exactly meaningful on x86 (smp_rmb() is a compiler barrier
+in this configuration).  No opaque byte copy or helper reconstructs these
+edges.
+
+3. Rehash migration order
+
+rhashtable_rehash_one() preserves upstream's deliberate tail-first migration:
+it finds the tail of one locked old-chain bucket, initializes the tail's next
+pointer for the new chain, publishes it into the final future table with the
+new-bucket unlock, and only then unlinks it from the old chain.  A transient
+duplicate visibility window is therefore upstream-intended.  Interior old-chain
+replacement stores the exact next/nulls marker without converting it through
+the bucket-head representation; bucket-head replacement does convert a nulls
+marker to zero while the lock is still held, matching upstream.
+
+rhashtable_rehash_table() migrates every old bucket before assigning ht->tbl
+to the last future table.  Walker detachment and call_rcu() are performed
+under ht->lock after that publication.  The port uses the same order.  The
+deferred worker self-requeues through run_work rather than run_irq_work so
+irq_work_sync()+cancel_work_sync() teardown cannot miss a stale irq-work
+edge.
+
+4. future_tbl and nested-page publication
+
+A new bucket table is fully initialized (size/nest/hash_rnd, walker list,
+rcu_head sentinel, and zero bucket/page storage) before attachment.
+rhashtable_rehash_attach() publishes future_tbl with one LOCKed qword
+cmpxchg.  That instruction is both the ownership arbitration point and a full
+machine barrier.  The losing-attacher teardown path is ordered after the same
+cmpxchg result.  Readers retry when they observe the wrong nulls marker and
+execute a compiler barrier before following future_tbl.
+
+Nested table pages use the same discipline at a smaller scope: a page is
+allocated zeroed, leaf initialization is completed, and the page address is
+published into its parent union slot by LOCKed cmpxchg.  A racing loser frees
+its private page and uses the winner.  The direct exported nested lookup and
+insertion traversal use volatile qword reads.  The level-one and level-two
+nested cases are both covered by the host differential matrix.
+
+5. RCU lifetime and walker protocol
+
+In this configuration rcu_read_lock() is preempt_disable() and
+rcu_read_unlock() is preempt_enable(); the port uses those exact per-CPU RMW
+and thunk-edge compositions around insertion retries and walker critical
+sections.  Old bucket tables are not freed directly after migration.  They
+are passed to call_rcu() only after ht->tbl replacement and after every
+linked inactive walker has been detached by writing walker.tbl=NULL under
+ht->lock.
+
+walk_stop() takes ht->lock, reads the table rcu_head callback word, and if it
+is already bucket_table_free_rcu treats the table as committed to RCU
+teardown: walker.tbl is cleared instead of relinking into memory that will be
+freed.  Otherwise the walker is relisted.  This subtle publish/callback
+discrimination is implemented and is differentially exercised.  During
+harness development the controlled call_rcu model initially failed to write
+head->func as real RCU does; that harness-model bug was fixed before the
+final MATCH.  It was never evidence of an implementation divergence.
+
+6. Counter, mutex, spinlock, and list ordering
+
+ht->nelems increments use LOCK incl exactly; reads and initialization are
+volatile scalar accesses.  Decrements are performed by header-inline removal
+code outside this translation unit, exactly as upstream.  Resize exclusion is
+the real ht->mutex through the mutex_lock/mutex_unlock externs.  Walker-list
+exclusion is the real ht->lock through _raw_spin_lock/_raw_spin_unlock
+externs.  The port does not reimplement either lock family.  DEBUG_LIST uses
+the exact __list_add_valid_or_report and __list_del_entry_valid_or_report
+externs; link order (next->prev, new->next, new->prev, then head->next) is
+preserved.
+
+7. Allocation initialization and teardown ordering
+
+Bucket-table storage is zero allocated and then its size, RCU sentinel,
+walker list, random seed, and bucket cells are initialized before any
+publication.  The nested compact header is 72 bytes (64-byte fixed header
+plus the first union qword); top and leaf pages are 4 KiB.  Atomic insert
+rehash uses GFP_ATOMIC|__GFP_NOWARN, worker rehash uses GFP_KERNEL, and
+failure fallback to nested tables occurs only when direct reclaim is absent.
+Teardown walks the future chain in order, invokes object callbacks before
+freeing each table, recursively frees nested pages, and uses kvfree versus
+kvfree_atomic in the same contexts as upstream.
+
+8. Positive differential evidence for the ordering-sensitive states
+
+The final exact-machine-code host differential executes the GCC oracle and
+the genuine Rust object under the same controlled extern environment and
+produces byte-identical 792-line transcripts in five consecutive runs.  It
+covers normal insertion ordering, duplicate-rhlist surgery, elasticity-driven
+same-size rehash, grow-100 synchronous future attachment before migration,
+insertion into an unmigrated future table, collision-chain rehash saturation returning -EBUSY while migration is pending, allocation-failure fallback,
+tail-first migration, automatic shrinking, nested-table fallback/unnesting,
+walker detachment, multi-table EAGAIN walker restarts, walker validation
+restart, cross-future next_key, cancel_work_sync teardown with an unmigrated
+future table, level-two nested exported addressing, allocation liveness, and
+preempt-count restoration.  The transcript hash is recorded in
+differential-summary.txt.
+
+9. Scope limits
+
+This is an exact implementation/memory-ordering review, not a formal proof
+of Linux RCU or workqueue correctness.  Host execution is deterministic and
+single threaded after controlled async draining, so it does not independently
+create timing races.  Confidence for concurrent behavior comes from (a) the
+preserved LOCKed/cmpxchg/volatile/compiler-barrier machine compositions,
+(b) byte-identical oracle/Rust state evolution in the differential matrix,
+and (c) real-kernel execution of the built-in rhashtable self-test, including
+its concurrent ten-thread rhltable phase, plus SMP stress.  No claim is made
+that strict GCC/LLVM byte equality exists; independent compiler
+representation differences are adjudicated separately in
+byteverify-classification.txt.

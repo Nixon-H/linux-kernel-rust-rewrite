@@ -1,0 +1,1837 @@
+
+/home/nixon/kernel-build-env/build/lib/rhashtable.o:     file format elf64-x86-64
+
+
+Disassembly of section .text:
+
+0000000000000000 <jhash>:
+       0:	endbr64
+       4:	lea    -0x21524111(%rsi,%rdx,1),%eax
+       b:	mov    %eax,%edx
+       d:	mov    %eax,%ecx
+       f:	cmp    $0xc,%esi
+      12:	jbe    7c <jhash+0x7c>
+      14:	add    0x8(%rdi),%eax
+      17:	add    (%rdi),%ecx
+      19:	sub    $0xc,%esi
+      1c:	add    $0xc,%rdi
+      20:	sub    %eax,%ecx
+      22:	add    -0x8(%rdi),%edx
+      25:	mov    %ecx,%r8d
+      28:	mov    %eax,%ecx
+      2a:	add    %edx,%eax
+      2c:	rol    $0x4,%ecx
+      2f:	xor    %r8d,%ecx
+      32:	sub    %ecx,%edx
+      34:	mov    %edx,%r8d
+      37:	mov    %ecx,%edx
+      39:	add    %eax,%ecx
+      3b:	rol    $0x6,%edx
+      3e:	xor    %r8d,%edx
+      41:	sub    %edx,%eax
+      43:	mov    %eax,%r8d
+      46:	mov    %edx,%eax
+      48:	add    %ecx,%edx
+      4a:	rol    $0x8,%eax
+      4d:	xor    %r8d,%eax
+      50:	mov    %eax,%r8d
+      53:	sub    %eax,%ecx
+      55:	add    %edx,%eax
+      57:	rol    $0x10,%r8d
+      5b:	xor    %r8d,%ecx
+      5e:	mov    %ecx,%r8d
+      61:	sub    %ecx,%edx
+      63:	add    %eax,%ecx
+      65:	ror    $0xd,%r8d
+      69:	xor    %r8d,%edx
+      6c:	mov    %edx,%r8d
+      6f:	sub    %edx,%eax
+      71:	add    %ecx,%edx
+      73:	rol    $0x4,%r8d
+      77:	xor    %r8d,%eax
+      7a:	jmp    f <jhash+0xf>
+      7c:	cmp    $0x7,%esi
+      7f:	je     dd <jhash+0xdd>
+      81:	ja     a0 <jhash+0xa0>
+      83:	cmp    $0x4,%esi
+      86:	je     f5 <jhash+0xf5>
+      88:	ja     99 <jhash+0x99>
+      8a:	cmp    $0x2,%esi
+      8d:	je     107 <jhash+0x107>
+      8f:	cmp    $0x3,%esi
+      92:	je     fe <jhash+0xfe>
+      94:	dec    %esi
+      96:	je     110 <jhash+0x110>
+      98:	ret
+      99:	cmp    $0x5,%esi
+      9c:	jne    e6 <jhash+0xe6>
+      9e:	jmp    ef <jhash+0xef>
+      a0:	cmp    $0xa,%esi
+      a3:	je     c5 <jhash+0xc5>
+      a5:	ja     ae <jhash+0xae>
+      a7:	cmp    $0x8,%esi
+      aa:	jne    ce <jhash+0xce>
+      ac:	jmp    d4 <jhash+0xd4>
+      ae:	cmp    $0xb,%esi
+      b1:	je     bc <jhash+0xbc>
+      b3:	movzbl 0xb(%rdi),%esi
+      b7:	shl    $0x18,%esi
+      ba:	add    %esi,%eax
+      bc:	movzbl 0xa(%rdi),%esi
+      c0:	shl    $0x10,%esi
+      c3:	add    %esi,%eax
+      c5:	movzbl 0x9(%rdi),%esi
+      c9:	shl    $0x8,%esi
+      cc:	add    %esi,%eax
+      ce:	movzbl 0x8(%rdi),%esi
+      d2:	add    %esi,%eax
+      d4:	movzbl 0x7(%rdi),%esi
+      d8:	shl    $0x18,%esi
+      db:	add    %esi,%edx
+      dd:	movzbl 0x6(%rdi),%esi
+      e1:	shl    $0x10,%esi
+      e4:	add    %esi,%edx
+      e6:	movzbl 0x5(%rdi),%esi
+      ea:	shl    $0x8,%esi
+      ed:	add    %esi,%edx
+      ef:	movzbl 0x4(%rdi),%esi
+      f3:	add    %esi,%edx
+      f5:	movzbl 0x3(%rdi),%esi
+      f9:	shl    $0x18,%esi
+      fc:	add    %esi,%ecx
+      fe:	movzbl 0x2(%rdi),%esi
+     102:	shl    $0x10,%esi
+     105:	add    %esi,%ecx
+     107:	movzbl 0x1(%rdi),%esi
+     10b:	shl    $0x8,%esi
+     10e:	add    %esi,%ecx
+     110:	movzbl (%rdi),%esi
+     113:	xor    %edx,%eax
+     115:	add    %esi,%ecx
+     117:	mov    %edx,%esi
+     119:	rol    $0xe,%esi
+     11c:	sub    %esi,%eax
+     11e:	mov    %eax,%esi
+     120:	xor    %eax,%ecx
+     122:	rol    $0xb,%esi
+     125:	sub    %esi,%ecx
+     127:	mov    %ecx,%esi
+     129:	xor    %ecx,%edx
+     12b:	ror    $0x7,%esi
+     12e:	sub    %esi,%edx
+     130:	mov    %edx,%esi
+     132:	xor    %edx,%eax
+     134:	rol    $0x10,%esi
+     137:	sub    %esi,%eax
+     139:	mov    %eax,%esi
+     13b:	xor    %eax,%ecx
+     13d:	rol    $0x4,%esi
+     140:	sub    %esi,%ecx
+     142:	xor    %ecx,%edx
+     144:	rol    $0xe,%ecx
+     147:	sub    %ecx,%edx
+     149:	xor    %edx,%eax
+     14b:	ror    $0x8,%edx
+     14e:	sub    %edx,%eax
+     150:	ret
+     151:	data16 cs nopw 0x0(%rax,%rax,1)
+     15c:	nopl   0x0(%rax)
+
+0000000000000160 <jhash2>:
+     160:	lea    -0x21524111(%rdx,%rsi,4),%eax
+     167:	mov    %eax,%edx
+     169:	mov    %eax,%ecx
+     16b:	cmp    $0x3,%esi
+     16e:	jbe    1d5 <jhash2+0x75>
+     170:	add    0x8(%rdi),%eax
+     173:	add    (%rdi),%ecx
+     175:	sub    $0x3,%esi
+     178:	add    $0xc,%rdi
+     17c:	mov    %eax,%r8d
+     17f:	sub    %eax,%ecx
+     181:	add    -0x8(%rdi),%edx
+     184:	rol    $0x4,%r8d
+     188:	add    %edx,%eax
+     18a:	xor    %ecx,%r8d
+     18d:	mov    %r8d,%ecx
+     190:	sub    %r8d,%edx
+     193:	add    %eax,%r8d
+     196:	rol    $0x6,%ecx
+     199:	xor    %edx,%ecx
+     19b:	mov    %ecx,%edx
+     19d:	sub    %ecx,%eax
+     19f:	rol    $0x8,%edx
+     1a2:	xor    %edx,%eax
+     1a4:	lea    (%rcx,%r8,1),%edx
+     1a8:	mov    %eax,%ecx
+     1aa:	sub    %eax,%r8d
+     1ad:	add    %edx,%eax
+     1af:	rol    $0x10,%ecx
+     1b2:	xor    %r8d,%ecx
+     1b5:	sub    %ecx,%edx
+     1b7:	mov    %edx,%r8d
+     1ba:	mov    %ecx,%edx
+     1bc:	add    %eax,%ecx
+     1be:	ror    $0xd,%edx
+     1c1:	xor    %r8d,%edx
+     1c4:	sub    %edx,%eax
+     1c6:	mov    %eax,%r8d
+     1c9:	mov    %edx,%eax
+     1cb:	add    %ecx,%edx
+     1cd:	rol    $0x4,%eax
+     1d0:	xor    %r8d,%eax
+     1d3:	jmp    16b <jhash2+0xb>
+     1d5:	cmp    $0x2,%esi
+     1d8:	je     1e7 <jhash2+0x87>
+     1da:	cmp    $0x3,%esi
+     1dd:	je     1e4 <jhash2+0x84>
+     1df:	dec    %esi
+     1e1:	je     1ea <jhash2+0x8a>
+     1e3:	ret
+     1e4:	add    0x8(%rdi),%eax
+     1e7:	add    0x4(%rdi),%edx
+     1ea:	mov    %edx,%esi
+     1ec:	xor    %edx,%eax
+     1ee:	add    (%rdi),%ecx
+     1f0:	rol    $0xe,%esi
+     1f3:	sub    %esi,%eax
+     1f5:	mov    %eax,%esi
+     1f7:	xor    %eax,%ecx
+     1f9:	rol    $0xb,%esi
+     1fc:	sub    %esi,%ecx
+     1fe:	mov    %ecx,%esi
+     200:	xor    %ecx,%edx
+     202:	ror    $0x7,%esi
+     205:	sub    %esi,%edx
+     207:	mov    %edx,%esi
+     209:	xor    %edx,%eax
+     20b:	rol    $0x10,%esi
+     20e:	sub    %esi,%eax
+     210:	mov    %eax,%esi
+     212:	xor    %eax,%ecx
+     214:	rol    $0x4,%esi
+     217:	sub    %esi,%ecx
+     219:	xor    %ecx,%edx
+     21b:	rol    $0xe,%ecx
+     21e:	sub    %ecx,%edx
+     220:	xor    %edx,%eax
+     222:	ror    $0x8,%edx
+     225:	sub    %edx,%eax
+     227:	ret
+     228:	nopl   0x0(%rax,%rax,1)
+
+0000000000000230 <rht_grow_above_75>:
+     230:	mov    %rsi,%rax
+     233:	mov    0x9c(%rdi),%esi
+     239:	xor    %edx,%edx
+     23b:	mov    (%rax),%ecx
+     23d:	mov    %ecx,%eax
+     23f:	shr    $0x2,%eax
+     242:	lea    (%rax,%rax,2),%eax
+     245:	cmp    %esi,%eax
+     247:	jae    253 <rht_grow_above_75+0x23>
+     249:	mov    0x18(%rdi),%eax
+     24c:	dec    %eax
+     24e:	cmp    %ecx,%eax
+     250:	setae  %dl
+     253:	mov    %edx,%eax
+     255:	ret
+     256:	cs nopw 0x0(%rax,%rax,1)
+
+0000000000000260 <rht_ptr_rcu>:
+     260:	mov    (%rdi),%rax
+     263:	and    $0xfffffffffffffffe,%rax
+     267:	jne    270 <rht_ptr_rcu+0x10>
+     269:	mov    %rdi,%rax
+     26c:	or     $0x1,%rax
+     270:	ret
+     271:	data16 cs nopw 0x0(%rax,%rax,1)
+     27c:	nopl   0x0(%rax)
+
+0000000000000280 <rhashtable_jhash2>:
+     280:	endbr64
+     284:	jmp    160 <jhash2>
+     289:	nopl   0x0(%rax)
+
+0000000000000290 <__rht_bucket_nested>:
+     290:	endbr64
+     294:	mov    0x4(%rdi),%ecx
+     297:	mov    $0x1,%eax
+     29c:	mov    (%rdi),%edx
+     29e:	mov    0x40(%rdi),%rdi
+     2a2:	shl    %cl,%eax
+     2a4:	shr    %cl,%edx
+     2a6:	dec    %eax
+     2a8:	and    %esi,%eax
+     2aa:	shr    %cl,%esi
+     2ac:	lea    (%rdi,%rax,8),%rax
+     2b0:	mov    (%rax),%rax
+     2b3:	test   %rax,%rax
+     2b6:	je     2e0 <__rht_bucket_nested+0x50>
+     2b8:	cmp    $0x200,%edx
+     2be:	jbe    2d7 <__rht_bucket_nested+0x47>
+     2c0:	mov    %esi,%ecx
+     2c2:	shr    $0x9,%edx
+     2c5:	and    $0x1ff,%ecx
+     2cb:	shr    $0x9,%esi
+     2ce:	lea    (%rax,%rcx,8),%rax
+     2d2:	mov    (%rax),%rax
+     2d5:	jmp    2b3 <__rht_bucket_nested+0x23>
+     2d7:	test   %rax,%rax
+     2da:	je     2e0 <__rht_bucket_nested+0x50>
+     2dc:	lea    (%rax,%rsi,8),%rax
+     2e0:	ret
+     2e1:	data16 cs nopw 0x0(%rax,%rax,1)
+     2ec:	nopl   0x0(%rax)
+
+00000000000002f0 <rht_bucket_nested>:
+     2f0:	endbr64
+     2f4:	call   2f9 <rht_bucket_nested+0x9>
+			2f5: R_X86_64_PLT32	__rht_bucket_nested-0x4
+     2f9:	test   %rax,%rax
+     2fc:	jne    305 <rht_bucket_nested+0x15>
+     2fe:	mov    $0x0,%rax
+			301: R_X86_64_32S	.bss
+     305:	ret
+     306:	cs nopw 0x0(%rax,%rax,1)
+
+0000000000000310 <rht_bucket>:
+     310:	cmpl   $0x0,0x4(%rdi)
+     314:	je     318 <rht_bucket+0x8>
+     316:	jmp    2f0 <rht_bucket_nested>
+     318:	mov    %esi,%esi
+     31a:	lea    0x40(%rdi,%rsi,8),%rax
+     31f:	ret
+
+0000000000000320 <__rhashtable_walk_find_next>:
+     320:	push   %r12
+     322:	mov    %rdi,%r8
+     325:	push   %rbp
+     326:	push   %rbx
+     327:	mov    (%rdi),%rbp
+     32a:	mov    0x28(%rdi),%r11
+     32e:	mov    0x10(%rdi),%r9
+     332:	mov    0x38(%rbp),%r12b
+     336:	test   %r11,%r11
+     339:	je     3c3 <__rhashtable_walk_find_next+0xa3>
+     33f:	mov    (%r11),%eax
+     342:	cmp    %eax,0x30(%r8)
+     346:	jae    39c <__rhashtable_walk_find_next+0x7c>
+     348:	mov    0x34(%r8),%r10d
+     34c:	mov    0x30(%r8),%ebx
+     350:	mov    %r11,%rdi
+     353:	mov    %ebx,%esi
+     355:	call   310 <rht_bucket>
+     35a:	mov    %rax,%rdi
+     35d:	call   260 <rht_ptr_rcu>
+     362:	test   $0x1,%al
+     364:	jne    38e <__rhashtable_walk_find_next+0x6e>
+     366:	test   %r12b,%r12b
+     369:	je     381 <__rhashtable_walk_find_next+0x61>
+     36b:	mov    %rax,%r9
+     36e:	test   %r10d,%r10d
+     371:	je     3c7 <__rhashtable_walk_find_next+0xa7>
+     373:	mov    0x8(%r9),%r9
+     377:	dec    %r10d
+     37a:	test   %r9,%r9
+     37d:	jne    36e <__rhashtable_walk_find_next+0x4e>
+     37f:	jmp    389 <__rhashtable_walk_find_next+0x69>
+     381:	test   %r10d,%r10d
+     384:	je     3c7 <__rhashtable_walk_find_next+0xa7>
+     386:	dec    %r10d
+     389:	mov    (%rax),%rax
+     38c:	jmp    362 <__rhashtable_walk_find_next+0x42>
+     38e:	xor    %ecx,%ecx
+     390:	inc    %ebx
+     392:	mov    %ecx,0x34(%r8)
+     396:	mov    %ebx,0x30(%r8)
+     39a:	jmp    33f <__rhashtable_walk_find_next+0x1f>
+     39c:	xor    %edx,%edx
+     39e:	mov    %rdx,0x8(%r8)
+     3a2:	mov    0x30(%r11),%rax
+     3a6:	mov    %rax,0x28(%r8)
+     3aa:	test   %rax,%rax
+     3ad:	je     3be <__rhashtable_walk_find_next+0x9e>
+     3af:	xor    %eax,%eax
+     3b1:	mov    %rax,0x30(%r8)
+     3b5:	mov    $0xfffffffffffffff5,%rax
+     3bc:	jmp    3e1 <__rhashtable_walk_find_next+0xc1>
+     3be:	movb   $0x1,0x38(%r8)
+     3c3:	xor    %eax,%eax
+     3c5:	jmp    3e1 <__rhashtable_walk_find_next+0xc1>
+     3c7:	incl   0x34(%r8)
+     3cb:	test   %r12b,%r12b
+     3ce:	mov    %rax,0x8(%r8)
+     3d2:	cmovne %r9,%rax
+     3d6:	mov    %r9,0x10(%r8)
+     3da:	movzwl 0x16(%rbp),%edx
+     3de:	sub    %rdx,%rax
+     3e1:	pop    %rbx
+     3e2:	pop    %rbp
+     3e3:	pop    %r12
+     3e5:	ret
+     3e6:	cs nopw 0x0(%rax,%rax,1)
+
+00000000000003f0 <rhashtable_walk_next>:
+     3f0:	endbr64
+     3f4:	mov    (%rdi),%rcx
+     3f7:	mov    0x8(%rdi),%rax
+     3fb:	mov    0x38(%rcx),%sil
+     3ff:	test   %rax,%rax
+     402:	je     428 <rhashtable_walk_next+0x38>
+     404:	test   %sil,%sil
+     407:	je     416 <rhashtable_walk_next+0x26>
+     409:	mov    0x10(%rdi),%rdx
+     40d:	mov    0x8(%rdx),%rdx
+     411:	test   %rdx,%rdx
+     414:	jne    41c <rhashtable_walk_next+0x2c>
+     416:	mov    (%rax),%rax
+     419:	mov    %rax,%rdx
+     41c:	test   $0x1,%al
+     41e:	je     42d <rhashtable_walk_next+0x3d>
+     420:	xor    %eax,%eax
+     422:	incl   0x30(%rdi)
+     425:	mov    %eax,0x34(%rdi)
+     428:	jmp    320 <__rhashtable_walk_find_next>
+     42d:	incl   0x34(%rdi)
+     430:	test   %sil,%sil
+     433:	mov    %rax,0x8(%rdi)
+     437:	cmovne %rdx,%rax
+     43b:	mov    %rdx,0x10(%rdi)
+     43f:	movzwl 0x16(%rcx),%edx
+     443:	sub    %rdx,%rax
+     446:	ret
+     447:	nopw   0x0(%rax,%rax,1)
+
+0000000000000450 <rhashtable_next_key>:
+     450:	endbr64
+     454:	push   %r15
+     456:	push   %r14
+     458:	push   %r13
+     45a:	push   %r12
+     45c:	push   %rbp
+     45d:	push   %rbx
+     45e:	mov    $0xffffffffffffffa1,%rbx
+     465:	sub    $0x18,%rsp
+     469:	cmpb   $0x0,0x38(%rdi)
+     46d:	jne    581 <rhashtable_next_key+0x131>
+     473:	mov    (%rdi),%r12
+     476:	mov    %rdi,%r15
+     479:	mov    %rsi,%r13
+     47c:	mov    %r15,0x8(%rsp)
+     481:	mov    %r13,0x10(%rsp)
+     486:	test   %r13,%r13
+     489:	je     52f <rhashtable_next_key+0xdf>
+     48f:	mov    0x30(%r15),%rax
+     493:	mov    0x8(%r12),%edx
+     498:	mov    %r13,%rdi
+     49b:	mov    0x8(%r15),%esi
+     49f:	mov    %rax,(%rsp)
+     4a3:	call   *0x20(%r15)
+     4a7:	mov    (%r12),%ecx
+     4ab:	lea    -0x1(%rcx),%ebp
+     4ae:	and    %eax,%ebp
+     4b0:	mov    %r12,%rdi
+     4b3:	mov    %ebp,%esi
+     4b5:	xor    %r14d,%r14d
+     4b8:	call   310 <rht_bucket>
+     4bd:	mov    %rax,%rdi
+     4c0:	call   260 <rht_ptr_rcu>
+     4c5:	mov    %rax,%rbx
+     4c8:	test   $0x1,%bl
+     4cb:	jne    51f <rhashtable_next_key+0xcf>
+     4cd:	cmpq   $0x0,(%rsp)
+     4d2:	movzwl 0x16(%r15),%eax
+     4d7:	je     4ec <rhashtable_next_key+0x9c>
+     4d9:	mov    %rbx,%rsi
+     4dc:	lea    0x8(%rsp),%rdi
+     4e1:	sub    %rax,%rsi
+     4e4:	mov    (%rsp),%rax
+     4e8:	call   *%rax
+     4ea:	jmp    509 <rhashtable_next_key+0xb9>
+     4ec:	mov    0x8(%rsp),%rcx
+     4f1:	mov    0x10(%rsp),%rsi
+     4f6:	movzwl 0x14(%rcx),%edi
+     4fa:	movzwl 0x12(%rcx),%edx
+     4fe:	sub    %rax,%rdi
+     501:	add    %rbx,%rdi
+     504:	call   509 <rhashtable_next_key+0xb9>
+			505: R_X86_64_PLT32	memcmp-0x4
+     509:	test   %eax,%eax
+     50b:	sete   %al
+     50e:	test   %r14b,%r14b
+     511:	je     517 <rhashtable_next_key+0xc7>
+     513:	test   %al,%al
+     515:	je     556 <rhashtable_next_key+0x106>
+     517:	mov    (%rbx),%rbx
+     51a:	mov    %eax,%r14d
+     51d:	jmp    4c8 <rhashtable_next_key+0x78>
+     51f:	inc    %ebp
+     521:	mov    $0xfffffffffffffffe,%rbx
+     528:	test   %r14b,%r14b
+     52b:	jne    54e <rhashtable_next_key+0xfe>
+     52d:	jmp    573 <rhashtable_next_key+0x123>
+     52f:	xor    %ebp,%ebp
+     531:	jmp    54e <rhashtable_next_key+0xfe>
+     533:	mov    %r12,%rdi
+     536:	mov    %ebp,%esi
+     538:	call   310 <rht_bucket>
+     53d:	mov    %rax,%rdi
+     540:	call   260 <rht_ptr_rcu>
+     545:	mov    %rax,%rbx
+     548:	test   $0x1,%al
+     54a:	je     55b <rhashtable_next_key+0x10b>
+     54c:	inc    %ebp
+     54e:	cmp    (%r12),%ebp
+     552:	jb     533 <rhashtable_next_key+0xe3>
+     554:	jmp    56e <rhashtable_next_key+0x11e>
+     556:	test   %rbx,%rbx
+     559:	je     56e <rhashtable_next_key+0x11e>
+     55b:	cmp    $0xfffffffffffff000,%rbx
+     562:	ja     573 <rhashtable_next_key+0x123>
+     564:	movzwl 0x16(%r15),%eax
+     569:	sub    %rax,%rbx
+     56c:	jmp    581 <rhashtable_next_key+0x131>
+     56e:	xor    %ebx,%ebx
+     570:	xor    %r13d,%r13d
+     573:	mov    0x30(%r12),%r12
+     578:	test   %r12,%r12
+     57b:	jne    47c <rhashtable_next_key+0x2c>
+     581:	add    $0x18,%rsp
+     585:	mov    %rbx,%rax
+     588:	pop    %rbx
+     589:	pop    %rbp
+     58a:	pop    %r12
+     58c:	pop    %r13
+     58e:	pop    %r14
+     590:	pop    %r15
+     592:	ret
+     593:	data16 cs nopw 0x0(%rax,%rax,1)
+     59e:	xchg   %ax,%ax
+
+00000000000005a0 <fls_long>:
+     5a0:	or     $0xffffffff,%eax
+     5a3:	bsr    %rdi,%rax
+     5a7:	inc    %eax
+     5a9:	ret
+     5aa:	nopw   0x0(%rax,%rax,1)
+
+00000000000005b0 <rhashtable_walk_enter>:
+     5b0:	endbr64
+     5b4:	xor    %eax,%eax
+     5b6:	push   %r15
+     5b8:	push   %r14
+     5ba:	lea    0x98(%rdi),%r14
+     5c1:	push   %r13
+     5c3:	push   %r12
+     5c5:	push   %rbp
+     5c6:	mov    %rdi,%rbp
+     5c9:	push   %rbx
+     5ca:	mov    %rsi,%rbx
+     5cd:	mov    %rdi,(%rsi)
+     5d0:	mov    %r14,%rdi
+     5d3:	lea    0x18(%rbx),%r12
+     5d7:	mov    %rax,0x8(%rsi)
+     5db:	mov    %rax,0x30(%rsi)
+     5df:	movb   $0x0,0x38(%rsi)
+     5e3:	call   5e8 <rhashtable_walk_enter+0x38>
+			5e4: R_X86_64_PLT32	_raw_spin_lock-0x4
+     5e8:	mov    0x0(%rbp),%rbp
+     5ec:	mov    %r12,%rdi
+     5ef:	mov    %rbp,0x28(%rbx)
+     5f3:	mov    0x10(%rbp),%r13
+     5f7:	lea    0x10(%rbp),%r15
+     5fb:	mov    %r15,%rsi
+     5fe:	mov    %r13,%rdx
+     601:	call   606 <rhashtable_walk_enter+0x56>
+			602: R_X86_64_PLT32	__list_add_valid_or_report-0x4
+     606:	test   %al,%al
+     608:	je     61a <rhashtable_walk_enter+0x6a>
+     60a:	mov    %r12,0x8(%r13)
+     60e:	mov    %r13,0x18(%rbx)
+     612:	mov    %r15,0x20(%rbx)
+     616:	mov    %r12,0x10(%rbp)
+     61a:	pop    %rbx
+     61b:	mov    %r14,%rdi
+     61e:	pop    %rbp
+     61f:	pop    %r12
+     621:	pop    %r13
+     623:	pop    %r14
+     625:	pop    %r15
+     627:	jmp    62c <rhashtable_walk_enter+0x7c>
+			628: R_X86_64_PLT32	_raw_spin_unlock-0x4
+     62c:	nopl   0x0(%rax)
+
+0000000000000630 <rhashtable_walk_start_check>:
+     630:	endbr64
+     634:	push   %r13
+     636:	push   %r12
+     638:	push   %rbp
+     639:	push   %rbx
+     63a:	mov    (%rdi),%rbp
+     63d:	mov    %rdi,%rbx
+     640:	mov    0x38(%rbp),%r13b
+     644:	incq   %gs:0x0(%rip)        # 64c <rhashtable_walk_start_check+0x1c>
+			648: R_X86_64_PC32	__preempt_count-0x4
+     64c:	lea    0x98(%rbp),%r12
+     653:	mov    %r12,%rdi
+     656:	call   65b <rhashtable_walk_start_check+0x2b>
+			657: R_X86_64_PLT32	_raw_spin_lock-0x4
+     65b:	cmpq   $0x0,0x28(%rbx)
+     660:	je     694 <rhashtable_walk_start_check+0x64>
+     662:	lea    0x18(%rbx),%rdi
+     666:	call   66b <rhashtable_walk_start_check+0x3b>
+			667: R_X86_64_PLT32	__list_del_entry_valid_or_report-0x4
+     66b:	test   %al,%al
+     66d:	je     67e <rhashtable_walk_start_check+0x4e>
+     66f:	mov    0x18(%rbx),%rdx
+     673:	mov    0x20(%rbx),%rax
+     677:	mov    %rax,0x8(%rdx)
+     67b:	mov    %rdx,(%rax)
+     67e:	movabs $0xdead000000000100,%rax
+     688:	mov    %rax,0x18(%rbx)
+     68c:	add    $0x22,%rax
+     690:	mov    %rax,0x20(%rbx)
+     694:	mov    %r12,%rdi
+     697:	call   69c <rhashtable_walk_start_check+0x6c>
+			698: R_X86_64_PLT32	_raw_spin_unlock-0x4
+     69c:	cmpb   $0x0,0x38(%rbx)
+     6a0:	jne    747 <rhashtable_walk_start_check+0x117>
+     6a6:	cmpq   $0x0,0x28(%rbx)
+     6ab:	jne    6c9 <rhashtable_walk_start_check+0x99>
+     6ad:	mov    0x0(%rbp),%rax
+     6b1:	xor    %edx,%edx
+     6b3:	mov    %rdx,0x30(%rbx)
+     6b7:	mov    %rax,0x28(%rbx)
+     6bb:	mov    $0xfffffff5,%eax
+     6c0:	mov    %rdx,0x8(%rbx)
+     6c4:	jmp    749 <rhashtable_walk_start_check+0x119>
+     6c9:	cmpq   $0x0,0x8(%rbx)
+     6ce:	je     747 <rhashtable_walk_start_check+0x117>
+     6d0:	test   %r13b,%r13b
+     6d3:	jne    709 <rhashtable_walk_start_check+0xd9>
+     6d5:	mov    0x28(%rbx),%rdi
+     6d9:	mov    0x30(%rbx),%esi
+     6dc:	call   310 <rht_bucket>
+     6e1:	xor    %edx,%edx
+     6e3:	mov    %rax,%rdi
+     6e6:	call   260 <rht_ptr_rcu>
+     6eb:	test   $0x1,%al
+     6ed:	jne    701 <rhashtable_walk_start_check+0xd1>
+     6ef:	inc    %edx
+     6f1:	cmp    %rax,0x8(%rbx)
+     6f5:	jne    6fc <rhashtable_walk_start_check+0xcc>
+     6f7:	mov    %edx,0x34(%rbx)
+     6fa:	jmp    747 <rhashtable_walk_start_check+0x117>
+     6fc:	mov    (%rax),%rax
+     6ff:	jmp    6eb <rhashtable_walk_start_check+0xbb>
+     701:	xor    %eax,%eax
+     703:	mov    %rax,0x8(%rbx)
+     707:	jmp    747 <rhashtable_walk_start_check+0x117>
+     709:	mov    0x28(%rbx),%rdi
+     70d:	mov    0x30(%rbx),%esi
+     710:	call   310 <rht_bucket>
+     715:	xor    %ecx,%ecx
+     717:	mov    %rax,%rdi
+     71a:	call   260 <rht_ptr_rcu>
+     71f:	test   $0x1,%al
+     721:	jne    701 <rhashtable_walk_start_check+0xd1>
+     723:	mov    %rax,%rdx
+     726:	test   %rdx,%rdx
+     729:	je     742 <rhashtable_walk_start_check+0x112>
+     72b:	inc    %ecx
+     72d:	cmp    %rdx,0x10(%rbx)
+     731:	jne    73c <rhashtable_walk_start_check+0x10c>
+     733:	mov    %rax,0x8(%rbx)
+     737:	mov    %ecx,0x34(%rbx)
+     73a:	jmp    747 <rhashtable_walk_start_check+0x117>
+     73c:	mov    0x8(%rdx),%rdx
+     740:	jmp    726 <rhashtable_walk_start_check+0xf6>
+     742:	mov    (%rax),%rax
+     745:	jmp    71f <rhashtable_walk_start_check+0xef>
+     747:	xor    %eax,%eax
+     749:	pop    %rbx
+     74a:	pop    %rbp
+     74b:	pop    %r12
+     74d:	pop    %r13
+     74f:	ret
+
+0000000000000750 <rhashtable_walk_peek>:
+     750:	endbr64
+     754:	mov    0x8(%rdi),%rax
+     758:	test   %rax,%rax
+     75b:	je     76c <rhashtable_walk_peek+0x1c>
+     75d:	mov    (%rdi),%rdx
+     760:	cmpb   $0x0,0x38(%rdx)
+     764:	je     77d <rhashtable_walk_peek+0x2d>
+     766:	mov    0x10(%rdi),%rax
+     76a:	jmp    77d <rhashtable_walk_peek+0x2d>
+     76c:	mov    0x34(%rdi),%eax
+     76f:	test   %eax,%eax
+     771:	je     778 <rhashtable_walk_peek+0x28>
+     773:	dec    %eax
+     775:	mov    %eax,0x34(%rdi)
+     778:	jmp    320 <__rhashtable_walk_find_next>
+     77d:	movzwl 0x16(%rdx),%edx
+     781:	sub    %rdx,%rax
+     784:	ret
+     785:	data16 cs nopw 0x0(%rax,%rax,1)
+
+0000000000000790 <nested_table_alloc.isra.0>:
+     790:	mov    (%rdi),%rdx
+     793:	test   %rdx,%rdx
+     796:	jne    7eb <nested_table_alloc.isra.0+0x5b>
+     798:	push   %rbp
+     799:	mov    $0x1000,%edx
+     79e:	mov    %esi,%ebp
+     7a0:	mov    $0x920,%esi
+     7a5:	push   %rbx
+     7a6:	mov    %rdi,%rbx
+     7a9:	mov    0x0(%rip),%rdi        # 7b0 <nested_table_alloc.isra.0+0x20>
+			7ac: R_X86_64_PC32	kmalloc_caches+0x5c
+     7b0:	call   7b5 <nested_table_alloc.isra.0+0x25>
+			7b1: R_X86_64_PLT32	__kmalloc_cache_noprof-0x4
+     7b5:	mov    %rax,%rdx
+     7b8:	test   %rax,%rax
+     7bb:	je     7ce <nested_table_alloc.isra.0+0x3e>
+     7bd:	test   %bpl,%bpl
+     7c0:	je     7ce <nested_table_alloc.isra.0+0x3e>
+     7c2:	mov    $0x400,%ecx
+     7c7:	xor    %eax,%eax
+     7c9:	mov    %rdx,%rdi
+     7cc:	rep stos %eax,%es:(%rdi)
+     7ce:	xor    %eax,%eax
+     7d0:	lock cmpxchg %rdx,(%rbx)
+     7d5:	test   %rax,%rax
+     7d8:	je     7e5 <nested_table_alloc.isra.0+0x55>
+     7da:	mov    %rdx,%rdi
+     7dd:	call   7e2 <nested_table_alloc.isra.0+0x52>
+			7de: R_X86_64_PLT32	kfree-0x4
+     7e2:	mov    (%rbx),%rdx
+     7e5:	mov    %rdx,%rax
+     7e8:	pop    %rbx
+     7e9:	pop    %rbp
+     7ea:	ret
+     7eb:	mov    %rdx,%rax
+     7ee:	ret
+     7ef:	nop
+
+00000000000007f0 <bucket_table_alloc.isra.0>:
+     7f0:	push   %r14
+     7f2:	mov    $0x8,%eax
+     7f7:	push   %r13
+     7f9:	mov    %esi,%r13d
+     7fc:	push   %r12
+     7fe:	push   %rbp
+     7ff:	mov    %esi,%ebp
+     801:	or     $0x100,%ebp
+     807:	mul    %rdi
+     80a:	push   %rbx
+     80b:	mov    %rdi,%rbx
+     80e:	jno    814 <bucket_table_alloc.isra.0+0x24>
+     810:	or     $0xffffffffffffffff,%rax
+     814:	add    $0x40,%rax
+     818:	mov    %rax,%rdi
+     81b:	jae    821 <bucket_table_alloc.isra.0+0x31>
+     81d:	or     $0xffffffffffffffff,%rdi
+     821:	or     $0xffffffff,%ecx
+     824:	mov    %ebp,%edx
+     826:	mov    $0x1,%esi
+     82b:	mov    %rbx,%r14
+     82e:	call   833 <bucket_table_alloc.isra.0+0x43>
+			82f: R_X86_64_PLT32	__kvmalloc_node_noprof-0x4
+     833:	mov    %rax,%r12
+     836:	test   %rax,%rax
+     839:	jne    8a5 <bucket_table_alloc.isra.0+0xb5>
+     83b:	bt     $0xa,%r13d
+     840:	jb     8e0 <bucket_table_alloc.isra.0+0xf0>
+     846:	cmp    $0x3ff,%rbx
+     84d:	jbe    8e0 <bucket_table_alloc.isra.0+0xf0>
+     853:	mov    0x0(%rip),%rdi        # 85a <bucket_table_alloc.isra.0+0x6a>
+			856: R_X86_64_PC32	kmalloc_caches+0x4
+     85a:	mov    %ebp,%esi
+     85c:	mov    $0x48,%edx
+     861:	call   866 <bucket_table_alloc.isra.0+0x76>
+			862: R_X86_64_PLT32	__kmalloc_cache_noprof-0x4
+     866:	mov    %rax,%rbp
+     869:	test   %rax,%rax
+     86c:	je     8e0 <bucket_table_alloc.isra.0+0xf0>
+     86e:	xor    %esi,%esi
+     870:	lea    0x40(%rax),%rdi
+     874:	call   790 <nested_table_alloc.isra.0>
+     879:	test   %rax,%rax
+     87c:	jne    888 <bucket_table_alloc.isra.0+0x98>
+     87e:	mov    %rbp,%rdi
+     881:	call   886 <bucket_table_alloc.isra.0+0x96>
+			882: R_X86_64_PLT32	kfree-0x4
+     886:	jmp    8e0 <bucket_table_alloc.isra.0+0xf0>
+     888:	mov    $0x9,%ecx
+     88d:	xor    %edx,%edx
+     88f:	or     $0xffffffff,%eax
+     892:	mov    %rbp,%r12
+     895:	bsr    %rbx,%rax
+     899:	dec    %eax
+     89b:	xor    %r14d,%r14d
+     89e:	div    %ecx
+     8a0:	inc    %edx
+     8a2:	mov    %edx,0x4(%rbp)
+     8a5:	lea    0x10(%r12),%rax
+     8aa:	mov    %ebx,(%r12)
+     8ae:	mov    %rax,0x10(%r12)
+     8b3:	movq   $0xffffffffffffffff,0x28(%r12)
+     8bc:	mov    %rax,0x18(%r12)
+     8c1:	call   8c6 <bucket_table_alloc.isra.0+0xd6>
+			8c2: R_X86_64_PLT32	get_random_u32-0x4
+     8c6:	mov    %eax,0x8(%r12)
+     8cb:	xor    %eax,%eax
+     8cd:	movslq %eax,%rdx
+     8d0:	cmp    %r14,%rdx
+     8d3:	jae    8e0 <bucket_table_alloc.isra.0+0xf0>
+     8d5:	xor    %ecx,%ecx
+     8d7:	inc    %eax
+     8d9:	mov    %rcx,0x40(%r12,%rdx,8)
+     8de:	jmp    8cd <bucket_table_alloc.isra.0+0xdd>
+     8e0:	pop    %rbx
+     8e1:	mov    %r12,%rax
+     8e4:	pop    %rbp
+     8e5:	pop    %r12
+     8e7:	pop    %r13
+     8e9:	pop    %r14
+     8eb:	ret
+     8ec:	nopl   0x0(%rax)
+
+00000000000008f0 <rht_bucket_nested_insert>:
+     8f0:	endbr64
+     8f4:	push   %rbp
+     8f5:	mov    %edx,%ebp
+     8f7:	xor    %r8d,%r8d
+     8fa:	mov    $0x1,%eax
+     8ff:	push   %rbx
+     900:	mov    0x4(%rsi),%ecx
+     903:	mov    (%rsi),%ebx
+     905:	shr    %cl,%ebp
+     907:	shr    %cl,%ebx
+     909:	cmp    $0x200,%ebx
+     90f:	setbe  %r8b
+     913:	shl    %cl,%eax
+     915:	dec    %eax
+     917:	and    %edx,%eax
+     919:	mov    0x40(%rsi),%rdx
+     91d:	mov    %r8d,%esi
+     920:	lea    (%rdx,%rax,8),%rdi
+     924:	call   790 <nested_table_alloc.isra.0>
+     929:	test   %rax,%rax
+     92c:	je     95f <rht_bucket_nested_insert+0x6f>
+     92e:	cmp    $0x200,%ebx
+     934:	jbe    956 <rht_bucket_nested_insert+0x66>
+     936:	mov    %ebp,%edx
+     938:	shr    $0x9,%ebx
+     93b:	xor    %esi,%esi
+     93d:	and    $0x1ff,%edx
+     943:	shr    $0x9,%ebp
+     946:	cmp    $0x200,%ebx
+     94c:	lea    (%rax,%rdx,8),%rdi
+     950:	setbe  %sil
+     954:	jmp    924 <rht_bucket_nested_insert+0x34>
+     956:	test   %rax,%rax
+     959:	je     95f <rht_bucket_nested_insert+0x6f>
+     95b:	lea    (%rax,%rbp,8),%rax
+     95f:	pop    %rbx
+     960:	pop    %rbp
+     961:	ret
+     962:	data16 cs nopw 0x0(%rax,%rax,1)
+     96d:	nopl   (%rax)
+
+0000000000000970 <nested_table_free.isra.0>:
+     970:	test   %rdi,%rdi
+     973:	je     9b0 <nested_table_free.isra.0+0x40>
+     975:	push   %r12
+     977:	push   %rbp
+     978:	mov    %rdi,%rbp
+     97b:	push   %rbx
+     97c:	cmp    $0x200,%esi
+     982:	jbe    9a4 <nested_table_free.isra.0+0x34>
+     984:	mov    %esi,%ebx
+     986:	xor    %r12d,%r12d
+     989:	shr    $0x9,%ebx
+     98c:	mov    0x0(%rbp,%r12,8),%rdi
+     991:	mov    %ebx,%esi
+     993:	inc    %r12
+     996:	call   970 <nested_table_free.isra.0>
+     99b:	cmp    $0x200,%r12
+     9a2:	jne    98c <nested_table_free.isra.0+0x1c>
+     9a4:	pop    %rbx
+     9a5:	mov    %rbp,%rdi
+     9a8:	pop    %rbp
+     9a9:	pop    %r12
+     9ab:	jmp    9b0 <nested_table_free.isra.0+0x40>
+			9ac: R_X86_64_PLT32	kfree-0x4
+     9b0:	ret
+     9b1:	data16 cs nopw 0x0(%rax,%rax,1)
+     9bc:	nopl   0x0(%rax)
+
+00000000000009c0 <nested_bucket_table_free>:
+     9c0:	push   %r13
+     9c2:	push   %r12
+     9c4:	push   %rbp
+     9c5:	mov    $0x1,%ebp
+     9ca:	push   %rbx
+     9cb:	mov    0x4(%rdi),%ecx
+     9ce:	xor    %ebx,%ebx
+     9d0:	mov    (%rdi),%r12d
+     9d3:	mov    0x40(%rdi),%r13
+     9d7:	shl    %cl,%ebp
+     9d9:	shr    %cl,%r12d
+     9dc:	cmp    %ebp,%ebx
+     9de:	jae    9f2 <nested_bucket_table_free+0x32>
+     9e0:	mov    0x0(%r13,%rbx,8),%rdi
+     9e5:	mov    %r12d,%esi
+     9e8:	inc    %rbx
+     9eb:	call   970 <nested_table_free.isra.0>
+     9f0:	jmp    9dc <nested_bucket_table_free+0x1c>
+     9f2:	pop    %rbx
+     9f3:	mov    %r13,%rdi
+     9f6:	pop    %rbp
+     9f7:	pop    %r12
+     9f9:	pop    %r13
+     9fb:	jmp    a00 <bucket_table_free>
+			9fc: R_X86_64_PLT32	kfree-0x4
+
+0000000000000a00 <bucket_table_free>:
+     a00:	cmpl   $0x0,0x4(%rdi)
+     a04:	je     a15 <bucket_table_free+0x15>
+     a06:	push   %rax
+     a07:	mov    %rdi,(%rsp)
+     a0b:	call   9c0 <nested_bucket_table_free>
+     a10:	mov    (%rsp),%rdi
+     a14:	pop    %rdx
+     a15:	jmp    a1a <bucket_table_free+0x1a>
+			a16: R_X86_64_PLT32	kvfree-0x4
+     a1a:	nopw   0x0(%rax,%rax,1)
+
+0000000000000a20 <bucket_table_free_rcu>:
+     a20:	endbr64
+     a24:	sub    $0x20,%rdi
+     a28:	jmp    a00 <bucket_table_free>
+     a2a:	nopw   0x0(%rax,%rax,1)
+
+0000000000000a30 <rhashtable_free_and_destroy>:
+     a30:	endbr64
+     a34:	push   %r15
+     a36:	push   %r14
+     a38:	push   %r13
+     a3a:	mov    %rsi,%r13
+     a3d:	push   %r12
+     a3f:	push   %rbp
+     a40:	mov    %rdi,%rbp
+     a43:	add    $0x60,%rdi
+     a47:	push   %rbx
+     a48:	push   %rcx
+     a49:	mov    %rdx,(%rsp)
+     a4d:	call   a52 <rhashtable_free_and_destroy+0x22>
+			a4e: R_X86_64_PLT32	irq_work_sync-0x4
+     a52:	lea    0x40(%rbp),%rdi
+     a56:	call   a5b <rhashtable_free_and_destroy+0x2b>
+			a57: R_X86_64_PLT32	cancel_work_sync-0x4
+     a5b:	mov    0x0(%rbp),%r12
+     a5f:	test   %r13,%r13
+     a62:	jne    a7f <rhashtable_free_and_destroy+0x4f>
+     a64:	mov    0x30(%r12),%rbx
+     a69:	mov    %r12,%rdi
+     a6c:	call   a00 <bucket_table_free>
+     a71:	test   %rbx,%rbx
+     a74:	je     b06 <rhashtable_free_and_destroy+0xd6>
+     a7a:	mov    %rbx,%r12
+     a7d:	jmp    a5f <rhashtable_free_and_destroy+0x2f>
+     a7f:	xor    %r15d,%r15d
+     a82:	cmp    (%r12),%r15d
+     a86:	jae    a64 <rhashtable_free_and_destroy+0x34>
+     a88:	mov    %r15d,%esi
+     a8b:	mov    %r12,%rdi
+     a8e:	call   310 <rht_bucket>
+     a93:	mov    %rax,%rbx
+     a96:	mov    (%rax),%rax
+     a99:	and    $0xfffffffffffffffe,%rax
+     a9d:	je     aa7 <rhashtable_free_and_destroy+0x77>
+     a9f:	mov    (%rax),%r14
+     aa2:	mov    %rax,%rbx
+     aa5:	jmp    adb <rhashtable_free_and_destroy+0xab>
+     aa7:	or     $0x1,%rbx
+     aab:	xor    %r14d,%r14d
+     aae:	jmp    adb <rhashtable_free_and_destroy+0xab>
+     ab0:	cmpb   $0x0,0x38(%rbp)
+     ab4:	jne    ae2 <rhashtable_free_and_destroy+0xb2>
+     ab6:	movzwl 0x16(%rbp),%edx
+     aba:	mov    (%rsp),%rsi
+     abe:	sub    %rdx,%rbx
+     ac1:	mov    %rbx,%rdi
+     ac4:	call   *%r13
+     ac7:	xor    %edx,%edx
+     ac9:	test   $0x1,%r14d
+     ad0:	jne    ad5 <rhashtable_free_and_destroy+0xa5>
+     ad2:	mov    (%r14),%rdx
+     ad5:	mov    %r14,%rbx
+     ad8:	mov    %rdx,%r14
+     adb:	test   $0x1,%bl
+     ade:	je     ab0 <rhashtable_free_and_destroy+0x80>
+     ae0:	jmp    afe <rhashtable_free_and_destroy+0xce>
+     ae2:	mov    %rbx,%rdi
+     ae5:	movzwl 0x16(%rbp),%edx
+     ae9:	mov    0x8(%rbx),%rbx
+     aed:	mov    (%rsp),%rsi
+     af1:	sub    %rdx,%rdi
+     af4:	call   *%r13
+     af7:	test   %rbx,%rbx
+     afa:	jne    ae2 <rhashtable_free_and_destroy+0xb2>
+     afc:	jmp    ac7 <rhashtable_free_and_destroy+0x97>
+     afe:	inc    %r15d
+     b01:	jmp    a82 <rhashtable_free_and_destroy+0x52>
+     b06:	pop    %rax
+     b07:	pop    %rbx
+     b08:	pop    %rbp
+     b09:	pop    %r12
+     b0b:	pop    %r13
+     b0d:	pop    %r14
+     b0f:	pop    %r15
+     b11:	ret
+     b12:	data16 cs nopw 0x0(%rax,%rax,1)
+     b1d:	nopl   (%rax)
+
+0000000000000b20 <rhashtable_destroy>:
+     b20:	endbr64
+     b24:	xor    %edx,%edx
+     b26:	xor    %esi,%esi
+     b28:	jmp    a30 <rhashtable_free_and_destroy>
+     b2d:	nopl   (%rax)
+
+0000000000000b30 <rhashtable_rehash_alloc.isra.0>:
+     b30:	push   %rbx
+     b31:	mov    %rdi,%rbx
+     b34:	mov    %esi,%edi
+     b36:	mov    $0xcc0,%esi
+     b3b:	call   7f0 <bucket_table_alloc.isra.0>
+     b40:	mov    $0xfffffff4,%edx
+     b45:	test   %rax,%rax
+     b48:	je     b66 <rhashtable_rehash_alloc.isra.0+0x36>
+     b4a:	mov    %rax,%rdi
+     b4d:	xor    %eax,%eax
+     b4f:	lock cmpxchg %rdi,0x30(%rbx)
+     b55:	xor    %edx,%edx
+     b57:	test   %rax,%rax
+     b5a:	je     b66 <rhashtable_rehash_alloc.isra.0+0x36>
+     b5c:	call   a00 <bucket_table_free>
+     b61:	mov    $0xffffffef,%edx
+     b66:	mov    %edx,%eax
+     b68:	pop    %rbx
+     b69:	ret
+     b6a:	nopw   0x0(%rax,%rax,1)
+
+0000000000000b70 <rht_unlock.isra.0>:
+     b70:	lock andb $0xfe,(%rdi)
+     b74:	decq   %gs:0x0(%rip)        # b7c <rht_unlock.isra.0+0xc>
+			b78: R_X86_64_PC32	__preempt_count-0x4
+     b7c:	jne    b83 <rht_unlock.isra.0+0x13>
+     b7e:	call   b83 <rht_unlock.isra.0+0x13>
+			b7f: R_X86_64_PLT32	preempt_schedule_thunk-0x4
+     b83:	bt     $0x9,%esi
+     b87:	jae    b8a <rht_unlock.isra.0+0x1a>
+     b89:	sti
+     b8a:	ret
+     b8b:	nopl   0x0(%rax,%rax,1)
+
+0000000000000b90 <rht_lock.isra.0>:
+     b90:	pushf
+     b91:	pop    %rax
+     b92:	cli
+     b93:	incq   %gs:0x0(%rip)        # b9b <rht_lock.isra.0+0xb>
+			b97: R_X86_64_PC32	__preempt_count-0x4
+     b9b:	lock btsq $0x0,(%rdi)
+     ba1:	jae    bbe <rht_lock.isra.0+0x2e>
+     ba3:	decq   %gs:0x0(%rip)        # bab <rht_lock.isra.0+0x1b>
+			ba7: R_X86_64_PC32	__preempt_count-0x4
+     bab:	jne    bb2 <rht_lock.isra.0+0x22>
+     bad:	call   bb2 <rht_lock.isra.0+0x22>
+			bae: R_X86_64_PLT32	preempt_schedule_thunk-0x4
+     bb2:	pause
+     bb4:	mov    (%rdi),%rdx
+     bb7:	and    $0x1,%dl
+     bba:	jne    bb2 <rht_lock.isra.0+0x22>
+     bbc:	jmp    b93 <rht_lock.isra.0+0x3>
+     bbe:	ret
+     bbf:	nop
+
+0000000000000bc0 <rht_deferred_irq_work>:
+     bc0:	endbr64
+     bc4:	mov    0x0(%rip),%rsi        # bcb <rht_deferred_irq_work+0xb>
+			bc7: R_X86_64_PC32	system_percpu_wq-0x4
+     bcb:	lea    -0x20(%rdi),%rdx
+     bcf:	mov    $0x2,%edi
+     bd4:	jmp    bd9 <rht_deferred_irq_work+0x19>
+			bd5: R_X86_64_PLT32	queue_work_on-0x4
+     bd9:	nopl   0x0(%rax)
+
+0000000000000be0 <rht_deferred_worker>:
+     be0:	endbr64
+     be4:	push   %r15
+     be6:	lea    0x40(%rdi),%rax
+     bea:	push   %r14
+     bec:	push   %r13
+     bee:	push   %r12
+     bf0:	push   %rbp
+     bf1:	lea    -0x40(%rdi),%rbp
+     bf5:	push   %rbx
+     bf6:	mov    %rdi,%rbx
+     bf9:	mov    %rax,%rdi
+     bfc:	sub    $0x40,%rsp
+     c00:	mov    %rax,0x8(%rsp)
+     c05:	call   c0a <rht_deferred_worker+0x2a>
+			c06: R_X86_64_PLT32	mutex_lock-0x4
+     c0a:	mov    -0x40(%rbx),%r8
+     c0e:	mov    %r8,%rax
+     c11:	mov    %rax,%r9
+     c14:	mov    0x30(%rax),%rax
+     c18:	test   %rax,%rax
+     c1b:	jne    c11 <rht_deferred_worker+0x31>
+     c1d:	mov    %r9,%rsi
+     c20:	mov    %rbp,%rdi
+     c23:	call   230 <rht_grow_above_75>
+     c28:	test   %al,%al
+     c2a:	je     c34 <rht_deferred_worker+0x54>
+     c2c:	mov    (%r9),%eax
+     c2f:	lea    (%rax,%rax,1),%esi
+     c32:	jmp    ca2 <rht_deferred_worker+0xc2>
+     c34:	cmpb   $0x0,-0x21(%rbx)
+     c38:	je     c95 <rht_deferred_worker+0xb5>
+     c3a:	mov    (%r9),%ecx
+     c3d:	mov    $0xa,%esi
+     c42:	xor    %edx,%edx
+     c44:	mov    0x5c(%rbx),%edi
+     c47:	lea    (%rcx,%rcx,2),%eax
+     c4a:	div    %esi
+     c4c:	cmp    %eax,%edi
+     c4e:	jae    c95 <rht_deferred_worker+0xb5>
+     c50:	movzwl -0x24(%rbx),%esi
+     c54:	cmp    %ecx,%esi
+     c56:	jae    c95 <rht_deferred_worker+0xb5>
+     c58:	mov    0x5c(%rbx),%eax
+     c5b:	test   %eax,%eax
+     c5d:	je     c76 <rht_deferred_worker+0x96>
+     c5f:	lea    (%rax,%rax,2),%edi
+     c62:	shr    $1,%edi
+     c64:	dec    %rdi
+     c67:	call   5a0 <fls_long>
+     c6c:	mov    %eax,%ecx
+     c6e:	mov    $0x1,%eax
+     c73:	shl    %cl,%rax
+     c76:	cmp    %eax,%esi
+     c78:	cmovb  %eax,%esi
+     c7b:	xor    %r12d,%r12d
+     c7e:	cmp    (%r8),%esi
+     c81:	jae    cad <rht_deferred_worker+0xcd>
+     c83:	cmpq   $0x0,0x30(%r8)
+     c88:	mov    $0xffffffef,%r12d
+     c8e:	mov    %r8,%rdi
+     c91:	je     ca5 <rht_deferred_worker+0xc5>
+     c93:	jmp    cad <rht_deferred_worker+0xcd>
+     c95:	xor    %r12d,%r12d
+     c98:	cmpl   $0x0,0x4(%r9)
+     c9d:	je     cad <rht_deferred_worker+0xcd>
+     c9f:	mov    (%r9),%esi
+     ca2:	mov    %r9,%rdi
+     ca5:	call   b30 <rhashtable_rehash_alloc.isra.0>
+     caa:	mov    %eax,%r12d
+     cad:	lea    0x11(%r12),%eax
+     cb2:	mov    $0x20001,%edx
+     cb7:	mov    $0xfffffff4,%ebp
+     cbc:	bt     %rax,%rdx
+     cc0:	jae    f16 <rht_deferred_worker+0x336>
+     cc6:	mov    -0x40(%rbx),%r13
+     cca:	xor    %esi,%esi
+     ccc:	mov    %esi,0x18(%rsp)
+     cd0:	mov    0x30(%r13),%r15
+     cd4:	test   %r15,%r15
+     cd7:	jne    cff <rht_deferred_worker+0x11f>
+     cd9:	xor    %ebp,%ebp
+     cdb:	jmp    f0c <rht_deferred_worker+0x32c>
+     ce0:	mov    -0x40(%rbx),%rdi
+     ce4:	cmpl   $0x0,0x4(%rdi)
+     ce8:	je     d0e <rht_deferred_worker+0x12e>
+     cea:	mov    0x18(%rsp),%esi
+     cee:	call   cf3 <rht_deferred_worker+0x113>
+			cef: R_X86_64_PLT32	__rht_bucket_nested-0x4
+     cf3:	mov    %rax,%r14
+     cf6:	test   %r14,%r14
+     cf9:	jne    d19 <rht_deferred_worker+0x139>
+     cfb:	incl   0x18(%rsp)
+     cff:	mov    0x18(%rsp),%eax
+     d03:	cmp    0x0(%r13),%eax
+     d07:	jb     ce0 <rht_deferred_worker+0x100>
+     d09:	jmp    ebc <rht_deferred_worker+0x2dc>
+     d0e:	mov    0x18(%rsp),%eax
+     d12:	lea    0x40(%rdi,%rax,8),%r14
+     d17:	jmp    cf6 <rht_deferred_worker+0x116>
+     d19:	mov    %r14,%rdi
+     d1c:	call   b90 <rht_lock.isra.0>
+     d21:	mov    %rax,0x10(%rsp)
+     d26:	mov    %r14,%rax
+     d29:	or     $0x1,%rax
+     d2d:	mov    %rax,0x20(%rsp)
+     d32:	mov    -0x40(%rbx),%r9
+     d36:	mov    %r9,%r8
+     d39:	mov    0x30(%r9),%r9
+     d3d:	test   %r9,%r9
+     d40:	jne    d36 <rht_deferred_worker+0x156>
+     d42:	cmpl   $0x0,0x4(%r8)
+     d47:	jne    e9c <rht_deferred_worker+0x2bc>
+     d4d:	mov    (%r14),%rbp
+     d50:	and    $0xfffffffffffffffe,%rbp
+     d54:	jne    d5b <rht_deferred_worker+0x17b>
+     d56:	mov    0x20(%rsp),%rbp
+     d5b:	xor    %r10d,%r10d
+     d5e:	mov    $0xfffffffe,%eax
+     d63:	mov    %ebp,%ecx
+     d65:	and    $0x1,%cl
+     d68:	mov    %cl,0x1f(%rsp)
+     d6c:	jne    d84 <rht_deferred_worker+0x1a4>
+     d6e:	mov    0x0(%rbp),%rax
+     d72:	mov    %rax,(%rsp)
+     d76:	test   $0x1,%al
+     d78:	jne    d8c <rht_deferred_worker+0x1ac>
+     d7a:	mov    %rbp,%r10
+     d7d:	mov    %rax,%rbp
+     d80:	xor    %eax,%eax
+     d82:	jmp    d63 <rht_deferred_worker+0x183>
+     d84:	test   %eax,%eax
+     d86:	jne    ea3 <rht_deferred_worker+0x2c3>
+     d8c:	movzwl -0x2a(%rbx),%edx
+     d90:	mov    -0x18(%rbx),%rax
+     d94:	mov    %rbp,%rdi
+     d97:	mov    %r10,0x38(%rsp)
+     d9c:	mov    %r9,0x30(%rsp)
+     da1:	movzwl -0x2e(%rbx),%esi
+     da5:	sub    %rdx,%rdi
+     da8:	mov    %r8,0x28(%rsp)
+     dad:	mov    0x8(%r8),%edx
+     db1:	test   %rax,%rax
+     db4:	je     dd2 <rht_deferred_worker+0x1f2>
+     db6:	call   *%rax
+     db8:	mov    0x28(%rsp),%r8
+     dbd:	mov    0x30(%rsp),%r9
+     dc2:	mov    %eax,%edx
+     dc4:	mov    0x38(%rsp),%r10
+     dc9:	mov    (%r8),%eax
+     dcc:	dec    %eax
+     dce:	and    %edx,%eax
+     dd0:	jmp    df7 <rht_deferred_worker+0x217>
+     dd2:	movzwl -0x2c(%rbx),%eax
+     dd6:	mov    -0x38(%rbx),%esi
+     dd9:	add    %rax,%rdi
+     ddc:	call   *-0x20(%rbx)
+     ddf:	mov    0x28(%rsp),%r8
+     de4:	mov    0x38(%rsp),%r10
+     de9:	mov    %eax,%edx
+     deb:	mov    0x30(%rsp),%r9
+     df0:	mov    (%r8),%eax
+     df3:	dec    %eax
+     df5:	and    %edx,%eax
+     df7:	mov    %eax,%edx
+     df9:	lea    0x40(,%rdx,8),%rsi
+     e01:	lea    (%r8,%rsi,1),%rdx
+     e05:	pushf
+     e06:	pop    %r11
+     e08:	cli
+     e09:	incq   %gs:0x0(%rip)        # e11 <rht_deferred_worker+0x231>
+			e0d: R_X86_64_PC32	__preempt_count-0x4
+     e11:	lock btsq $0x0,(%rdx)
+     e17:	jae    e34 <rht_deferred_worker+0x254>
+     e19:	decq   %gs:0x0(%rip)        # e21 <rht_deferred_worker+0x241>
+			e1d: R_X86_64_PC32	__preempt_count-0x4
+     e21:	jne    e28 <rht_deferred_worker+0x248>
+     e23:	call   e28 <rht_deferred_worker+0x248>
+			e24: R_X86_64_PLT32	preempt_schedule_thunk-0x4
+     e28:	pause
+     e2a:	mov    (%rdx),%rdi
+     e2d:	and    $0x1,%edi
+     e30:	jne    e28 <rht_deferred_worker+0x248>
+     e32:	jmp    e09 <rht_deferred_worker+0x229>
+     e34:	add    %r8,%rsi
+     e37:	mov    (%rsi),%rdx
+     e3a:	and    $0xfffffffffffffffe,%rdx
+     e3e:	jne    e47 <rht_deferred_worker+0x267>
+     e40:	mov    %rsi,%rdx
+     e43:	or     $0x1,%rdx
+     e47:	cmpb   $0x0,0x1f(%rsp)
+     e4c:	mov    %rdx,0x0(%rbp)
+     e50:	cmove  %rbp,%r9
+     e54:	mov    %eax,%eax
+     e56:	add    $0x8,%rax
+     e5a:	mov    %r9,(%r8,%rax,8)
+     e5e:	decq   %gs:0x0(%rip)        # e66 <rht_deferred_worker+0x286>
+			e62: R_X86_64_PC32	__preempt_count-0x4
+     e66:	jne    e6d <rht_deferred_worker+0x28d>
+     e68:	call   e6d <rht_deferred_worker+0x28d>
+			e69: R_X86_64_PLT32	preempt_schedule_thunk-0x4
+     e6d:	bt     $0x9,%r11d
+     e72:	jae    e75 <rht_deferred_worker+0x295>
+     e74:	sti
+     e75:	test   %r10,%r10
+     e78:	je     e86 <rht_deferred_worker+0x2a6>
+     e7a:	mov    (%rsp),%rax
+     e7e:	mov    %rax,(%r10)
+     e81:	jmp    d32 <rht_deferred_worker+0x152>
+     e86:	mov    (%rsp),%rax
+     e8a:	test   $0x1,%al
+     e8c:	je     e90 <rht_deferred_worker+0x2b0>
+     e8e:	xor    %eax,%eax
+     e90:	or     $0x1,%rax
+     e94:	mov    %rax,(%r14)
+     e97:	jmp    d32 <rht_deferred_worker+0x152>
+     e9c:	mov    $0xfffffff5,%eax
+     ea1:	jmp    ea5 <rht_deferred_worker+0x2c5>
+     ea3:	xor    %eax,%eax
+     ea5:	mov    0x10(%rsp),%rsi
+     eaa:	mov    %r14,%rdi
+     ead:	call   b70 <rht_unlock.isra.0>
+     eb2:	test   %eax,%eax
+     eb4:	je     cfb <rht_deferred_worker+0x11b>
+     eba:	jmp    f07 <rht_deferred_worker+0x327>
+     ebc:	mov    %r15,-0x40(%rbx)
+     ec0:	lea    0x58(%rbx),%rbp
+     ec4:	mov    %rbp,%rdi
+     ec7:	call   ecc <rht_deferred_worker+0x2ec>
+			ec8: R_X86_64_PLT32	_raw_spin_lock-0x4
+     ecc:	mov    0x10(%r13),%rax
+     ed0:	lea    0x10(%r13),%rdx
+     ed4:	cmp    %rdx,%rax
+     ed7:	je     ee4 <rht_deferred_worker+0x304>
+     ed9:	xor    %ecx,%ecx
+     edb:	mov    %rcx,0x10(%rax)
+     edf:	mov    (%rax),%rax
+     ee2:	jmp    ed4 <rht_deferred_worker+0x2f4>
+     ee4:	lea    0x20(%r13),%rdi
+     ee8:	mov    $0x0,%rsi
+			eeb: R_X86_64_32S	.text+0xa20
+     eef:	call   ef4 <rht_deferred_worker+0x314>
+			ef0: R_X86_64_PLT32	call_rcu-0x4
+     ef4:	mov    %rbp,%rdi
+     ef7:	call   efc <rht_deferred_worker+0x31c>
+			ef8: R_X86_64_PLT32	_raw_spin_unlock-0x4
+     efc:	cmpq   $0x0,0x30(%r15)
+     f01:	je     cd9 <rht_deferred_worker+0xf9>
+     f07:	mov    $0xfffffff5,%ebp
+     f0c:	test   %r12d,%r12d
+     f0f:	je     f16 <rht_deferred_worker+0x336>
+     f11:	mov    $0xffffffef,%ebp
+     f16:	mov    0x8(%rsp),%rdi
+     f1b:	call   f20 <rht_deferred_worker+0x340>
+			f1c: R_X86_64_PLT32	mutex_unlock-0x4
+     f20:	test   %ebp,%ebp
+     f22:	je     f46 <rht_deferred_worker+0x366>
+     f24:	mov    0x0(%rip),%rsi        # f2b <rht_deferred_worker+0x34b>
+			f27: R_X86_64_PC32	system_percpu_wq-0x4
+     f2b:	add    $0x40,%rsp
+     f2f:	mov    %rbx,%rdx
+     f32:	mov    $0x2,%edi
+     f37:	pop    %rbx
+     f38:	pop    %rbp
+     f39:	pop    %r12
+     f3b:	pop    %r13
+     f3d:	pop    %r14
+     f3f:	pop    %r15
+     f41:	jmp    f46 <rht_deferred_worker+0x366>
+			f42: R_X86_64_PLT32	queue_work_on-0x4
+     f46:	add    $0x40,%rsp
+     f4a:	pop    %rbx
+     f4b:	pop    %rbp
+     f4c:	pop    %r12
+     f4e:	pop    %r13
+     f50:	pop    %r14
+     f52:	pop    %r15
+     f54:	ret
+     f55:	data16 cs nopw 0x0(%rax,%rax,1)
+
+0000000000000f60 <rhashtable_insert_slow>:
+     f60:	endbr64
+     f64:	push   %r15
+     f66:	push   %r14
+     f68:	push   %r13
+     f6a:	mov    %rdx,%r13
+     f6d:	push   %r12
+     f6f:	push   %rbp
+     f70:	mov    %rdi,%rbp
+     f73:	push   %rbx
+     f74:	sub    $0x28,%rsp
+     f78:	mov    %rsi,0x8(%rsp)
+     f7d:	incq   %gs:0x0(%rip)        # f85 <rhashtable_insert_slow+0x25>
+			f81: R_X86_64_PC32	__preempt_count-0x4
+     f85:	mov    0x0(%rbp),%r12
+     f89:	movzwl 0x16(%rbp),%edx
+     f8d:	mov    0x28(%rbp),%rax
+     f91:	mov    %r13,%rdi
+     f94:	movzwl 0x12(%rbp),%esi
+     f98:	sub    %rdx,%rdi
+     f9b:	mov    0x8(%r12),%edx
+     fa0:	test   %rax,%rax
+     fa3:	je     fa9 <rhashtable_insert_slow+0x49>
+     fa5:	call   *%rax
+     fa7:	jmp    fb6 <rhashtable_insert_slow+0x56>
+     fa9:	movzwl 0x14(%rbp),%eax
+     fad:	mov    0x8(%rbp),%esi
+     fb0:	add    %rax,%rdi
+     fb3:	call   *0x20(%rbp)
+     fb6:	mov    (%r12),%ecx
+     fba:	lea    -0x1(%rcx),%edx
+     fbd:	mov    0x30(%r12),%rcx
+     fc2:	and    %eax,%edx
+     fc4:	mov    0x4(%r12),%eax
+     fc9:	test   %rcx,%rcx
+     fcc:	je     fde <rhashtable_insert_slow+0x7e>
+     fce:	test   %eax,%eax
+     fd0:	je     ff2 <rhashtable_insert_slow+0x92>
+     fd2:	mov    %edx,%esi
+     fd4:	mov    %r12,%rdi
+     fd7:	call   fdc <rhashtable_insert_slow+0x7c>
+			fd8: R_X86_64_PLT32	__rht_bucket_nested-0x4
+     fdc:	jmp    fed <rhashtable_insert_slow+0x8d>
+     fde:	test   %eax,%eax
+     fe0:	je     ff2 <rhashtable_insert_slow+0x92>
+     fe2:	mov    %r12,%rsi
+     fe5:	mov    %rbp,%rdi
+     fe8:	call   fed <rhashtable_insert_slow+0x8d>
+			fe9: R_X86_64_PLT32	rht_bucket_nested_insert-0x4
+     fed:	mov    %rax,%r15
+     ff0:	jmp    ff7 <rhashtable_insert_slow+0x97>
+     ff2:	lea    0x40(%r12,%rdx,8),%r15
+     ff7:	test   %r15,%r15
+     ffa:	jne    100d <rhashtable_insert_slow+0xad>
+     ffc:	mov    0x30(%r12),%rax
+    1001:	mov    $0xfffffffffffffff5,%rbx
+    1008:	jmp    11ff <rhashtable_insert_slow+0x29f>
+    100d:	mov    %r15,%rdi
+    1010:	call   b90 <rht_lock.isra.0>
+    1015:	mov    %rax,0x10(%rsp)
+    101a:	mov    0x8(%rsp),%rax
+    101f:	mov    %rbp,0x18(%rsp)
+    1024:	mov    %rax,0x20(%rsp)
+    1029:	mov    (%r15),%rbx
+    102c:	and    $0xfffffffffffffffe,%rbx
+    1030:	jne    1039 <rhashtable_insert_slow+0xd9>
+    1032:	mov    %r15,%rbx
+    1035:	or     $0x1,%rbx
+    1039:	movl   $0x10,0x4(%rsp)
+    1041:	xor    %r14d,%r14d
+    1044:	test   $0x1,%bl
+    1047:	jne    10e2 <rhashtable_insert_slow+0x182>
+    104d:	cmpq   $0x0,0x8(%rsp)
+    1053:	jne    1061 <rhashtable_insert_slow+0x101>
+    1055:	mov    %rbx,%r14
+    1058:	decl   0x4(%rsp)
+    105c:	mov    (%rbx),%rbx
+    105f:	jmp    1044 <rhashtable_insert_slow+0xe4>
+    1061:	mov    0x30(%rbp),%rdx
+    1065:	movzwl 0x16(%rbp),%eax
+    1069:	test   %rdx,%rdx
+    106c:	je     107d <rhashtable_insert_slow+0x11d>
+    106e:	mov    %rbx,%rsi
+    1071:	lea    0x18(%rsp),%rdi
+    1076:	sub    %rax,%rsi
+    1079:	call   *%rdx
+    107b:	jmp    109a <rhashtable_insert_slow+0x13a>
+    107d:	mov    0x18(%rsp),%rcx
+    1082:	mov    0x20(%rsp),%rsi
+    1087:	movzwl 0x14(%rcx),%edi
+    108b:	movzwl 0x12(%rcx),%edx
+    108f:	sub    %rax,%rdi
+    1092:	add    %rbx,%rdi
+    1095:	call   109a <rhashtable_insert_slow+0x13a>
+			1096: R_X86_64_PLT32	memcmp-0x4
+    109a:	test   %eax,%eax
+    109c:	jne    1055 <rhashtable_insert_slow+0xf5>
+    109e:	cmpb   $0x0,0x38(%rbp)
+    10a2:	jne    10b6 <rhashtable_insert_slow+0x156>
+    10a4:	movzwl 0x16(%rbp),%eax
+    10a8:	sub    %rax,%rbx
+    10ab:	jne    10f1 <rhashtable_insert_slow+0x191>
+    10ad:	xor    %ebx,%ebx
+    10af:	xor    %eax,%eax
+    10b1:	jmp    11b1 <rhashtable_insert_slow+0x251>
+    10b6:	mov    %rbx,0x8(%r13)
+    10ba:	mov    (%rbx),%rax
+    10bd:	mov    %rax,0x0(%r13)
+    10c1:	test   %r14,%r14
+    10c4:	je     10cb <rhashtable_insert_slow+0x16b>
+    10c6:	mov    %r13,(%r14)
+    10c9:	jmp    10ad <rhashtable_insert_slow+0x14d>
+    10cb:	mov    %r13,%rax
+    10ce:	test   $0x1,%r13d
+    10d5:	je     10d9 <rhashtable_insert_slow+0x179>
+    10d7:	xor    %eax,%eax
+    10d9:	or     $0x1,%rax
+    10dd:	mov    %rax,(%r15)
+    10e0:	jmp    10ad <rhashtable_insert_slow+0x14d>
+    10e2:	cmpl   $0x0,0x4(%rsp)
+    10e7:	jg     1121 <rhashtable_insert_slow+0x1c1>
+    10e9:	cmpb   $0x0,0x1e(%rbp)
+    10ed:	jne    1121 <rhashtable_insert_slow+0x1c1>
+    10ef:	jmp    110b <rhashtable_insert_slow+0x1ab>
+    10f1:	mov    $0xffffffffffffffef,%rax
+    10f8:	cmp    $0xfffffffffffff000,%rbx
+    10ff:	jbe    11b1 <rhashtable_insert_slow+0x251>
+    1105:	cmp    $0xfffffffffffffff5,%rbx
+    1109:	jne    1114 <rhashtable_insert_slow+0x1b4>
+    110b:	mov    $0xfffffffffffffff5,%rbx
+    1112:	jmp    1128 <rhashtable_insert_slow+0x1c8>
+    1114:	mov    %rbx,%rax
+    1117:	cmp    $0xfffffffffffffffe,%rbx
+    111b:	jne    11b1 <rhashtable_insert_slow+0x251>
+    1121:	mov    $0xfffffffffffffffe,%rbx
+    1128:	mov    0x30(%r12),%rax
+    112d:	test   %rax,%rax
+    1130:	jne    11b1 <rhashtable_insert_slow+0x251>
+    1132:	cmp    $0xfffffffffffffffe,%rbx
+    1136:	jne    1198 <rhashtable_insert_slow+0x238>
+    1138:	mov    0x9c(%rbp),%edx
+    113e:	cmp    0xc(%rbp),%edx
+    1141:	jae    11a1 <rhashtable_insert_slow+0x241>
+    1143:	mov    0x9c(%rbp),%edx
+    1149:	mov    (%r12),%ecx
+    114d:	cmp    %edx,%ecx
+    114f:	jae    1161 <rhashtable_insert_slow+0x201>
+    1151:	mov    0x18(%rbp),%esi
+    1154:	lea    -0x1(%rsi),%edx
+    1157:	cmp    %ecx,%edx
+    1159:	jb     1161 <rhashtable_insert_slow+0x201>
+    115b:	cmpb   $0x0,0x1e(%rbp)
+    115f:	je     11aa <rhashtable_insert_slow+0x24a>
+    1161:	mov    (%r15),%rdx
+    1164:	and    $0xfffffffffffffffe,%rdx
+    1168:	jne    1171 <rhashtable_insert_slow+0x211>
+    116a:	mov    %r15,%rdx
+    116d:	or     $0x1,%rdx
+    1171:	mov    %rdx,0x0(%r13)
+    1175:	cmpb   $0x0,0x38(%rbp)
+    1179:	je     1181 <rhashtable_insert_slow+0x221>
+    117b:	xor    %edx,%edx
+    117d:	mov    %rdx,0x8(%r13)
+    1181:	mov    %r13,%rdx
+    1184:	test   $0x1,%r13d
+    118b:	je     118f <rhashtable_insert_slow+0x22f>
+    118d:	xor    %edx,%edx
+    118f:	or     $0x1,%rdx
+    1193:	mov    %rdx,(%r15)
+    1196:	jmp    11b1 <rhashtable_insert_slow+0x251>
+    1198:	mov    $0xfffffffffffffff5,%rbx
+    119f:	jmp    11aa <rhashtable_insert_slow+0x24a>
+    11a1:	mov    $0xfffffffffffffff9,%rax
+    11a8:	jmp    11b1 <rhashtable_insert_slow+0x251>
+    11aa:	mov    $0xfffffffffffffff5,%rax
+    11b1:	test   %rbx,%rbx
+    11b4:	setne  %dl
+    11b7:	test   %rax,%rax
+    11ba:	sete   %cl
+    11bd:	and    %cl,%dl
+    11bf:	je     11cc <rhashtable_insert_slow+0x26c>
+    11c1:	lock incl 0x9c(%rbp)
+    11c8:	xor    %ebx,%ebx
+    11ca:	jmp    11d4 <rhashtable_insert_slow+0x274>
+    11cc:	cmp    $0xffffffffffffffef,%rax
+    11d0:	cmovne %rax,%rbx
+    11d4:	mov    0x10(%rsp),%rsi
+    11d9:	mov    %r15,%rdi
+    11dc:	call   b70 <rht_unlock.isra.0>
+    11e1:	test   %dl,%dl
+    11e3:	je     11ff <rhashtable_insert_slow+0x29f>
+    11e5:	mov    %r12,%rsi
+    11e8:	mov    %rbp,%rdi
+    11eb:	call   230 <rht_grow_above_75>
+    11f0:	test   %al,%al
+    11f2:	je     1214 <rhashtable_insert_slow+0x2b4>
+    11f4:	lea    0x60(%rbp),%rdi
+    11f8:	call   11fd <rhashtable_insert_slow+0x29d>
+			11f9: R_X86_64_PLT32	irq_work_queue-0x4
+    11fd:	jmp    1214 <rhashtable_insert_slow+0x2b4>
+    11ff:	test   %rax,%rax
+    1202:	je     1214 <rhashtable_insert_slow+0x2b4>
+    1204:	cmp    $0xfffffffffffff000,%rax
+    120a:	ja     1214 <rhashtable_insert_slow+0x2b4>
+    120c:	mov    %rax,%r12
+    120f:	jmp    f89 <rhashtable_insert_slow+0x29>
+    1214:	cmp    $0xfffffffffffffff5,%rbx
+    1218:	jne    12bb <rhashtable_insert_slow+0x35b>
+    121e:	mov    %r12,%rsi
+    1221:	mov    %rbp,%rdi
+    1224:	mov    0x0(%rbp),%r9
+    1228:	mov    (%r12),%r8d
+    122c:	call   230 <rht_grow_above_75>
+    1231:	test   %al,%al
+    1233:	je     123a <rhashtable_insert_slow+0x2da>
+    1235:	add    %r8d,%r8d
+    1238:	jmp    1246 <rhashtable_insert_slow+0x2e6>
+    123a:	mov    $0xfffffffffffffff0,%rbx
+    1241:	cmp    %r9,%r12
+    1244:	jne    129a <rhashtable_insert_slow+0x33a>
+    1246:	mov    %r8d,%edi
+    1249:	mov    $0x2820,%esi
+    124e:	call   7f0 <bucket_table_alloc.isra.0>
+    1253:	mov    %rax,%rbx
+    1256:	test   %rax,%rax
+    1259:	je     1293 <rhashtable_insert_slow+0x333>
+    125b:	xor    %eax,%eax
+    125d:	lock cmpxchg %rbx,0x30(%r12)
+    1264:	test   %rax,%rax
+    1267:	jne    1274 <rhashtable_insert_slow+0x314>
+    1269:	lea    0x60(%rbp),%rdi
+    126d:	call   1272 <rhashtable_insert_slow+0x312>
+			126e: R_X86_64_PLT32	irq_work_queue-0x4
+    1272:	jmp    128a <rhashtable_insert_slow+0x32a>
+    1274:	cmpl   $0x0,0x4(%rbx)
+    1278:	je     1282 <rhashtable_insert_slow+0x322>
+    127a:	mov    %rbx,%rdi
+    127d:	call   9c0 <nested_bucket_table_free>
+    1282:	mov    %rbx,%rdi
+    1285:	call   128a <rhashtable_insert_slow+0x32a>
+			1286: R_X86_64_PLT32	kvfree_atomic-0x4
+    128a:	mov    $0xfffffffffffffff5,%rbx
+    1291:	jmp    12bb <rhashtable_insert_slow+0x35b>
+    1293:	mov    $0xfffffffffffffff4,%rbx
+    129a:	mov    0x30(%r12),%rax
+    129f:	test   %rax,%rax
+    12a2:	jne    128a <rhashtable_insert_slow+0x32a>
+    12a4:	cmp    $0xfffffff4,%ebx
+    12a7:	jne    12b4 <rhashtable_insert_slow+0x354>
+    12a9:	lea    0x60(%rbp),%rdi
+    12ad:	call   12b2 <rhashtable_insert_slow+0x352>
+			12ae: R_X86_64_PLT32	irq_work_queue-0x4
+    12b2:	jmp    12bb <rhashtable_insert_slow+0x35b>
+    12b4:	mov    $0xfffffffffffffff0,%rbx
+    12bb:	decq   %gs:0x0(%rip)        # 12c3 <rhashtable_insert_slow+0x363>
+			12bf: R_X86_64_PC32	__preempt_count-0x4
+    12c3:	jne    12ca <rhashtable_insert_slow+0x36a>
+    12c5:	call   12ca <rhashtable_insert_slow+0x36a>
+			12c6: R_X86_64_PLT32	preempt_schedule_thunk-0x4
+    12ca:	cmp    $0xfffffffffffffff5,%rbx
+    12ce:	je     f7d <rhashtable_insert_slow+0x1d>
+    12d4:	add    $0x28,%rsp
+    12d8:	mov    %rbx,%rax
+    12db:	pop    %rbx
+    12dc:	pop    %rbp
+    12dd:	pop    %r12
+    12df:	pop    %r13
+    12e1:	pop    %r14
+    12e3:	pop    %r15
+    12e5:	ret
+    12e6:	cs nopw 0x0(%rax,%rax,1)
+
+00000000000012f0 <rhashtable_walk_stop>:
+    12f0:	endbr64
+    12f4:	push   %r15
+    12f6:	push   %r14
+    12f8:	push   %r13
+    12fa:	push   %r12
+    12fc:	push   %rbp
+    12fd:	push   %rbx
+    12fe:	mov    0x28(%rdi),%rbp
+    1302:	test   %rbp,%rbp
+    1305:	je     1366 <rhashtable_walk_stop+0x76>
+    1307:	mov    (%rdi),%rax
+    130a:	mov    %rdi,%rbx
+    130d:	lea    0x98(%rax),%r12
+    1314:	mov    %r12,%rdi
+    1317:	call   131c <rhashtable_walk_stop+0x2c>
+			1318: R_X86_64_PLT32	_raw_spin_lock-0x4
+    131c:	mov    0x28(%rbp),%rax
+    1320:	cmp    $0x0,%rax
+			1322: R_X86_64_32S	.text+0xa20
+    1326:	je     1358 <rhashtable_walk_stop+0x68>
+    1328:	mov    0x10(%rbp),%r14
+    132c:	lea    0x10(%rbp),%r15
+    1330:	lea    0x18(%rbx),%r13
+    1334:	mov    %r15,%rsi
+    1337:	mov    %r13,%rdi
+    133a:	mov    %r14,%rdx
+    133d:	call   1342 <rhashtable_walk_stop+0x52>
+			133e: R_X86_64_PLT32	__list_add_valid_or_report-0x4
+    1342:	test   %al,%al
+    1344:	je     135e <rhashtable_walk_stop+0x6e>
+    1346:	mov    %r13,0x8(%r14)
+    134a:	mov    %r14,0x18(%rbx)
+    134e:	mov    %r15,0x20(%rbx)
+    1352:	mov    %r13,0x10(%rbp)
+    1356:	jmp    135e <rhashtable_walk_stop+0x6e>
+    1358:	xor    %eax,%eax
+    135a:	mov    %rax,0x28(%rbx)
+    135e:	mov    %r12,%rdi
+    1361:	call   1366 <rhashtable_walk_stop+0x76>
+			1362: R_X86_64_PLT32	_raw_spin_unlock-0x4
+    1366:	decq   %gs:0x0(%rip)        # 136e <rhashtable_walk_stop+0x7e>
+			136a: R_X86_64_PC32	__preempt_count-0x4
+    136e:	jne    1375 <rhashtable_walk_stop+0x85>
+    1370:	call   1375 <rhashtable_walk_stop+0x85>
+			1371: R_X86_64_PLT32	preempt_schedule_thunk-0x4
+    1375:	pop    %rbx
+    1376:	pop    %rbp
+    1377:	pop    %r12
+    1379:	pop    %r13
+    137b:	pop    %r14
+    137d:	pop    %r15
+    137f:	ret
+
+0000000000001380 <rhashtable_walk_exit>:
+    1380:	endbr64
+    1384:	push   %rbx
+    1385:	mov    (%rdi),%rax
+    1388:	mov    %rdi,%rbx
+    138b:	lea    0x98(%rax),%rdi
+    1392:	call   1397 <rhashtable_walk_exit+0x17>
+			1393: R_X86_64_PLT32	_raw_spin_lock-0x4
+    1397:	cmpq   $0x0,0x28(%rbx)
+    139c:	je     13d0 <rhashtable_walk_exit+0x50>
+    139e:	lea    0x18(%rbx),%rdi
+    13a2:	call   13a7 <rhashtable_walk_exit+0x27>
+			13a3: R_X86_64_PLT32	__list_del_entry_valid_or_report-0x4
+    13a7:	test   %al,%al
+    13a9:	je     13ba <rhashtable_walk_exit+0x3a>
+    13ab:	mov    0x18(%rbx),%rdx
+    13af:	mov    0x20(%rbx),%rax
+    13b3:	mov    %rax,0x8(%rdx)
+    13b7:	mov    %rdx,(%rax)
+    13ba:	movabs $0xdead000000000100,%rax
+    13c4:	mov    %rax,0x18(%rbx)
+    13c8:	add    $0x22,%rax
+    13cc:	mov    %rax,0x20(%rbx)
+    13d0:	mov    (%rbx),%rdi
+    13d3:	pop    %rbx
+    13d4:	add    $0x98,%rdi
+    13db:	jmp    13e0 <__rhashtable_init_noprof>
+			13dc: R_X86_64_PLT32	_raw_spin_unlock-0x4
+
+00000000000013e0 <__rhashtable_init_noprof>:
+    13e0:	endbr64
+    13e4:	push   %rbp
+    13e5:	mov    %rsi,%rbp
+    13e8:	push   %rbx
+    13e9:	cmpw   $0x0,0x2(%rsi)
+    13ee:	mov    %rdi,%rbx
+    13f1:	mov    0x18(%rsi),%rdx
+    13f5:	jne    1406 <__rhashtable_init_noprof+0x26>
+    13f7:	mov    $0xffffffea,%eax
+    13fc:	test   %rdx,%rdx
+    13ff:	jne    140b <__rhashtable_init_noprof+0x2b>
+    1401:	jmp    157d <__rhashtable_init_noprof+0x19d>
+    1406:	test   %rdx,%rdx
+    1409:	je     141b <__rhashtable_init_noprof+0x3b>
+    140b:	cmpq   $0x0,0x20(%rbp)
+    1410:	mov    $0xffffffea,%eax
+    1415:	je     157d <__rhashtable_init_noprof+0x19d>
+    141b:	xor    %eax,%eax
+    141d:	mov    $0x28,%ecx
+    1422:	mov    %rbx,%rdi
+    1425:	rep stos %eax,%es:(%rdi)
+    1427:	lea    0x80(%rbx),%rdi
+    142e:	call   1433 <__rhashtable_init_noprof+0x53>
+			142f: R_X86_64_PLT32	mutex_init_generic-0x4
+    1433:	xor    %ecx,%ecx
+    1435:	lea    0x10(%rbx),%rax
+    1439:	mov    %rbp,%rsi
+    143c:	mov    %ecx,0x98(%rbx)
+    1442:	mov    %rax,%rdi
+    1445:	mov    $0xa,%ecx
+    144a:	rep movsl %ds:(%rsi),%es:(%rdi)
+    144c:	movzwl 0xc(%rbp),%edi
+    1450:	test   %di,%di
+    1453:	je     146b <__rhashtable_init_noprof+0x8b>
+    1455:	dec    %rdi
+    1458:	mov    $0x1,%edx
+    145d:	call   5a0 <fls_long>
+    1462:	mov    %eax,%ecx
+    1464:	shl    %cl,%rdx
+    1467:	mov    %dx,0x1c(%rbx)
+    146b:	movl   $0x80000000,0xc(%rbx)
+    1472:	mov    0x8(%rbp),%edi
+    1475:	test   %edi,%edi
+    1477:	je     1498 <__rhashtable_init_noprof+0xb8>
+    1479:	call   5a0 <fls_long>
+    147e:	lea    -0x1(%rax),%ecx
+    1481:	mov    $0x1,%eax
+    1486:	shl    %cl,%rax
+    1489:	mov    %eax,0x18(%rbx)
+    148c:	cmp    $0x3fffffff,%eax
+    1491:	ja     1498 <__rhashtable_init_noprof+0xb8>
+    1493:	add    %eax,%eax
+    1495:	mov    %eax,0xc(%rbx)
+    1498:	movzwl 0x1c(%rbx),%esi
+    149c:	mov    $0x4,%eax
+    14a1:	mov    $0x40,%edi
+    14a6:	cmp    %ax,%si
+    14a9:	cmovb  %rax,%rsi
+    14ad:	movzwl 0x10(%rbx),%eax
+    14b1:	cmp    %rdi,%rsi
+    14b4:	mov    %si,0x1c(%rbx)
+    14b8:	cmovae %rsi,%rdi
+    14bc:	test   %ax,%ax
+    14bf:	je     14e8 <__rhashtable_init_noprof+0x108>
+    14c1:	shl    $0x2,%eax
+    14c4:	mov    $0x3,%ecx
+    14c9:	cltd
+    14ca:	idiv   %ecx
+    14cc:	cltq
+    14ce:	lea    -0x1(%rax),%rdi
+    14d2:	call   5a0 <fls_long>
+    14d7:	mov    $0x1,%edi
+    14dc:	mov    %eax,%ecx
+    14de:	shl    %cl,%rdi
+    14e1:	cmp    %rsi,%rdi
+    14e4:	cmovb  %rsi,%rdi
+    14e8:	movzwl 0x12(%rbx),%eax
+    14ec:	mov    %eax,0x8(%rbx)
+    14ef:	cmpq   $0x0,0x10(%rbp)
+    14f4:	mov    %eax,%edx
+    14f6:	jne    1513 <__rhashtable_init_noprof+0x133>
+    14f8:	and    $0x3,%dl
+    14fb:	movq   $0x0,0x20(%rbx)
+			14ff: R_X86_64_32S	.text
+    1503:	jne    1513 <__rhashtable_init_noprof+0x133>
+    1505:	shr    $0x2,%eax
+    1508:	movq   $0x0,0x20(%rbx)
+			150c: R_X86_64_32S	.text+0x280
+    1510:	mov    %eax,0x8(%rbx)
+    1513:	mov    $0xcc0,%esi
+    1518:	call   7f0 <bucket_table_alloc.isra.0>
+    151d:	test   %rax,%rax
+    1520:	jne    153c <__rhashtable_init_noprof+0x15c>
+    1522:	movzwl 0x1c(%rbx),%edi
+    1526:	mov    $0x4,%eax
+    152b:	mov    $0x8cc0,%esi
+    1530:	cmp    %ax,%di
+    1533:	cmovb  %rax,%rdi
+    1537:	call   7f0 <bucket_table_alloc.isra.0>
+    153c:	xor    %edx,%edx
+    153e:	lea    0x60(%rbx),%rdi
+    1542:	mov    $0x8,%ecx
+    1547:	movq   $0x0,0x58(%rbx)
+			154b: R_X86_64_32S	.text+0xbe0
+    154f:	mov    %edx,0x9c(%rbx)
+    1555:	mov    %rax,(%rbx)
+    1558:	mov    $0x7fffffff,%eax
+    155d:	shl    $0x15,%rax
+    1561:	mov    %rax,0x40(%rbx)
+    1565:	lea    0x48(%rbx),%rax
+    1569:	mov    %rax,0x48(%rbx)
+    156d:	mov    %rax,0x50(%rbx)
+    1571:	xor    %eax,%eax
+    1573:	rep stos %eax,%es:(%rdi)
+    1575:	movq   $0x0,0x70(%rbx)
+			1579: R_X86_64_32S	.text+0xbc0
+    157d:	pop    %rbx
+    157e:	pop    %rbp
+    157f:	ret
+
+0000000000001580 <__rhltable_init_noprof>:
+    1580:	endbr64
+    1584:	push   %rbx
+    1585:	mov    %rdi,%rbx
+    1588:	call   158d <__rhltable_init_noprof+0xd>
+			1589: R_X86_64_PLT32	__rhashtable_init_noprof-0x4
+    158d:	movb   $0x1,0x38(%rbx)
+    1591:	pop    %rbx
+    1592:	ret

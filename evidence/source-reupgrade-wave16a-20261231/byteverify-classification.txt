@@ -1,0 +1,67 @@
+wave-16a strict-byteverify representation adjudication — lib/rhashtable.c
+
+Strict byteverify result (`byteverify.log`, `byteverify.json`):
+
+  lib/rhashtable FAIL missing:.discard.addressable;
+  diff:.text(5523vs6099); reloc:99vs135
+
+This FAIL is a compiler-representation divergence, not object-level reuse and
+not a semantic substitute.  The accounting is exhaustive:
+
+1. `.discard.addressable` (15 R_X86_64_64 relocations) exists only in the GCC
+   oracle.  It is link-discarded export-addressability metadata, not executable
+   rhashtable logic and not part of vmlinux.  The live `.export_symbol` section
+   is present in both objects with the same 240-byte license/padding image,
+   the same 15 ordered records at the same offsets, and the same ordered
+   relocation target sequence (`export-metadata-compare.txt`).
+
+2. `.text` is 5,523 bytes in the GCC oracle and 6,099 bytes in the LLVM/Rust
+   object.  This is expected for a genuine independently compiled Rust
+   implementation.  The difference is composed of endbr64/CFI entries,
+   different function ordering, register allocation, branch layout, inlining
+   decisions, instruction scheduling, and preservation of exact-name
+   oracle-local helper boundaries.  Representative sizes remain close:
+   rhashtable_insert_slow 902 vs 1,028 bytes, rht_deferred_worker 885 vs 940,
+   __rhashtable_init_noprof 416 vs 490, jhash 337 vs 401, jhash2 200 vs 221,
+   and bucket_table_alloc.isra.0 252 vs 310.  GCC inlines selected rht_lock
+   bitlock machinery into the rehash worker while LLVM retains more exact-name
+   helper calls; conversely LLVM duplicates some cleanups.  The important
+   machine operations are present in both: LOCKed btsq, LOCKed byte unlock,
+   LOCKed qword cmpxchg, LOCKed nelems increment, pause-first contention
+   polling, per-CPU preempt RMW/thunk edges, compiler barriers, volatile
+   single-copy publication/reads, and native CLI/STI save/restore in kernel
+   objects.
+
+3. Relocations differ 99 vs 135.  Export relocations are exactly 15/15 and
+   ordered identically.  Almost all additional Rust text relocations are
+   symbolic PLT32 calls to exact-name oracle-local helpers such as rht_bucket,
+   rht_ptr_rcu, fls_long, bucket_table_alloc.isra.0, nested_table_alloc.isra.0,
+   rht_lock.isra.0, rht_unlock.isra.0, bucket_table_free, and
+   __rhashtable_walk_find_next.  GCC folds many static calls into anonymous
+   section-relative relocations or inline bodies.  Both objects use the same
+   architectural extern relocation families for the exact 23-symbol semantic
+   undefined interface.  There are no rust_helper references, no panic or
+   overflow helper undefined symbols, and no missing/extra semantic symbols
+   (`interface-final.json` / `interface-rhashtable-standalone.json`).
+
+Positive byte/shape facts:
+
+- `.export_symbol` is 240 bytes in both objects and byte-identical in its
+  license/padding image;
+- all 15 export records have identical ordered names, offsets, and relocation
+  targets;
+- `.bss` is exactly eight bytes in both objects for the rhnull.0 static;
+- oracle-local symbols are localized lowercase in the integrated Rust object
+  by the consumed rust-localize/rhashtable_rust.list;
+- the semantic defined/undefined interface is an exact MATCH in both the
+  standalone validation object and final integrated object;
+- the integrated kernel links successfully with no rhashtable compile warning.
+
+The strict byte mismatch therefore does not indicate transcription payload
+reuse, hidden helper substitution, missing export metadata, or semantic loss.
+Correctness is adjudicated by the exact-interface audit, ordered export
+metadata proof, memory-ordering review, five-repeat byte-identical
+exact-machine-code differential matrix, integrated build, rhashtable self-test
+boot evidence, quick SMP2 stress, and the unshortened 240-second SMP2 soak.
+Strict byte equality is not the correctness gate for a genuine independently
+compiled source-level Rust port.

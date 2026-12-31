@@ -1,0 +1,105 @@
+wave-16a audit adjudication — lib/rhashtable.c source re-upgrade
+
+ACTIVE CONFIGURATION SCOPE
+
+The validated translation unit is Linux 7.3.7 lib/rhashtable.c as compiled in
+the migration kernel: x86-64, SMP enabled, NR_CPUS=2, tree RCU with preempt
+read-side composition, DEBUG_LIST enabled, lockdep/PROVE_LOCKING absent,
+allocation tagging absent, SLAB_BUCKETS absent, 4 KiB pages, and built-in
+upstream TEST_RHASHTABLE enabled.  The conversion implements every live
+active-config function and state machine in the translation unit, including
+jhash/fls helpers, initialization, insertion/rehash, nested tables, deferred
+worker/irq bounce, walkers, destruction, and exported nested-cell helpers.
+Inactive config edges are compile-time absent exactly as in the C oracle.
+
+INHERITED WORK ADJUDICATION
+
+The inherited kernel-rust/lib/rhashtable.c.rs artifact was an object-level
+byte-exact transcription.  It was preserved before replacement as
+pretranscription-rhashtable.c.rs (sha256
+81788bd987c5c15a2d9036d4fe4d5b92dc16b3e95e0f588377029170368f1a83) and was not
+edited piecemeal.  The final artifact is a new 3,037-line source-level Rust
+implementation.  It has no rust_helper edge, kernel-C fallback, compatibility
+table, panic edge, bytecode/ELF/machine payload, dummy hash table, or
+behavioral null implementation.  Assembly is limited to architecture machine
+ordering/interrupt/preempt/atomic/export metadata composition; hashtable
+logic is Rust.
+
+INTERFACE AND LAYOUT
+
+The integrated semantic interface is an exact MATCH with the exact 23-symbol
+undefined extern surface, no extra/missing undefined symbols, and no shim
+contamination.  Fifteen GPL export records match the oracle exactly in order,
+offsets, license/padding bytes, and relocation targets.  Nineteen oracle-local
+text symbols are localized lowercase by the consumed objcopy list.  The static
+rhnull object is exactly the eight-byte .bss shape of the oracle.  Panic and
+rust_helper symbol scans are empty.  The migration-tree source is byte-identical
+to the canonical artifact (sha256
+69aa7f8f9228137c476b427d3a1ecde1ffffcb9b1eb2e0198e43cf8f3edca98b).
+
+SEMANTIC EVIDENCE
+
+The controlling evidence is exact-machine-code differential execution, not
+compile success or API similarity.  The harness links the GCC oracle and the
+genuine Rust object separately under the same controlled extern environment
+and compares complete ordered state/event transcripts.  Final result: both
+executables exit 0, the 792-line transcripts are byte-identical, sha256
+65eb8e0e8d8570a7fb3ef941e060b128882731065bed9401886e97b338b3cecd, and the
+diff is empty.  Five consecutive repeated runs reproduced the same hash and
+verdict.  Coverage includes hash/bit-scan vectors, initialization validation
+and rounding, insertion/duplicate/rhlist surgery, elasticity collision and
+same-size rehash, insertion into unmigrated future tables, pending-rehash
+-EBUSY saturation, allocation-failure -ENOMEM, max-size -E2BIG, grow/shrink,
+tail-first migration, nested fallback/unnesting/RCU teardown, walker
+detachment/EAGAIN/revalidation/peek, next_key across future tables, exported
+nested level-two addressing, cancel_work_sync teardown, allocation liveness,
+and final preempt-count restoration.
+
+MEMORY ORDERING
+
+memory-ordering-review.txt adjudicates bucket-bitlock acquire/release forms,
+nulls representation, insertion publication, tail-first migration, future_tbl
+and nested-page LOCKed cmpxchg publication, volatile/compiler-barrier reader
+composition, nelems atomics, RCU lifetime, walker teardown discrimination,
+mutex/spin/list ordering, and allocation initialization.  No fence or LOCK
+strengthening was introduced.  The validated composition matches oracle
+machine-code behavior in the controlled execution environment and is backed
+by real-kernel concurrent selftest execution.
+
+REPRESENTATION
+
+Strict byteverify fails as expected for a genuinely independent LLVM compile:
+dead .discard.addressable metadata is absent, .text is 5,523 versus 6,099
+bytes, and relocations are 99 versus 135.  byteverify-classification.txt maps
+all three reported classes to compiler representation/inlining/relocation
+spelling.  It is not evidence of payload reuse or semantic substitution.  Live
+export metadata, .bss shape, interface, localization, and execution
+transcripts are the positive interface evidence.
+
+RUNTIME
+
+The integrated kernel built rc 0 and produced bzImage sha256
+90b5b66f72bf5eb3fa3f1874ad34a9dcf9bd2c47968a478b0edf29a7df2e6edb.  Final
+population boot passed with both initramfs markers, 88 suites, 651 pass /
+0 fail / 7 skip / 658 total, and zero failure patterns.  The upstream
+rhashtable selftest ran four 50,000-key insert/traverse/delete rounds with
+exact 50,000/50,000 counts, max-size enforcement, duplicate/rhlist checks,
+rhashtable_next_key pass, concurrent access from 10 threads, 3,125 rhlist
+add/delete pairs plus 3,125 random operations, and rhltable test returns 0.
+
+Quick two-CPU stress passed rc 0 in 34 seconds with 10 unique passes, zero
+failures, two activated CPUs, canonical 88/651/0/7/658 KUnit population,
+clean shutdown, and zero kernel-anomaly lines.  The mandatory unshortened
+240-second SMP2 soak passed rc 0 in 269 seconds end-to-end: two tests passed,
+zero failures, canonical KUnit population, clean shutdown, zero anomalies,
+duration_s=240, elapsed_ms=240006, errors=0, 16,112,465 mmap operations,
+1,742,684 file operations, 3,838,912 syscall operations, 6,767,800 scheduler
+increments, 57,398 forks, and 2,869 pipe rounds.
+
+NON-CLAIMS
+
+No claim is made for alternate configs, lockdep/PROVE_LOCKING diagnostic
+paths, non-x86 architectures, more than two CPUs, formal weak-memory proof,
+broad production workload diversity, fault injection beyond the controlled
+matrices, or performance parity.  The SMP2 soak supplies integrated runtime
+confidence but does not create those missing claims.
