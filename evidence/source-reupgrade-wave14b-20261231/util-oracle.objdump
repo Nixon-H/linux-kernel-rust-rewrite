@@ -1,0 +1,1332 @@
+
+/home/nixon/kernel-build-env/build/mm/util.o:     file format elf64-x86-64
+
+
+Disassembly of section .text:
+
+0000000000000000 <mksaveddirty_shift>:
+       0:	48 89 f8             	mov    %rdi,%rax
+       3:	48 89 fa             	mov    %rdi,%rdx
+       6:	48 c1 ef 06          	shr    $0x6,%rdi
+       a:	48 f7 d0             	not    %rax
+       d:	48 d1 e8             	shr    $1,%rax
+      10:	83 e0 01             	and    $0x1,%eax
+      13:	48 21 c7             	and    %rax,%rdi
+      16:	48 c1 e0 06          	shl    $0x6,%rax
+      1a:	48 c1 e7 3a          	shl    $0x3a,%rdi
+      1e:	48 f7 d0             	not    %rax
+      21:	48 09 d7             	or     %rdx,%rdi
+      24:	48 21 f8             	and    %rdi,%rax
+      27:	c3                   	ret
+      28:	0f 1f 84 00 00 00 00 00 	nopl   0x0(%rax,%rax,1)
+
+0000000000000030 <folio_nr_pages>:
+      30:	48 8b 17             	mov    (%rdi),%rdx
+      33:	b8 01 00 00 00       	mov    $0x1,%eax
+      38:	80 e2 40             	and    $0x40,%dl
+      3b:	74 07                	je     44 <folio_nr_pages+0x14>
+      3d:	0f b6 4f 40          	movzbl 0x40(%rdi),%ecx
+      41:	48 d3 e0             	shl    %cl,%rax
+      44:	c3                   	ret
+      45:	66 66 2e 0f 1f 84 00 00 00 00 00 	data16 cs nopw 0x0(%rax,%rax,1)
+
+0000000000000050 <kmap_local_page>:
+      50:	48 89 f8             	mov    %rdi,%rax
+      53:	48 2b 05 00 00 00 00 	sub    0x0(%rip),%rax        # 5a <kmap_local_page+0xa>	56: R_X86_64_PC32	vmemmap_base-0x4
+      5a:	48 c1 f8 06          	sar    $0x6,%rax
+      5e:	48 c1 e0 0c          	shl    $0xc,%rax
+      62:	48 03 05 00 00 00 00 	add    0x0(%rip),%rax        # 69 <kmap_local_page+0x19>	65: R_X86_64_PC32	page_offset_base-0x4
+      69:	c3                   	ret
+      6a:	66 0f 1f 44 00 00    	nopw   0x0(%rax,%rax,1)
+
+0000000000000070 <__account_locked_vm>:
+      70:	f3 0f 1e fa          	endbr64
+      74:	48 8b 87 90 00 00 00 	mov    0x90(%rdi),%rax
+      7b:	48 8b 87 e8 00 00 00 	mov    0xe8(%rdi),%rax
+      82:	84 d2                	test   %dl,%dl
+      84:	74 2f                	je     b5 <__account_locked_vm+0x45>
+      86:	48 01 f0             	add    %rsi,%rax
+      89:	45 84 c0             	test   %r8b,%r8b
+      8c:	75 1c                	jne    aa <__account_locked_vm+0x3a>
+      8e:	48 8b 91 d0 05 00 00 	mov    0x5d0(%rcx),%rdx
+      95:	b9 f4 ff ff ff       	mov    $0xfffffff4,%ecx
+      9a:	48 8b 92 08 02 00 00 	mov    0x208(%rdx),%rdx
+      a1:	48 c1 ea 0c          	shr    $0xc,%rdx
+      a5:	48 39 c2             	cmp    %rax,%rdx
+      a8:	72 10                	jb     ba <__account_locked_vm+0x4a>
+      aa:	48 89 87 e8 00 00 00 	mov    %rax,0xe8(%rdi)
+      b1:	31 c9                	xor    %ecx,%ecx
+      b3:	eb 05                	jmp    ba <__account_locked_vm+0x4a>
+      b5:	48 29 f0             	sub    %rsi,%rax
+      b8:	eb f0                	jmp    aa <__account_locked_vm+0x3a>
+      ba:	89 c8                	mov    %ecx,%eax
+      bc:	c3                   	ret
+      bd:	0f 1f 00             	nopl   (%rax)
+
+00000000000000c0 <kstrdup>:
+      c0:	f3 0f 1e fa          	endbr64
+      c4:	55                   	push   %rbp
+      c5:	53                   	push   %rbx
+      c6:	48 89 fb             	mov    %rdi,%rbx
+      c9:	51                   	push   %rcx
+      ca:	89 74 24 04          	mov    %esi,0x4(%rsp)
+      ce:	48 85 ff             	test   %rdi,%rdi
+      d1:	74 38                	je     10b <kstrdup+0x4b>
+      d3:	e8 00 00 00 00       	call   d8 <kstrdup+0x18>	d4: R_X86_64_PLT32	strlen-0x4
+      d8:	48 8b 4c 24 18       	mov    0x18(%rsp),%rcx
+      dd:	8b 74 24 04          	mov    0x4(%rsp),%esi
+      e1:	83 ca ff             	or     $0xffffffff,%edx
+      e4:	48 8d 78 01          	lea    0x1(%rax),%rdi
+      e8:	48 89 c5             	mov    %rax,%rbp
+      eb:	e8 00 00 00 00       	call   f0 <kstrdup+0x30>	ec: R_X86_64_PLT32	__kmalloc_node_track_caller_noprof-0x4
+      f0:	48 85 c0             	test   %rax,%rax
+      f3:	75 05                	jne    fa <kstrdup+0x3a>
+      f5:	48 89 c3             	mov    %rax,%rbx
+      f8:	eb 11                	jmp    10b <kstrdup+0x4b>
+      fa:	48 89 c7             	mov    %rax,%rdi
+      fd:	48 89 de             	mov    %rbx,%rsi
+     100:	48 89 e9             	mov    %rbp,%rcx
+     103:	f3 a4                	rep movsb %ds:(%rsi),%es:(%rdi)
+     105:	c6 04 28 00          	movb   $0x0,(%rax,%rbp,1)
+     109:	eb ea                	jmp    f5 <kstrdup+0x35>
+     10b:	48 89 d8             	mov    %rbx,%rax
+     10e:	5a                   	pop    %rdx
+     10f:	5b                   	pop    %rbx
+     110:	5d                   	pop    %rbp
+     111:	c3                   	ret
+     112:	66 66 2e 0f 1f 84 00 00 00 00 00 	data16 cs nopw 0x0(%rax,%rax,1)
+     11d:	0f 1f 00             	nopl   (%rax)
+
+0000000000000120 <kstrdup_const>:
+     120:	f3 0f 1e fa          	endbr64
+     124:	48 81 ff 00 00 00 00 	cmp    $0x0,%rdi	127: R_X86_64_32S	__start_rodata
+     12b:	72 09                	jb     136 <kstrdup_const+0x16>
+     12d:	48 81 ff 00 00 00 00 	cmp    $0x0,%rdi	130: R_X86_64_32S	__end_rodata
+     134:	72 02                	jb     138 <kstrdup_const+0x18>
+     136:	eb 88                	jmp    c0 <kstrdup>
+     138:	48 89 f8             	mov    %rdi,%rax
+     13b:	c3                   	ret
+     13c:	0f 1f 40 00          	nopl   0x0(%rax)
+
+0000000000000140 <kmemdup_nul>:
+     140:	f3 0f 1e fa          	endbr64
+     144:	55                   	push   %rbp
+     145:	53                   	push   %rbx
+     146:	48 89 fb             	mov    %rdi,%rbx
+     149:	48 85 ff             	test   %rdi,%rdi
+     14c:	74 31                	je     17f <kmemdup_nul+0x3f>
+     14e:	48 89 f5             	mov    %rsi,%rbp
+     151:	48 8b 4c 24 10       	mov    0x10(%rsp),%rcx
+     156:	89 d6                	mov    %edx,%esi
+     158:	83 ca ff             	or     $0xffffffff,%edx
+     15b:	48 8d 7d 01          	lea    0x1(%rbp),%rdi
+     15f:	e8 00 00 00 00       	call   164 <kmemdup_nul+0x24>	160: R_X86_64_PLT32	__kmalloc_node_track_caller_noprof-0x4
+     164:	48 85 c0             	test   %rax,%rax
+     167:	75 05                	jne    16e <kmemdup_nul+0x2e>
+     169:	48 89 c3             	mov    %rax,%rbx
+     16c:	eb 11                	jmp    17f <kmemdup_nul+0x3f>
+     16e:	48 89 c7             	mov    %rax,%rdi
+     171:	48 89 de             	mov    %rbx,%rsi
+     174:	48 89 e9             	mov    %rbp,%rcx
+     177:	f3 a4                	rep movsb %ds:(%rsi),%es:(%rdi)
+     179:	c6 04 28 00          	movb   $0x0,(%rax,%rbp,1)
+     17d:	eb ea                	jmp    169 <kmemdup_nul+0x29>
+     17f:	48 89 d8             	mov    %rbx,%rax
+     182:	5b                   	pop    %rbx
+     183:	5d                   	pop    %rbp
+     184:	c3                   	ret
+     185:	66 66 2e 0f 1f 84 00 00 00 00 00 	data16 cs nopw 0x0(%rax,%rax,1)
+
+0000000000000190 <kmemdup_noprof>:
+     190:	f3 0f 1e fa          	endbr64
+     194:	55                   	push   %rbp
+     195:	48 89 fd             	mov    %rdi,%rbp
+     198:	53                   	push   %rbx
+     199:	48 89 f3             	mov    %rsi,%rbx
+     19c:	48 8b 4c 24 10       	mov    0x10(%rsp),%rcx
+     1a1:	89 d6                	mov    %edx,%esi
+     1a3:	48 89 df             	mov    %rbx,%rdi
+     1a6:	83 ca ff             	or     $0xffffffff,%edx
+     1a9:	e8 00 00 00 00       	call   1ae <kmemdup_noprof+0x1e>	1aa: R_X86_64_PLT32	__kmalloc_node_track_caller_noprof-0x4
+     1ae:	48 85 c0             	test   %rax,%rax
+     1b1:	74 0b                	je     1be <kmemdup_noprof+0x2e>
+     1b3:	48 89 c7             	mov    %rax,%rdi
+     1b6:	48 89 ee             	mov    %rbp,%rsi
+     1b9:	48 89 d9             	mov    %rbx,%rcx
+     1bc:	f3 a4                	rep movsb %ds:(%rsi),%es:(%rdi)
+     1be:	5b                   	pop    %rbx
+     1bf:	5d                   	pop    %rbp
+     1c0:	c3                   	ret
+     1c1:	66 66 2e 0f 1f 84 00 00 00 00 00 	data16 cs nopw 0x0(%rax,%rax,1)
+     1cc:	0f 1f 40 00          	nopl   0x0(%rax)
+
+00000000000001d0 <kstrndup>:
+     1d0:	f3 0f 1e fa          	endbr64
+     1d4:	41 54                	push   %r12
+     1d6:	55                   	push   %rbp
+     1d7:	53                   	push   %rbx
+     1d8:	48 89 fb             	mov    %rdi,%rbx
+     1db:	48 85 ff             	test   %rdi,%rdi
+     1de:	74 3a                	je     21a <kstrndup+0x4a>
+     1e0:	41 89 d4             	mov    %edx,%r12d
+     1e3:	e8 00 00 00 00       	call   1e8 <kstrndup+0x18>	1e4: R_X86_64_PLT32	strnlen-0x4
+     1e8:	48 8b 4c 24 18       	mov    0x18(%rsp),%rcx
+     1ed:	83 ca ff             	or     $0xffffffff,%edx
+     1f0:	44 89 e6             	mov    %r12d,%esi
+     1f3:	48 8d 78 01          	lea    0x1(%rax),%rdi
+     1f7:	48 89 c5             	mov    %rax,%rbp
+     1fa:	e8 00 00 00 00       	call   1ff <kstrndup+0x2f>	1fb: R_X86_64_PLT32	__kmalloc_node_track_caller_noprof-0x4
+     1ff:	48 85 c0             	test   %rax,%rax
+     202:	75 05                	jne    209 <kstrndup+0x39>
+     204:	48 89 c3             	mov    %rax,%rbx
+     207:	eb 11                	jmp    21a <kstrndup+0x4a>
+     209:	48 89 c7             	mov    %rax,%rdi
+     20c:	48 89 de             	mov    %rbx,%rsi
+     20f:	48 89 e9             	mov    %rbp,%rcx
+     212:	f3 a4                	rep movsb %ds:(%rsi),%es:(%rdi)
+     214:	c6 04 28 00          	movb   $0x0,(%rax,%rbp,1)
+     218:	eb ea                	jmp    204 <kstrndup+0x34>
+     21a:	48 89 d8             	mov    %rbx,%rax
+     21d:	5b                   	pop    %rbx
+     21e:	5d                   	pop    %rbp
+     21f:	41 5c                	pop    %r12
+     221:	c3                   	ret
+     222:	66 66 2e 0f 1f 84 00 00 00 00 00 	data16 cs nopw 0x0(%rax,%rax,1)
+     22d:	0f 1f 00             	nopl   (%rax)
+
+0000000000000230 <kmemdup_array>:
+     230:	f3 0f 1e fa          	endbr64
+     234:	48 89 d0             	mov    %rdx,%rax
+     237:	48 f7 e6             	mul    %rsi
+     23a:	48 89 c6             	mov    %rax,%rsi
+     23d:	71 04                	jno    243 <kmemdup_array+0x13>
+     23f:	48 83 ce ff          	or     $0xffffffffffffffff,%rsi
+     243:	89 ca                	mov    %ecx,%edx
+     245:	e9 46 ff ff ff       	jmp    190 <kmemdup_noprof>
+     24a:	66 0f 1f 44 00 00    	nopw   0x0(%rax,%rax,1)
+
+0000000000000250 <folio_mapping>:
+     250:	f3 0f 1e fa          	endbr64
+     254:	31 c0                	xor    %eax,%eax
+     256:	80 7f 33 f5          	cmpb   $0xf5,0x33(%rdi)
+     25a:	74 0a                	je     266 <folio_mapping+0x16>
+     25c:	48 8b 47 18          	mov    0x18(%rdi),%rax
+     260:	a8 03                	test   $0x3,%al
+     262:	74 02                	je     266 <folio_mapping+0x16>
+     264:	31 c0                	xor    %eax,%eax
+     266:	c3                   	ret
+     267:	66 0f 1f 84 00 00 00 00 00 	nopw   0x0(%rax,%rax,1)
+
+0000000000000270 <kvmemdup>:
+     270:	f3 0f 1e fa          	endbr64
+     274:	55                   	push   %rbp
+     275:	83 c9 ff             	or     $0xffffffff,%ecx
+     278:	48 89 fd             	mov    %rdi,%rbp
+     27b:	53                   	push   %rbx
+     27c:	48 89 f3             	mov    %rsi,%rbx
+     27f:	be 01 00 00 00       	mov    $0x1,%esi
+     284:	48 89 df             	mov    %rbx,%rdi
+     287:	e8 00 00 00 00       	call   28c <kvmemdup+0x1c>	288: R_X86_64_PLT32	__kvmalloc_node_noprof-0x4
+     28c:	48 85 c0             	test   %rax,%rax
+     28f:	74 0b                	je     29c <kvmemdup+0x2c>
+     291:	48 89 c7             	mov    %rax,%rdi
+     294:	48 89 ee             	mov    %rbp,%rsi
+     297:	48 89 d9             	mov    %rbx,%rcx
+     29a:	f3 a4                	rep movsb %ds:(%rsi),%es:(%rdi)
+     29c:	5b                   	pop    %rbx
+     29d:	5d                   	pop    %rbp
+     29e:	c3                   	ret
+     29f:	90                   	nop
+
+00000000000002a0 <memdup_user>:
+     2a0:	f3 0f 1e fa          	endbr64
+     2a4:	41 54                	push   %r12
+     2a6:	83 ca ff             	or     $0xffffffff,%edx
+     2a9:	49 89 fc             	mov    %rdi,%r12
+     2ac:	55                   	push   %rbp
+     2ad:	48 89 f5             	mov    %rsi,%rbp
+     2b0:	be c0 2c 10 00       	mov    $0x102cc0,%esi
+     2b5:	53                   	push   %rbx
+     2b6:	48 8b 4c 24 18       	mov    0x18(%rsp),%rcx
+     2bb:	48 89 ef             	mov    %rbp,%rdi
+     2be:	48 c7 c3 f4 ff ff ff 	mov    $0xfffffffffffffff4,%rbx
+     2c5:	e8 00 00 00 00       	call   2ca <memdup_user+0x2a>	2c6: R_X86_64_PLT32	__kmalloc_node_track_caller_noprof-0x4
+     2ca:	48 85 c0             	test   %rax,%rax
+     2cd:	74 30                	je     2ff <memdup_user+0x5f>
+     2cf:	48 89 c3             	mov    %rax,%rbx
+     2d2:	48 81 fd ff ff ff 7f 	cmp    $0x7fffffff,%rbp
+     2d9:	76 11                	jbe    2ec <memdup_user+0x4c>
+     2db:	48 89 df             	mov    %rbx,%rdi
+     2de:	48 c7 c3 f2 ff ff ff 	mov    $0xfffffffffffffff2,%rbx
+     2e5:	e8 00 00 00 00       	call   2ea <memdup_user+0x4a>	2e6: R_X86_64_PLT32	kfree-0x4
+     2ea:	eb 13                	jmp    2ff <memdup_user+0x5f>
+     2ec:	48 89 ea             	mov    %rbp,%rdx
+     2ef:	4c 89 e6             	mov    %r12,%rsi
+     2f2:	48 89 c7             	mov    %rax,%rdi
+     2f5:	e8 00 00 00 00       	call   2fa <memdup_user+0x5a>	2f6: R_X86_64_PLT32	_copy_from_user-0x4
+     2fa:	48 85 c0             	test   %rax,%rax
+     2fd:	75 dc                	jne    2db <memdup_user+0x3b>
+     2ff:	48 89 d8             	mov    %rbx,%rax
+     302:	5b                   	pop    %rbx
+     303:	5d                   	pop    %rbp
+     304:	41 5c                	pop    %r12
+     306:	c3                   	ret
+     307:	66 0f 1f 84 00 00 00 00 00 	nopw   0x0(%rax,%rax,1)
+
+0000000000000310 <memdup_user_nul>:
+     310:	f3 0f 1e fa          	endbr64
+     314:	41 54                	push   %r12
+     316:	83 ca ff             	or     $0xffffffff,%edx
+     319:	49 89 fc             	mov    %rdi,%r12
+     31c:	48 8d 7e 01          	lea    0x1(%rsi),%rdi
+     320:	55                   	push   %rbp
+     321:	48 89 f5             	mov    %rsi,%rbp
+     324:	be c0 2c 10 00       	mov    $0x102cc0,%esi
+     329:	53                   	push   %rbx
+     32a:	48 8b 4c 24 18       	mov    0x18(%rsp),%rcx
+     32f:	48 c7 c3 f4 ff ff ff 	mov    $0xfffffffffffffff4,%rbx
+     336:	e8 00 00 00 00       	call   33b <memdup_user_nul+0x2b>	337: R_X86_64_PLT32	__kmalloc_node_track_caller_noprof-0x4
+     33b:	48 85 c0             	test   %rax,%rax
+     33e:	74 34                	je     374 <memdup_user_nul+0x64>
+     340:	48 89 c3             	mov    %rax,%rbx
+     343:	48 81 fd ff ff ff 7f 	cmp    $0x7fffffff,%rbp
+     34a:	76 11                	jbe    35d <memdup_user_nul+0x4d>
+     34c:	48 89 df             	mov    %rbx,%rdi
+     34f:	48 c7 c3 f2 ff ff ff 	mov    $0xfffffffffffffff2,%rbx
+     356:	e8 00 00 00 00       	call   35b <memdup_user_nul+0x4b>	357: R_X86_64_PLT32	kfree-0x4
+     35b:	eb 17                	jmp    374 <memdup_user_nul+0x64>
+     35d:	48 89 ea             	mov    %rbp,%rdx
+     360:	4c 89 e6             	mov    %r12,%rsi
+     363:	48 89 c7             	mov    %rax,%rdi
+     366:	e8 00 00 00 00       	call   36b <memdup_user_nul+0x5b>	367: R_X86_64_PLT32	_copy_from_user-0x4
+     36b:	48 85 c0             	test   %rax,%rax
+     36e:	75 dc                	jne    34c <memdup_user_nul+0x3c>
+     370:	c6 04 2b 00          	movb   $0x0,(%rbx,%rbp,1)
+     374:	48 89 d8             	mov    %rbx,%rax
+     377:	5b                   	pop    %rbx
+     378:	5d                   	pop    %rbp
+     379:	41 5c                	pop    %r12
+     37b:	c3                   	ret
+     37c:	0f 1f 40 00          	nopl   0x0(%rax)
+
+0000000000000380 <vmemdup_user>:
+     380:	f3 0f 1e fa          	endbr64
+     384:	41 54                	push   %r12
+     386:	83 c9 ff             	or     $0xffffffff,%ecx
+     389:	49 89 fc             	mov    %rdi,%r12
+     38c:	ba c0 0c 10 00       	mov    $0x100cc0,%edx
+     391:	55                   	push   %rbp
+     392:	48 89 f5             	mov    %rsi,%rbp
+     395:	be 01 00 00 00       	mov    $0x1,%esi
+     39a:	53                   	push   %rbx
+     39b:	48 89 ef             	mov    %rbp,%rdi
+     39e:	48 c7 c3 f4 ff ff ff 	mov    $0xfffffffffffffff4,%rbx
+     3a5:	e8 00 00 00 00       	call   3aa <vmemdup_user+0x2a>	3a6: R_X86_64_PLT32	__kvmalloc_node_noprof-0x4
+     3aa:	48 85 c0             	test   %rax,%rax
+     3ad:	74 30                	je     3df <vmemdup_user+0x5f>
+     3af:	48 89 c3             	mov    %rax,%rbx
+     3b2:	48 81 fd ff ff ff 7f 	cmp    $0x7fffffff,%rbp
+     3b9:	76 11                	jbe    3cc <vmemdup_user+0x4c>
+     3bb:	48 89 df             	mov    %rbx,%rdi
+     3be:	48 c7 c3 f2 ff ff ff 	mov    $0xfffffffffffffff2,%rbx
+     3c5:	e8 00 00 00 00       	call   3ca <vmemdup_user+0x4a>	3c6: R_X86_64_PLT32	kvfree-0x4
+     3ca:	eb 13                	jmp    3df <vmemdup_user+0x5f>
+     3cc:	48 89 ea             	mov    %rbp,%rdx
+     3cf:	4c 89 e6             	mov    %r12,%rsi
+     3d2:	48 89 c7             	mov    %rax,%rdi
+     3d5:	e8 00 00 00 00       	call   3da <vmemdup_user+0x5a>	3d6: R_X86_64_PLT32	_copy_from_user-0x4
+     3da:	48 85 c0             	test   %rax,%rax
+     3dd:	75 dc                	jne    3bb <vmemdup_user+0x3b>
+     3df:	48 89 d8             	mov    %rbx,%rax
+     3e2:	5b                   	pop    %rbx
+     3e3:	5d                   	pop    %rbp
+     3e4:	41 5c                	pop    %r12
+     3e6:	c3                   	ret
+     3e7:	66 0f 1f 84 00 00 00 00 00 	nopw   0x0(%rax,%rax,1)
+
+00000000000003f0 <strndup_user>:
+     3f0:	f3 0f 1e fa          	endbr64
+     3f4:	41 54                	push   %r12
+     3f6:	49 89 f4             	mov    %rsi,%r12
+     3f9:	53                   	push   %rbx
+     3fa:	51                   	push   %rcx
+     3fb:	48 89 3c 24          	mov    %rdi,(%rsp)
+     3ff:	e8 00 00 00 00       	call   404 <strndup_user+0x14>	400: R_X86_64_PLT32	strnlen_user-0x4
+     404:	48 89 c3             	mov    %rax,%rbx
+     407:	48 c7 c0 f2 ff ff ff 	mov    $0xfffffffffffffff2,%rax
+     40e:	48 85 db             	test   %rbx,%rbx
+     411:	74 25                	je     438 <strndup_user+0x48>
+     413:	48 c7 c0 ea ff ff ff 	mov    $0xffffffffffffffea,%rax
+     41a:	49 39 dc             	cmp    %rbx,%r12
+     41d:	7c 19                	jl     438 <strndup_user+0x48>
+     41f:	48 8b 3c 24          	mov    (%rsp),%rdi
+     423:	48 89 de             	mov    %rbx,%rsi
+     426:	e8 00 00 00 00       	call   42b <strndup_user+0x3b>	427: R_X86_64_PLT32	memdup_user-0x4
+     42b:	48 3d 00 f0 ff ff    	cmp    $0xfffffffffffff000,%rax
+     431:	77 05                	ja     438 <strndup_user+0x48>
+     433:	c6 44 18 ff 00       	movb   $0x0,-0x1(%rax,%rbx,1)
+     438:	5a                   	pop    %rdx
+     439:	5b                   	pop    %rbx
+     43a:	41 5c                	pop    %r12
+     43c:	c3                   	ret
+     43d:	0f 1f 00             	nopl   (%rax)
+
+0000000000000440 <vma_set_file>:
+     440:	f3 0f 1e fa          	endbr64
+     444:	b8 01 00 00 00       	mov    $0x1,%eax
+     449:	f0 48 0f c1 86 98 00 00 00 	lock xadd %rax,0x98(%rsi)
+     452:	48 8b 47 58          	mov    0x58(%rdi),%rax
+     456:	48 89 77 58          	mov    %rsi,0x58(%rdi)
+     45a:	48 89 c7             	mov    %rax,%rdi
+     45d:	e9 00 00 00 00       	jmp    462 <vma_set_file+0x22>	45e: R_X86_64_PLT32	fput-0x4
+     462:	66 66 2e 0f 1f 84 00 00 00 00 00 	data16 cs nopw 0x0(%rax,%rax,1)
+     46d:	0f 1f 00             	nopl   (%rax)
+
+0000000000000470 <page_offline_begin>:
+     470:	f3 0f 1e fa          	endbr64
+     474:	48 c7 c7 00 00 00 00 	mov    $0x0,%rdi	477: R_X86_64_32S	.bss+0x40
+     47b:	e9 00 00 00 00       	jmp    480 <page_offline_end>	47c: R_X86_64_PLT32	down_write-0x4
+
+0000000000000480 <page_offline_end>:
+     480:	f3 0f 1e fa          	endbr64
+     484:	48 c7 c7 00 00 00 00 	mov    $0x0,%rdi	487: R_X86_64_32S	.bss+0x40
+     48b:	e9 00 00 00 00       	jmp    490 <__vmalloc_array_noprof>	48c: R_X86_64_PLT32	up_write-0x4
+
+0000000000000490 <__vmalloc_array_noprof>:
+     490:	f3 0f 1e fa          	endbr64
+     494:	48 89 f8             	mov    %rdi,%rax
+     497:	89 d1                	mov    %edx,%ecx
+     499:	48 f7 e6             	mul    %rsi
+     49c:	48 89 c7             	mov    %rax,%rdi
+     49f:	70 07                	jo     4a8 <__vmalloc_array_noprof+0x18>
+     4a1:	89 ce                	mov    %ecx,%esi
+     4a3:	e9 00 00 00 00       	jmp    4a8 <__vmalloc_array_noprof+0x18>	4a4: R_X86_64_PLT32	__vmalloc_noprof-0x4
+     4a8:	31 c0                	xor    %eax,%eax
+     4aa:	c3                   	ret
+     4ab:	0f 1f 44 00 00       	nopl   0x0(%rax,%rax,1)
+
+00000000000004b0 <vmalloc_array_noprof>:
+     4b0:	f3 0f 1e fa          	endbr64
+     4b4:	ba c0 0c 00 00       	mov    $0xcc0,%edx
+     4b9:	eb d5                	jmp    490 <__vmalloc_array_noprof>
+     4bb:	0f 1f 44 00 00       	nopl   0x0(%rax,%rax,1)
+
+00000000000004c0 <__vcalloc_noprof>:
+     4c0:	f3 0f 1e fa          	endbr64
+     4c4:	80 ce 01             	or     $0x1,%dh
+     4c7:	eb c7                	jmp    490 <__vmalloc_array_noprof>
+     4c9:	0f 1f 80 00 00 00 00 	nopl   0x0(%rax)
+
+00000000000004d0 <vcalloc_noprof>:
+     4d0:	f3 0f 1e fa          	endbr64
+     4d4:	ba c0 0d 00 00       	mov    $0xdc0,%edx
+     4d9:	eb b5                	jmp    490 <__vmalloc_array_noprof>
+     4db:	0f 1f 44 00 00       	nopl   0x0(%rax,%rax,1)
+
+00000000000004e0 <folio_copy>:
+     4e0:	f3 0f 1e fa          	endbr64
+     4e4:	41 55                	push   %r13
+     4e6:	49 89 fd             	mov    %rdi,%r13
+     4e9:	48 89 f7             	mov    %rsi,%rdi
+     4ec:	41 54                	push   %r12
+     4ee:	55                   	push   %rbp
+     4ef:	48 89 f5             	mov    %rsi,%rbp
+     4f2:	53                   	push   %rbx
+     4f3:	31 db                	xor    %ebx,%ebx
+     4f5:	e8 36 fb ff ff       	call   30 <folio_nr_pages>
+     4fa:	49 89 c4             	mov    %rax,%r12
+     4fd:	48 89 da             	mov    %rbx,%rdx
+     500:	48 ff c3             	inc    %rbx
+     503:	48 c1 e2 06          	shl    $0x6,%rdx
+     507:	48 8d 7c 15 00       	lea    0x0(%rbp,%rdx,1),%rdi
+     50c:	e8 3f fb ff ff       	call   50 <kmap_local_page>
+     511:	49 8d 7c 15 00       	lea    0x0(%r13,%rdx,1),%rdi
+     516:	48 89 c6             	mov    %rax,%rsi
+     519:	e8 32 fb ff ff       	call   50 <kmap_local_page>
+     51e:	48 89 c7             	mov    %rax,%rdi
+     521:	e8 00 00 00 00       	call   526 <folio_copy+0x46>	522: R_X86_64_PLT32	copy_page-0x4
+     526:	49 39 dc             	cmp    %rbx,%r12
+     529:	75 d2                	jne    4fd <folio_copy+0x1d>
+     52b:	5b                   	pop    %rbx
+     52c:	5d                   	pop    %rbp
+     52d:	41 5c                	pop    %r12
+     52f:	41 5d                	pop    %r13
+     531:	c3                   	ret
+     532:	66 66 2e 0f 1f 84 00 00 00 00 00 	data16 cs nopw 0x0(%rax,%rax,1)
+     53d:	0f 1f 00             	nopl   (%rax)
+
+0000000000000540 <folio_mc_copy>:
+     540:	f3 0f 1e fa          	endbr64
+     544:	41 55                	push   %r13
+     546:	49 89 fd             	mov    %rdi,%r13
+     549:	48 89 f7             	mov    %rsi,%rdi
+     54c:	41 54                	push   %r12
+     54e:	55                   	push   %rbp
+     54f:	48 89 f5             	mov    %rsi,%rbp
+     552:	53                   	push   %rbx
+     553:	31 db                	xor    %ebx,%ebx
+     555:	e8 d6 fa ff ff       	call   30 <folio_nr_pages>
+     55a:	49 89 c4             	mov    %rax,%r12
+     55d:	48 89 da             	mov    %rbx,%rdx
+     560:	48 c1 e2 06          	shl    $0x6,%rdx
+     564:	48 8d 7c 15 00       	lea    0x0(%rbp,%rdx,1),%rdi
+     569:	e8 e2 fa ff ff       	call   50 <kmap_local_page>
+     56e:	49 8d 7c 15 00       	lea    0x0(%r13,%rdx,1),%rdi
+     573:	ba 00 10 00 00       	mov    $0x1000,%edx
+     578:	48 89 c6             	mov    %rax,%rsi
+     57b:	e8 d0 fa ff ff       	call   50 <kmap_local_page>
+     580:	48 89 c7             	mov    %rax,%rdi
+     583:	e8 00 00 00 00       	call   588 <folio_mc_copy+0x48>	584: R_X86_64_PLT32	copy_mc_to_kernel-0x4
+     588:	89 c2                	mov    %eax,%edx
+     58a:	85 c0                	test   %eax,%eax
+     58c:	75 0a                	jne    598 <folio_mc_copy+0x58>
+     58e:	48 ff c3             	inc    %rbx
+     591:	49 39 dc             	cmp    %rbx,%r12
+     594:	75 c7                	jne    55d <folio_mc_copy+0x1d>
+     596:	eb 05                	jmp    59d <folio_mc_copy+0x5d>
+     598:	ba 7b ff ff ff       	mov    $0xffffff7b,%edx
+     59d:	5b                   	pop    %rbx
+     59e:	89 d0                	mov    %edx,%eax
+     5a0:	5d                   	pop    %rbp
+     5a1:	41 5c                	pop    %r12
+     5a3:	41 5d                	pop    %r13
+     5a5:	c3                   	ret
+     5a6:	66 2e 0f 1f 84 00 00 00 00 00 	cs nopw 0x0(%rax,%rax,1)
+
+00000000000005b0 <compat_set_desc_from_vma>:
+     5b0:	f3 0f 1e fa          	endbr64
+     5b4:	31 c0                	xor    %eax,%eax
+     5b6:	b9 20 00 00 00       	mov    $0x20,%ecx
+     5bb:	49 89 f8             	mov    %rdi,%r8
+     5be:	f3 ab                	rep stos %eax,%es:(%rdi)
+     5c0:	48 8b 42 10          	mov    0x10(%rdx),%rax
+     5c4:	49 89 70 08          	mov    %rsi,0x8(%r8)
+     5c8:	49 89 00             	mov    %rax,(%r8)
+     5cb:	48 8b 02             	mov    (%rdx),%rax
+     5ce:	49 89 40 10          	mov    %rax,0x10(%r8)
+     5d2:	48 8b 42 08          	mov    0x8(%rdx),%rax
+     5d6:	49 89 40 18          	mov    %rax,0x18(%r8)
+     5da:	48 8b 42 50          	mov    0x50(%rdx),%rax
+     5de:	49 89 40 20          	mov    %rax,0x20(%r8)
+     5e2:	48 8b 42 58          	mov    0x58(%rdx),%rax
+     5e6:	49 89 40 28          	mov    %rax,0x28(%r8)
+     5ea:	48 8b 42 20          	mov    0x20(%rdx),%rax
+     5ee:	49 89 40 30          	mov    %rax,0x30(%r8)
+     5f2:	48 8b 42 18          	mov    0x18(%rdx),%rax
+     5f6:	49 89 40 38          	mov    %rax,0x38(%r8)
+     5fa:	48 8b 42 48          	mov    0x48(%rdx),%rax
+     5fe:	49 89 40 40          	mov    %rax,0x40(%r8)
+     602:	c3                   	ret
+     603:	66 66 2e 0f 1f 84 00 00 00 00 00 	data16 cs nopw 0x0(%rax,%rax,1)
+     60e:	66 90                	xchg   %ax,%ax
+
+0000000000000610 <mmap_action_complete>:
+     610:	f3 0f 1e fa          	endbr64
+     614:	41 55                	push   %r13
+     616:	41 89 d5             	mov    %edx,%r13d
+     619:	41 54                	push   %r12
+     61b:	49 89 f4             	mov    %rsi,%r12
+     61e:	55                   	push   %rbp
+     61f:	53                   	push   %rbx
+     620:	48 89 fb             	mov    %rdi,%rbx
+     623:	51                   	push   %rcx
+     624:	8b 46 20             	mov    0x20(%rsi),%eax
+     627:	83 f8 03             	cmp    $0x3,%eax
+     62a:	77 13                	ja     63f <mmap_action_complete+0x2f>
+     62c:	bd ea ff ff ff       	mov    $0xffffffea,%ebp
+     631:	83 f8 01             	cmp    $0x1,%eax
+     634:	77 5d                	ja     693 <mmap_action_complete+0x83>
+     636:	75 17                	jne    64f <mmap_action_complete+0x3f>
+     638:	e8 00 00 00 00       	call   63d <mmap_action_complete+0x2d>	639: R_X86_64_PLT32	remap_pfn_range_complete-0x4
+     63d:	eb 0a                	jmp    649 <mmap_action_complete+0x39>
+     63f:	83 f8 04             	cmp    $0x4,%eax
+     642:	75 0b                	jne    64f <mmap_action_complete+0x3f>
+     644:	e8 00 00 00 00       	call   649 <mmap_action_complete+0x39>	645: R_X86_64_PLT32	map_kernel_pages_complete-0x4
+     649:	89 c5                	mov    %eax,%ebp
+     64b:	85 c0                	test   %eax,%eax
+     64d:	75 44                	jne    693 <mmap_action_complete+0x83>
+     64f:	48 8b 53 60          	mov    0x60(%rbx),%rdx
+     653:	48 8b 43 48          	mov    0x48(%rbx),%rax
+     657:	48 89 14 24          	mov    %rdx,(%rsp)
+     65b:	48 85 c0             	test   %rax,%rax
+     65e:	74 31                	je     691 <mmap_action_complete+0x81>
+     660:	48 8b 40 10          	mov    0x10(%rax),%rax
+     664:	48 85 c0             	test   %rax,%rax
+     667:	74 28                	je     691 <mmap_action_complete+0x81>
+     669:	48 8b 4b 58          	mov    0x58(%rbx),%rcx
+     66d:	48 8b 53 50          	mov    0x50(%rbx),%rdx
+     671:	49 89 e0             	mov    %rsp,%r8
+     674:	48 8b 73 08          	mov    0x8(%rbx),%rsi
+     678:	48 8b 3b             	mov    (%rbx),%rdi
+     67b:	ff d0                	call   *%rax
+     67d:	89 c5                	mov    %eax,%ebp
+     67f:	85 c0                	test   %eax,%eax
+     681:	75 10                	jne    693 <mmap_action_complete+0x83>
+     683:	48 8b 04 24          	mov    (%rsp),%rax
+     687:	48 39 43 60          	cmp    %rax,0x60(%rbx)
+     68b:	74 04                	je     691 <mmap_action_complete+0x81>
+     68d:	48 89 43 60          	mov    %rax,0x60(%rbx)
+     691:	31 ed                	xor    %ebp,%ebp
+     693:	41 f6 44 24 28 01    	testb  $0x1,0x28(%r12)
+     699:	74 17                	je     6b2 <mmap_action_complete+0xa2>
+     69b:	48 8b 43 58          	mov    0x58(%rbx),%rax
+     69f:	48 8b 78 10          	mov    0x10(%rax),%rdi
+     6a3:	48 83 c7 78          	add    $0x78,%rdi
+     6a7:	e8 00 00 00 00       	call   6ac <mmap_action_complete+0x9c>	6a8: R_X86_64_PLT32	up_write-0x4
+     6ac:	41 80 64 24 28 fe    	andb   $0xfe,0x28(%r12)
+     6b2:	85 ed                	test   %ebp,%ebp
+     6b4:	74 35                	je     6eb <mmap_action_complete+0xdb>
+     6b6:	45 84 ed             	test   %r13b,%r13b
+     6b9:	75 30                	jne    6eb <mmap_action_complete+0xdb>
+     6bb:	48 8b 33             	mov    (%rbx),%rsi
+     6be:	48 8b 53 08          	mov    0x8(%rbx),%rdx
+     6c2:	31 c9                	xor    %ecx,%ecx
+     6c4:	65 48 8b 05 00 00 00 00 	mov    %gs:0x0(%rip),%rax        # 6cc <mmap_action_complete+0xbc>	6c8: R_X86_64_PC32	const_current_task-0x4
+     6cc:	48 29 f2             	sub    %rsi,%rdx
+     6cf:	48 8b b8 c8 03 00 00 	mov    0x3c8(%rax),%rdi
+     6d6:	48 81 e2 00 f0 ff ff 	and    $0xfffffffffffff000,%rdx
+     6dd:	e8 00 00 00 00       	call   6e2 <mmap_action_complete+0xd2>	6de: R_X86_64_PLT32	do_munmap-0x4
+     6e2:	41 8b 44 24 24       	mov    0x24(%r12),%eax
+     6e7:	85 c0                	test   %eax,%eax
+     6e9:	75 02                	jne    6ed <mmap_action_complete+0xdd>
+     6eb:	89 e8                	mov    %ebp,%eax
+     6ed:	5a                   	pop    %rdx
+     6ee:	5b                   	pop    %rbx
+     6ef:	5d                   	pop    %rbp
+     6f0:	41 5c                	pop    %r12
+     6f2:	41 5d                	pop    %r13
+     6f4:	c3                   	ret
+     6f5:	66 66 2e 0f 1f 84 00 00 00 00 00 	data16 cs nopw 0x0(%rax,%rax,1)
+
+0000000000000700 <mem_dump_obj>:
+     700:	f3 0f 1e fa          	endbr64
+     704:	53                   	push   %rbx
+     705:	48 89 fb             	mov    %rdi,%rbx
+     708:	e8 00 00 00 00       	call   70d <mem_dump_obj+0xd>	709: R_X86_64_PLT32	kmem_dump_obj-0x4
+     70d:	84 c0                	test   %al,%al
+     70f:	75 5f                	jne    770 <mem_dump_obj+0x70>
+     711:	48 89 df             	mov    %rbx,%rdi
+     714:	e8 00 00 00 00       	call   719 <mem_dump_obj+0x19>	715: R_X86_64_PLT32	vmalloc_dump_obj-0x4
+     719:	84 c0                	test   %al,%al
+     71b:	75 53                	jne    770 <mem_dump_obj+0x70>
+     71d:	48 89 df             	mov    %rbx,%rdi
+     720:	e8 00 00 00 00       	call   725 <mem_dump_obj+0x25>	721: R_X86_64_PLT32	is_vmalloc_addr-0x4
+     725:	48 c7 c6 00 00 00 00 	mov    $0x0,%rsi	728: R_X86_64_32S	.rodata.str1.1+0xc
+     72c:	84 c0                	test   %al,%al
+     72e:	75 33                	jne    763 <mem_dump_obj+0x63>
+     730:	48 89 df             	mov    %rbx,%rdi
+     733:	e8 00 00 00 00       	call   738 <mem_dump_obj+0x38>	734: R_X86_64_PLT32	__virt_addr_valid-0x4
+     738:	48 c7 c6 00 00 00 00 	mov    $0x0,%rsi	73b: R_X86_64_32S	.rodata.str1.1+0x1b
+     73f:	84 c0                	test   %al,%al
+     741:	75 20                	jne    763 <mem_dump_obj+0x63>
+     743:	48 c7 c6 00 00 00 00 	mov    $0x0,%rsi	746: R_X86_64_32S	.rodata.str1.1+0x33
+     74a:	48 85 db             	test   %rbx,%rbx
+     74d:	74 14                	je     763 <mem_dump_obj+0x63>
+     74f:	48 c7 c6 00 00 00 00 	mov    $0x0,%rsi	752: R_X86_64_32S	.rodata.str1.1+0x52
+     756:	48 83 fb 10          	cmp    $0x10,%rbx
+     75a:	75 07                	jne    763 <mem_dump_obj+0x63>
+     75c:	48 c7 c6 00 00 00 00 	mov    $0x0,%rsi	75f: R_X86_64_32S	.rodata.str1.1+0x40
+     763:	48 c7 c7 00 00 00 00 	mov    $0x0,%rdi	766: R_X86_64_32S	.rodata.str1.1+0x63
+     76a:	5b                   	pop    %rbx
+     76b:	e9 00 00 00 00       	jmp    770 <mem_dump_obj+0x70>	76c: R_X86_64_PLT32	_printk-0x4
+     770:	5b                   	pop    %rbx
+     771:	c3                   	ret
+     772:	66 66 2e 0f 1f 84 00 00 00 00 00 	data16 cs nopw 0x0(%rax,%rax,1)
+     77d:	0f 1f 00             	nopl   (%rax)
+
+0000000000000780 <vm_memory_committed>:
+     780:	f3 0f 1e fa          	endbr64
+     784:	48 c7 c7 00 00 00 00 	mov    $0x0,%rdi	787: R_X86_64_32S	vm_committed_as
+     78b:	e8 00 00 00 00       	call   790 <vm_memory_committed+0x10>	78c: R_X86_64_PLT32	__percpu_counter_sum-0x4
+     790:	31 d2                	xor    %edx,%edx
+     792:	48 85 c0             	test   %rax,%rax
+     795:	48 0f 48 c2          	cmovs  %rdx,%rax
+     799:	c3                   	ret
+     79a:	66 0f 1f 44 00 00    	nopw   0x0(%rax,%rax,1)
+
+00000000000007a0 <mmap_action_prepare>:
+     7a0:	f3 0f 1e fa          	endbr64
+     7a4:	48 63 47 74          	movslq 0x74(%rdi),%rax
+     7a8:	48 ff c8             	dec    %rax
+     7ab:	48 3d ff ef ff ff    	cmp    $0xffffffffffffefff,%rax
+     7b1:	76 42                	jbe    7f5 <mmap_action_prepare+0x55>
+     7b3:	8b 47 70             	mov    0x70(%rdi),%eax
+     7b6:	83 f8 02             	cmp    $0x2,%eax
+     7b9:	74 1a                	je     7d5 <mmap_action_prepare+0x35>
+     7bb:	77 09                	ja     7c6 <mmap_action_prepare+0x26>
+     7bd:	85 c0                	test   %eax,%eax
+     7bf:	74 3a                	je     7fb <mmap_action_prepare+0x5b>
+     7c1:	e9 00 00 00 00       	jmp    7c6 <mmap_action_prepare+0x26>	7c2: R_X86_64_PLT32	remap_pfn_range_prepare-0x4
+     7c6:	83 f8 03             	cmp    $0x3,%eax
+     7c9:	74 25                	je     7f0 <mmap_action_prepare+0x50>
+     7cb:	83 f8 04             	cmp    $0x4,%eax
+     7ce:	75 25                	jne    7f5 <mmap_action_prepare+0x55>
+     7d0:	e9 00 00 00 00       	jmp    7d5 <mmap_action_prepare+0x35>	7d1: R_X86_64_PLT32	map_kernel_pages_prepare-0x4
+     7d5:	51                   	push   %rcx
+     7d6:	48 89 3c 24          	mov    %rdi,(%rsp)
+     7da:	e8 00 00 00 00       	call   7df <mmap_action_prepare+0x3f>	7db: R_X86_64_PLT32	remap_pfn_range_prepare-0x4
+     7df:	85 c0                	test   %eax,%eax
+     7e1:	75 1b                	jne    7fe <mmap_action_prepare+0x5e>
+     7e3:	48 8b 3c 24          	mov    (%rsp),%rdi
+     7e7:	c7 47 70 01 00 00 00 	movl   $0x1,0x70(%rdi)
+     7ee:	eb 0e                	jmp    7fe <mmap_action_prepare+0x5e>
+     7f0:	e9 00 00 00 00       	jmp    7f5 <mmap_action_prepare+0x55>	7f1: R_X86_64_PLT32	simple_ioremap_prepare-0x4
+     7f5:	b8 ea ff ff ff       	mov    $0xffffffea,%eax
+     7fa:	c3                   	ret
+     7fb:	31 c0                	xor    %eax,%eax
+     7fd:	c3                   	ret
+     7fe:	5a                   	pop    %rdx
+     7ff:	c3                   	ret
+
+0000000000000800 <__compat_vma_mmap>:
+     800:	f3 0f 1e fa          	endbr64
+     804:	55                   	push   %rbp
+     805:	48 89 f5             	mov    %rsi,%rbp
+     808:	53                   	push   %rbx
+     809:	48 89 fb             	mov    %rdi,%rbx
+     80c:	e8 00 00 00 00       	call   811 <__compat_vma_mmap+0x11>	80d: R_X86_64_PLT32	mmap_action_prepare-0x4
+     811:	85 c0                	test   %eax,%eax
+     813:	75 53                	jne    868 <__compat_vma_mmap+0x68>
+     815:	48 8b 43 20          	mov    0x20(%rbx),%rax
+     819:	8b 95 80 00 00 00    	mov    0x80(%rbp),%edx
+     81f:	48 89 45 50          	mov    %rax,0x50(%rbp)
+     823:	48 8b 73 28          	mov    0x28(%rbx),%rsi
+     827:	48 3b 75 58          	cmp    0x58(%rbp),%rsi
+     82b:	74 08                	je     835 <__compat_vma_mmap+0x35>
+     82d:	48 89 ef             	mov    %rbp,%rdi
+     830:	e8 00 00 00 00       	call   835 <__compat_vma_mmap+0x35>	831: R_X86_64_PLT32	vma_set_file-0x4
+     835:	48 8b 43 30          	mov    0x30(%rbx),%rax
+     839:	48 8d 73 50          	lea    0x50(%rbx),%rsi
+     83d:	48 89 ef             	mov    %rbp,%rdi
+     840:	ba 01 00 00 00       	mov    $0x1,%edx
+     845:	48 89 45 20          	mov    %rax,0x20(%rbp)
+     849:	48 8b 43 38          	mov    0x38(%rbx),%rax
+     84d:	48 89 45 18          	mov    %rax,0x18(%rbp)
+     851:	48 8b 43 40          	mov    0x40(%rbx),%rax
+     855:	48 89 45 48          	mov    %rax,0x48(%rbp)
+     859:	48 8b 43 48          	mov    0x48(%rbx),%rax
+     85d:	48 89 45 60          	mov    %rax,0x60(%rbp)
+     861:	5b                   	pop    %rbx
+     862:	5d                   	pop    %rbp
+     863:	e9 a8 fd ff ff       	jmp    610 <mmap_action_complete>
+     868:	5b                   	pop    %rbx
+     869:	5d                   	pop    %rbp
+     86a:	c3                   	ret
+     86b:	0f 1f 44 00 00       	nopl   0x0(%rax,%rax,1)
+
+0000000000000870 <set_ps_flags.isra.0>:
+     870:	80 7e 33 f0          	cmpb   $0xf0,0x33(%rsi)
+     874:	53                   	push   %rbx
+     875:	48 89 fb             	mov    %rdi,%rbx
+     878:	74 23                	je     89d <set_ps_flags.isra.0+0x2d>
+     87a:	48 8b 56 08          	mov    0x8(%rsi),%rdx
+     87e:	48 89 f7             	mov    %rsi,%rdi
+     881:	48 89 f0             	mov    %rsi,%rax
+     884:	f6 c2 01             	test   $0x1,%dl
+     887:	74 04                	je     88d <set_ps_flags.isra.0+0x1d>
+     889:	48 8d 42 ff          	lea    -0x1(%rdx),%rax
+     88d:	8b 40 34             	mov    0x34(%rax),%eax
+     890:	85 c0                	test   %eax,%eax
+     892:	75 11                	jne    8a5 <set_ps_flags.isra.0+0x35>
+     894:	e8 00 00 00 00       	call   899 <set_ps_flags.isra.0+0x29>	895: R_X86_64_PLT32	is_free_buddy_page-0x4
+     899:	84 c0                	test   %al,%al
+     89b:	74 08                	je     8a5 <set_ps_flags.isra.0+0x35>
+     89d:	48 83 8b 50 01 00 00 02 	orq    $0x2,0x150(%rbx)
+     8a5:	5b                   	pop    %rbx
+     8a6:	c3                   	ret
+     8a7:	66 0f 1f 84 00 00 00 00 00 	nopw   0x0(%rax,%rax,1)
+
+00000000000008b0 <compat_vma_mmap>:
+     8b0:	f3 0f 1e fa          	endbr64
+     8b4:	55                   	push   %rbp
+     8b5:	49 89 f9             	mov    %rdi,%r9
+     8b8:	48 89 f2             	mov    %rsi,%rdx
+     8bb:	53                   	push   %rbx
+     8bc:	48 89 f3             	mov    %rsi,%rbx
+     8bf:	48 89 fe             	mov    %rdi,%rsi
+     8c2:	48 83 c4 80          	add    $0xffffffffffffff80,%rsp
+     8c6:	48 89 e7             	mov    %rsp,%rdi
+     8c9:	e8 00 00 00 00       	call   8ce <compat_vma_mmap+0x1e>	8ca: R_X86_64_PLT32	compat_set_desc_from_vma-0x4
+     8ce:	49 8b 41 08          	mov    0x8(%r9),%rax
+     8d2:	48 89 e7             	mov    %rsp,%rdi
+     8d5:	ff 90 08 01 00 00    	call   *0x108(%rax)
+     8db:	85 c0                	test   %eax,%eax
+     8dd:	75 10                	jne    8ef <compat_vma_mmap+0x3f>
+     8df:	48 89 de             	mov    %rbx,%rsi
+     8e2:	48 89 e7             	mov    %rsp,%rdi
+     8e5:	80 64 24 78 fe       	andb   $0xfe,0x78(%rsp)
+     8ea:	e8 00 00 00 00       	call   8ef <compat_vma_mmap+0x3f>	8eb: R_X86_64_PLT32	__compat_vma_mmap-0x4
+     8ef:	48 83 ec 80          	sub    $0xffffffffffffff80,%rsp
+     8f3:	5b                   	pop    %rbx
+     8f4:	5d                   	pop    %rbp
+     8f5:	c3                   	ret
+     8f6:	66 2e 0f 1f 84 00 00 00 00 00 	cs nopw 0x0(%rax,%rax,1)
+
+0000000000000900 <kfree_const>:
+     900:	f3 0f 1e fa          	endbr64
+     904:	48 81 ff 00 00 00 00 	cmp    $0x0,%rdi	907: R_X86_64_32S	__start_rodata
+     90b:	72 09                	jb     916 <kfree_const+0x16>
+     90d:	48 81 ff 00 00 00 00 	cmp    $0x0,%rdi	910: R_X86_64_32S	__end_rodata
+     914:	72 05                	jb     91b <kfree_const+0x1b>
+     916:	e9 00 00 00 00       	jmp    91b <kfree_const+0x1b>	917: R_X86_64_PLT32	kfree-0x4
+     91b:	c3                   	ret
+     91c:	0f 1f 40 00          	nopl   0x0(%rax)
+
+0000000000000920 <account_locked_vm>:
+     920:	f3 0f 1e fa          	endbr64
+     924:	41 54                	push   %r12
+     926:	48 85 f6             	test   %rsi,%rsi
+     929:	55                   	push   %rbp
+     92a:	53                   	push   %rbx
+     92b:	51                   	push   %rcx
+     92c:	48 89 34 24          	mov    %rsi,(%rsp)
+     930:	74 5d                	je     98f <account_locked_vm+0x6f>
+     932:	48 89 fb             	mov    %rdi,%rbx
+     935:	48 85 ff             	test   %rdi,%rdi
+     938:	74 55                	je     98f <account_locked_vm+0x6f>
+     93a:	4c 8d a7 90 00 00 00 	lea    0x90(%rdi),%r12
+     941:	89 d5                	mov    %edx,%ebp
+     943:	4c 89 e7             	mov    %r12,%rdi
+     946:	e8 00 00 00 00       	call   94b <account_locked_vm+0x2b>	947: R_X86_64_PLT32	down_write-0x4
+     94b:	ff 83 c8 00 00 00    	incl   0xc8(%rbx)
+     951:	65 48 8b 0d 00 00 00 00 	mov    %gs:0x0(%rip),%rcx        # 959 <account_locked_vm+0x39>	955: R_X86_64_PC32	const_current_task-0x4
+     959:	48 8b 34 24          	mov    (%rsp),%rsi
+     95d:	40 0f b6 d5          	movzbl %bpl,%edx
+     961:	48 89 df             	mov    %rbx,%rdi
+     964:	41 b8 01 00 00 00    	mov    $0x1,%r8d
+     96a:	e8 00 00 00 00       	call   96f <account_locked_vm+0x4f>	96b: R_X86_64_PLT32	__account_locked_vm-0x4
+     96f:	89 c5                	mov    %eax,%ebp
+     971:	48 8b 83 90 00 00 00 	mov    0x90(%rbx),%rax
+     978:	ff 83 c8 00 00 00    	incl   0xc8(%rbx)
+     97e:	75 05                	jne    985 <account_locked_vm+0x65>
+     980:	e8 00 00 00 00       	call   985 <account_locked_vm+0x65>	981: R_X86_64_PLT32	__mm_reset_vma_seqcounts-0x4
+     985:	4c 89 e7             	mov    %r12,%rdi
+     988:	e8 00 00 00 00       	call   98d <account_locked_vm+0x6d>	989: R_X86_64_PLT32	up_write-0x4
+     98d:	eb 02                	jmp    991 <account_locked_vm+0x71>
+     98f:	31 ed                	xor    %ebp,%ebp
+     991:	5a                   	pop    %rdx
+     992:	89 e8                	mov    %ebp,%eax
+     994:	5b                   	pop    %rbx
+     995:	5d                   	pop    %rbp
+     996:	41 5c                	pop    %r12
+     998:	c3                   	ret
+     999:	0f 1f 80 00 00 00 00 	nopl   0x0(%rax)
+
+00000000000009a0 <vma_is_stack_for_current>:
+     9a0:	f3 0f 1e fa          	endbr64
+     9a4:	65 48 8b 05 00 00 00 00 	mov    %gs:0x0(%rip),%rax        # 9ac <vma_is_stack_for_current+0xc>	9a8: R_X86_64_PC32	const_current_task-0x4
+     9ac:	48 8b 40 20          	mov    0x20(%rax),%rax
+     9b0:	48 8b 90 f0 3f 00 00 	mov    0x3ff0(%rax),%rdx
+     9b7:	31 c0                	xor    %eax,%eax
+     9b9:	48 3b 17             	cmp    (%rdi),%rdx
+     9bc:	72 09                	jb     9c7 <vma_is_stack_for_current+0x27>
+     9be:	31 c0                	xor    %eax,%eax
+     9c0:	48 39 57 08          	cmp    %rdx,0x8(%rdi)
+     9c4:	0f 93 c0             	setae  %al
+     9c7:	c3                   	ret
+     9c8:	0f 1f 84 00 00 00 00 00 	nopl   0x0(%rax,%rax,1)
+
+00000000000009d0 <randomize_stack_top>:
+     9d0:	f3 0f 1e fa          	endbr64
+     9d4:	65 48 8b 05 00 00 00 00 	mov    %gs:0x0(%rip),%rax        # 9dc <randomize_stack_top+0xc>	9d8: R_X86_64_PC32	const_current_task-0x4
+     9dc:	53                   	push   %rbx
+     9dd:	31 d2                	xor    %edx,%edx
+     9df:	48 89 fb             	mov    %rdi,%rbx
+     9e2:	f6 40 2e 40          	testb  $0x40,0x2e(%rax)
+     9e6:	74 18                	je     a00 <randomize_stack_top+0x30>
+     9e8:	e8 00 00 00 00       	call   9ed <randomize_stack_top+0x1d>	9e9: R_X86_64_PLT32	get_random_u64-0x4
+     9ed:	48 c1 e0 0c          	shl    $0xc,%rax
+     9f1:	48 89 c2             	mov    %rax,%rdx
+     9f4:	b8 ff ff 3f 00       	mov    $0x3fffff,%eax
+     9f9:	48 c1 e0 0c          	shl    $0xc,%rax
+     9fd:	48 21 c2             	and    %rax,%rdx
+     a00:	48 8d 83 ff 0f 00 00 	lea    0xfff(%rbx),%rax
+     a07:	5b                   	pop    %rbx
+     a08:	48 25 00 f0 ff ff    	and    $0xfffffffffffff000,%rax
+     a0e:	48 29 d0             	sub    %rdx,%rax
+     a11:	c3                   	ret
+     a12:	66 66 2e 0f 1f 84 00 00 00 00 00 	data16 cs nopw 0x0(%rax,%rax,1)
+     a1d:	0f 1f 00             	nopl   (%rax)
+
+0000000000000a20 <randomize_page>:
+     a20:	f3 0f 1e fa          	endbr64
+     a24:	55                   	push   %rbp
+     a25:	48 89 fd             	mov    %rdi,%rbp
+     a28:	53                   	push   %rbx
+     a29:	f7 c7 ff 0f 00 00    	test   $0xfff,%edi
+     a2f:	74 16                	je     a47 <randomize_page+0x27>
+     a31:	48 8d 87 ff 0f 00 00 	lea    0xfff(%rdi),%rax
+     a38:	48 01 fe             	add    %rdi,%rsi
+     a3b:	48 25 00 f0 ff ff    	and    $0xfffffffffffff000,%rax
+     a41:	48 29 c6             	sub    %rax,%rsi
+     a44:	48 89 c5             	mov    %rax,%rbp
+     a47:	48 89 f0             	mov    %rsi,%rax
+     a4a:	48 01 e8             	add    %rbp,%rax
+     a4d:	73 06                	jae    a55 <randomize_page+0x35>
+     a4f:	48 89 ee             	mov    %rbp,%rsi
+     a52:	48 f7 d6             	not    %rsi
+     a55:	48 89 f3             	mov    %rsi,%rbx
+     a58:	48 c1 eb 0c          	shr    $0xc,%rbx
+     a5c:	74 11                	je     a6f <randomize_page+0x4f>
+     a5e:	e8 00 00 00 00       	call   a63 <randomize_page+0x43>	a5f: R_X86_64_PLT32	get_random_u64-0x4
+     a63:	31 d2                	xor    %edx,%edx
+     a65:	48 f7 f3             	div    %rbx
+     a68:	48 c1 e2 0c          	shl    $0xc,%rdx
+     a6c:	48 01 d5             	add    %rdx,%rbp
+     a6f:	48 89 e8             	mov    %rbp,%rax
+     a72:	5b                   	pop    %rbx
+     a73:	5d                   	pop    %rbp
+     a74:	c3                   	ret
+     a75:	66 66 2e 0f 1f 84 00 00 00 00 00 	data16 cs nopw 0x0(%rax,%rax,1)
+
+0000000000000a80 <vm_mmap_pgoff>:
+     a80:	f3 0f 1e fa          	endbr64
+     a84:	41 57                	push   %r15
+     a86:	49 89 cf             	mov    %rcx,%r15
+     a89:	41 56                	push   %r14
+     a8b:	41 55                	push   %r13
+     a8d:	4d 89 cd             	mov    %r9,%r13
+     a90:	41 54                	push   %r12
+     a92:	55                   	push   %rbp
+     a93:	48 c7 c5 fc ff ff ff 	mov    $0xfffffffffffffffc,%rbp
+     a9a:	53                   	push   %rbx
+     a9b:	48 83 ec 38          	sub    $0x38,%rsp
+     a9f:	65 48 8b 05 00 00 00 00 	mov    %gs:0x0(%rip),%rax        # aa7 <vm_mmap_pgoff+0x27>	aa3: R_X86_64_PC32	const_current_task-0x4
+     aa7:	4c 8d 64 24 28       	lea    0x28(%rsp),%r12
+     aac:	48 89 3c 24          	mov    %rdi,(%rsp)
+     ab0:	48 8b 98 c8 03 00 00 	mov    0x3c8(%rax),%rbx
+     ab7:	48 89 74 24 18       	mov    %rsi,0x18(%rsp)
+     abc:	48 89 54 24 10       	mov    %rdx,0x10(%rsp)
+     ac1:	4c 8d b3 90 00 00 00 	lea    0x90(%rbx),%r14
+     ac8:	4c 89 44 24 08       	mov    %r8,0x8(%rsp)
+     acd:	4c 89 f7             	mov    %r14,%rdi
+     ad0:	4c 89 64 24 28       	mov    %r12,0x28(%rsp)
+     ad5:	4c 89 64 24 30       	mov    %r12,0x30(%rsp)
+     ada:	e8 00 00 00 00       	call   adf <vm_mmap_pgoff+0x5f>	adb: R_X86_64_PLT32	down_write_killable-0x4
+     adf:	4c 8b 44 24 08       	mov    0x8(%rsp),%r8
+     ae4:	48 8b 54 24 10       	mov    0x10(%rsp),%rdx
+     ae9:	85 c0                	test   %eax,%eax
+     aeb:	48 8b 74 24 18       	mov    0x18(%rsp),%rsi
+     af0:	75 67                	jne    b59 <vm_mmap_pgoff+0xd9>
+     af2:	ff 83 c8 00 00 00    	incl   0xc8(%rbx)
+     af8:	41 54                	push   %r12
+     afa:	45 31 c9             	xor    %r9d,%r9d
+     afd:	4c 89 f9             	mov    %r15,%rcx
+     b00:	48 8d 44 24 28       	lea    0x28(%rsp),%rax
+     b05:	50                   	push   %rax
+     b06:	41 55                	push   %r13
+     b08:	48 8b 7c 24 18       	mov    0x18(%rsp),%rdi
+     b0d:	e8 00 00 00 00       	call   b12 <vm_mmap_pgoff+0x92>	b0e: R_X86_64_PLT32	do_mmap-0x4
+     b12:	48 89 c5             	mov    %rax,%rbp
+     b15:	48 8b 83 90 00 00 00 	mov    0x90(%rbx),%rax
+     b1c:	8b 83 c8 00 00 00    	mov    0xc8(%rbx),%eax
+     b22:	48 83 c4 18          	add    $0x18,%rsp
+     b26:	ff c0                	inc    %eax
+     b28:	89 83 c8 00 00 00    	mov    %eax,0xc8(%rbx)
+     b2e:	85 c0                	test   %eax,%eax
+     b30:	75 08                	jne    b3a <vm_mmap_pgoff+0xba>
+     b32:	48 89 df             	mov    %rbx,%rdi
+     b35:	e8 00 00 00 00       	call   b3a <vm_mmap_pgoff+0xba>	b36: R_X86_64_PLT32	__mm_reset_vma_seqcounts-0x4
+     b3a:	4c 89 f7             	mov    %r14,%rdi
+     b3d:	e8 00 00 00 00       	call   b42 <vm_mmap_pgoff+0xc2>	b3e: R_X86_64_PLT32	up_write-0x4
+     b42:	48 8b 74 24 20       	mov    0x20(%rsp),%rsi
+     b47:	48 85 f6             	test   %rsi,%rsi
+     b4a:	74 0d                	je     b59 <vm_mmap_pgoff+0xd9>
+     b4c:	ba 01 00 00 00       	mov    $0x1,%edx
+     b51:	48 89 ef             	mov    %rbp,%rdi
+     b54:	e8 00 00 00 00       	call   b59 <vm_mmap_pgoff+0xd9>	b55: R_X86_64_PLT32	__mm_populate-0x4
+     b59:	48 83 c4 38          	add    $0x38,%rsp
+     b5d:	48 89 e8             	mov    %rbp,%rax
+     b60:	5b                   	pop    %rbx
+     b61:	5d                   	pop    %rbp
+     b62:	41 5c                	pop    %r12
+     b64:	41 5d                	pop    %r13
+     b66:	41 5e                	pop    %r14
+     b68:	41 5f                	pop    %r15
+     b6a:	c3                   	ret
+     b6b:	0f 1f 44 00 00       	nopl   0x0(%rax,%rax,1)
+
+0000000000000b70 <vm_mmap>:
+     b70:	f3 0f 1e fa          	endbr64
+     b74:	48 8d 82 ff 0f 00 00 	lea    0xfff(%rdx),%rax
+     b7b:	48 25 00 f0 ff ff    	and    $0xfffffffffffff000,%rax
+     b81:	4c 01 c8             	add    %r9,%rax
+     b84:	72 12                	jb     b98 <vm_mmap+0x28>
+     b86:	41 f7 c1 ff 0f 00 00 	test   $0xfff,%r9d
+     b8d:	75 09                	jne    b98 <vm_mmap+0x28>
+     b8f:	49 c1 e9 0c          	shr    $0xc,%r9
+     b93:	e9 e8 fe ff ff       	jmp    a80 <vm_mmap_pgoff>
+     b98:	48 c7 c0 ea ff ff ff 	mov    $0xffffffffffffffea,%rax
+     b9f:	c3                   	ret
+
+0000000000000ba0 <folio_anon_vma>:
+     ba0:	f3 0f 1e fa          	endbr64
+     ba4:	48 8b 57 18          	mov    0x18(%rdi),%rdx
+     ba8:	31 c0                	xor    %eax,%eax
+     baa:	48 89 d1             	mov    %rdx,%rcx
+     bad:	83 e1 03             	and    $0x3,%ecx
+     bb0:	48 ff c9             	dec    %rcx
+     bb3:	75 04                	jne    bb9 <folio_anon_vma+0x19>
+     bb5:	48 8d 42 ff          	lea    -0x1(%rdx),%rax
+     bb9:	c3                   	ret
+     bba:	66 0f 1f 44 00 00    	nopw   0x0(%rax,%rax,1)
+
+0000000000000bc0 <vm_commit_limit>:
+     bc0:	f3 0f 1e fa          	endbr64
+     bc4:	48 8b 05 00 00 00 00 	mov    0x0(%rip),%rax        # bcb <vm_commit_limit+0xb>	bc7: R_X86_64_PC32	.data..read_mostly+0x14
+     bcb:	48 85 c0             	test   %rax,%rax
+     bce:	74 05                	je     bd5 <vm_commit_limit+0x15>
+     bd0:	48 c1 e8 02          	shr    $0x2,%rax
+     bd4:	c3                   	ret
+     bd5:	48 8b 15 00 00 00 00 	mov    0x0(%rip),%rdx        # bdc <vm_commit_limit+0x1c>	bd8: R_X86_64_PC32	_totalram_pages-0x4
+     bdc:	48 63 05 00 00 00 00 	movslq 0x0(%rip),%rax        # be3 <vm_commit_limit+0x23>	bdf: R_X86_64_PC32	.data..read_mostly+0x1c
+     be3:	b9 64 00 00 00       	mov    $0x64,%ecx
+     be8:	48 0f af c2          	imul   %rdx,%rax
+     bec:	31 d2                	xor    %edx,%edx
+     bee:	48 f7 f1             	div    %rcx
+     bf1:	c3                   	ret
+     bf2:	66 66 2e 0f 1f 84 00 00 00 00 00 	data16 cs nopw 0x0(%rax,%rax,1)
+     bfd:	0f 1f 00             	nopl   (%rax)
+
+0000000000000c00 <__vm_enough_memory>:
+     c00:	f3 0f 1e fa          	endbr64
+     c04:	41 54                	push   %r12
+     c06:	41 89 d4             	mov    %edx,%r12d
+     c09:	8b 15 00 00 00 00    	mov    0x0(%rip),%edx        # c0f <__vm_enough_memory+0xf>	c0b: R_X86_64_PC32	vm_committed_as_batch-0x4
+     c0f:	55                   	push   %rbp
+     c10:	48 89 fd             	mov    %rdi,%rbp
+     c13:	48 c7 c7 00 00 00 00 	mov    $0x0,%rdi	c16: R_X86_64_32S	vm_committed_as
+     c1a:	53                   	push   %rbx
+     c1b:	48 89 f3             	mov    %rsi,%rbx
+     c1e:	e8 00 00 00 00       	call   c23 <__vm_enough_memory+0x23>	c1f: R_X86_64_PLT32	percpu_counter_add_batch-0x4
+     c23:	8b 05 00 00 00 00    	mov    0x0(%rip),%eax        # c29 <__vm_enough_memory+0x29>	c25: R_X86_64_PC32	sysctl_overcommit_memory-0x4
+     c29:	83 f8 01             	cmp    $0x1,%eax
+     c2c:	75 07                	jne    c35 <__vm_enough_memory+0x35>
+     c2e:	31 c0                	xor    %eax,%eax
+     c30:	e9 d4 00 00 00       	jmp    d09 <__vm_enough_memory+0x109>
+     c35:	85 c0                	test   %eax,%eax
+     c37:	75 58                	jne    c91 <__vm_enough_memory+0x91>
+     c39:	48 8b 05 00 00 00 00 	mov    0x0(%rip),%rax        # c40 <__vm_enough_memory+0x40>	c3c: R_X86_64_PC32	_totalram_pages-0x4
+     c40:	48 39 d8             	cmp    %rbx,%rax
+     c43:	73 e9                	jae    c2e <__vm_enough_memory+0x2e>
+     c45:	48 c7 c6 00 00 00 00 	mov    $0x0,%rsi	c48: R_X86_64_32S	.rodata
+     c4c:	48 c7 c7 00 00 00 00 	mov    $0x0,%rdi	c4f: R_X86_64_32S	.data
+     c53:	e8 00 00 00 00       	call   c58 <__vm_enough_memory+0x58>	c54: R_X86_64_PLT32	___ratelimit-0x4
+     c58:	85 c0                	test   %eax,%eax
+     c5a:	0f 84 8c 00 00 00    	je     cec <__vm_enough_memory+0xec>
+     c60:	65 48 8b 05 00 00 00 00 	mov    %gs:0x0(%rip),%rax        # c68 <__vm_enough_memory+0x68>	c64: R_X86_64_PC32	const_current_task-0x4
+     c68:	49 89 d8             	mov    %rbx,%r8
+     c6b:	48 c7 c6 00 00 00 00 	mov    $0x0,%rsi	c6e: R_X86_64_32S	.rodata
+     c72:	48 c7 c7 00 00 00 00 	mov    $0x0,%rdi	c75: R_X86_64_32S	.rodata.str1.1+0x6a
+     c79:	49 c1 e0 0c          	shl    $0xc,%r8
+     c7d:	8b 90 48 04 00 00    	mov    0x448(%rax),%edx
+     c83:	48 8d 88 98 05 00 00 	lea    0x598(%rax),%rcx
+     c8a:	e8 00 00 00 00       	call   c8f <__vm_enough_memory+0x8f>	c8b: R_X86_64_PLT32	_printk-0x4
+     c8f:	eb 5b                	jmp    cec <__vm_enough_memory+0xec>
+     c91:	e8 00 00 00 00       	call   c96 <__vm_enough_memory+0x96>	c92: R_X86_64_PLT32	vm_commit_limit-0x4
+     c96:	45 85 e4             	test   %r12d,%r12d
+     c99:	75 0e                	jne    ca9 <__vm_enough_memory+0xa9>
+     c9b:	48 8b 15 00 00 00 00 	mov    0x0(%rip),%rdx        # ca2 <__vm_enough_memory+0xa2>	c9e: R_X86_64_PC32	sysctl_admin_reserve_kbytes-0x4
+     ca2:	48 c1 ea 02          	shr    $0x2,%rdx
+     ca6:	48 29 d0             	sub    %rdx,%rax
+     ca9:	48 85 ed             	test   %rbp,%rbp
+     cac:	74 20                	je     cce <__vm_enough_memory+0xce>
+     cae:	48 8b 15 00 00 00 00 	mov    0x0(%rip),%rdx        # cb5 <__vm_enough_memory+0xb5>	cb1: R_X86_64_PC32	sysctl_user_reserve_kbytes-0x4
+     cb5:	48 8b 8d e0 00 00 00 	mov    0xe0(%rbp),%rcx
+     cbc:	48 c1 ea 02          	shr    $0x2,%rdx
+     cc0:	48 c1 e9 05          	shr    $0x5,%rcx
+     cc4:	48 39 ca             	cmp    %rcx,%rdx
+     cc7:	48 0f 4f d1          	cmovg  %rcx,%rdx
+     ccb:	48 29 d0             	sub    %rdx,%rax
+     cce:	48 8b 15 00 00 00 00 	mov    0x0(%rip),%rdx        # cd5 <__vm_enough_memory+0xd5>	cd1: R_X86_64_PC32	vm_committed_as+0x4
+     cd5:	31 c9                	xor    %ecx,%ecx
+     cd7:	48 85 d2             	test   %rdx,%rdx
+     cda:	48 0f 48 d1          	cmovs  %rcx,%rdx
+     cde:	48 39 d0             	cmp    %rdx,%rax
+     ce1:	0f 8f 47 ff ff ff    	jg     c2e <__vm_enough_memory+0x2e>
+     ce7:	e9 59 ff ff ff       	jmp    c45 <__vm_enough_memory+0x45>
+     cec:	8b 15 00 00 00 00    	mov    0x0(%rip),%edx        # cf2 <__vm_enough_memory+0xf2>	cee: R_X86_64_PC32	vm_committed_as_batch-0x4
+     cf2:	48 f7 db             	neg    %rbx
+     cf5:	48 c7 c7 00 00 00 00 	mov    $0x0,%rdi	cf8: R_X86_64_32S	vm_committed_as
+     cfc:	48 89 de             	mov    %rbx,%rsi
+     cff:	e8 00 00 00 00       	call   d04 <__vm_enough_memory+0x104>	d00: R_X86_64_PLT32	percpu_counter_add_batch-0x4
+     d04:	b8 f4 ff ff ff       	mov    $0xfffffff4,%eax
+     d09:	5b                   	pop    %rbx
+     d0a:	5d                   	pop    %rbp
+     d0b:	41 5c                	pop    %r12
+     d0d:	c3                   	ret
+     d0e:	66 90                	xchg   %ax,%ax
+
+0000000000000d10 <get_cmdline>:
+     d10:	f3 0f 1e fa          	endbr64
+     d14:	41 57                	push   %r15
+     d16:	41 56                	push   %r14
+     d18:	41 55                	push   %r13
+     d1a:	41 54                	push   %r12
+     d1c:	45 31 e4             	xor    %r12d,%r12d
+     d1f:	55                   	push   %rbp
+     d20:	48 89 f5             	mov    %rsi,%rbp
+     d23:	53                   	push   %rbx
+     d24:	89 d3                	mov    %edx,%ebx
+     d26:	48 83 ec 18          	sub    $0x18,%rsp
+     d2a:	48 89 3c 24          	mov    %rdi,(%rsp)
+     d2e:	e8 00 00 00 00       	call   d33 <get_cmdline+0x23>	d2f: R_X86_64_PLT32	get_task_mm-0x4
+     d33:	48 85 c0             	test   %rax,%rax
+     d36:	0f 84 df 00 00 00    	je     e1b <get_cmdline+0x10b>
+     d3c:	48 83 b8 60 01 00 00 00 	cmpq   $0x0,0x160(%rax)
+     d44:	49 89 c7             	mov    %rax,%r15
+     d47:	0f 84 c6 00 00 00    	je     e13 <get_cmdline+0x103>
+     d4d:	48 8d b8 1c 01 00 00 	lea    0x11c(%rax),%rdi
+     d54:	48 89 7c 24 10       	mov    %rdi,0x10(%rsp)
+     d59:	e8 00 00 00 00       	call   d5e <get_cmdline+0x4e>	d5a: R_X86_64_PLT32	_raw_spin_lock-0x4
+     d5e:	4d 8b a7 58 01 00 00 	mov    0x158(%r15),%r12
+     d65:	48 8b 7c 24 10       	mov    0x10(%rsp),%rdi
+     d6a:	4d 8b af 60 01 00 00 	mov    0x160(%r15),%r13
+     d71:	49 8b 87 68 01 00 00 	mov    0x168(%r15),%rax
+     d78:	4d 8b b7 70 01 00 00 	mov    0x170(%r15),%r14
+     d7f:	45 29 e5             	sub    %r12d,%r13d
+     d82:	48 89 44 24 08       	mov    %rax,0x8(%rsp)
+     d87:	e8 00 00 00 00       	call   d8c <get_cmdline+0x7c>	d88: R_X86_64_PLT32	_raw_spin_unlock-0x4
+     d8c:	44 39 eb             	cmp    %r13d,%ebx
+     d8f:	44 89 e9             	mov    %r13d,%ecx
+     d92:	48 8b 3c 24          	mov    (%rsp),%rdi
+     d96:	0f 46 cb             	cmovbe %ebx,%ecx
+     d99:	4c 89 e6             	mov    %r12,%rsi
+     d9c:	41 b8 08 00 00 00    	mov    $0x8,%r8d
+     da2:	48 89 ea             	mov    %rbp,%rdx
+     da5:	e8 00 00 00 00       	call   daa <get_cmdline+0x9a>	da6: R_X86_64_PLT32	access_process_vm-0x4
+     daa:	41 89 c4             	mov    %eax,%r12d
+     dad:	85 c0                	test   %eax,%eax
+     daf:	7e 62                	jle    e13 <get_cmdline+0x103>
+     db1:	8d 40 ff             	lea    -0x1(%rax),%eax
+     db4:	48 98                	cltq
+     db6:	80 7c 05 00 00       	cmpb   $0x0,0x0(%rbp,%rax,1)
+     dbb:	74 56                	je     e13 <get_cmdline+0x103>
+     dbd:	41 39 dd             	cmp    %ebx,%r13d
+     dc0:	73 51                	jae    e13 <get_cmdline+0x103>
+     dc2:	4d 63 ec             	movslq %r12d,%r13
+     dc5:	48 89 ef             	mov    %rbp,%rdi
+     dc8:	4c 89 ee             	mov    %r13,%rsi
+     dcb:	e8 00 00 00 00       	call   dd0 <get_cmdline+0xc0>	dcc: R_X86_64_PLT32	strnlen-0x4
+     dd0:	44 39 e0             	cmp    %r12d,%eax
+     dd3:	72 3b                	jb     e10 <get_cmdline+0x100>
+     dd5:	8b 44 24 08          	mov    0x8(%rsp),%eax
+     dd9:	44 29 e3             	sub    %r12d,%ebx
+     ddc:	48 8b 3c 24          	mov    (%rsp),%rdi
+     de0:	4a 8d 54 2d 00       	lea    0x0(%rbp,%r13,1),%rdx
+     de5:	48 8b 74 24 08       	mov    0x8(%rsp),%rsi
+     dea:	41 b8 08 00 00 00    	mov    $0x8,%r8d
+     df0:	41 29 c6             	sub    %eax,%r14d
+     df3:	44 39 f3             	cmp    %r14d,%ebx
+     df6:	44 89 f1             	mov    %r14d,%ecx
+     df9:	0f 46 cb             	cmovbe %ebx,%ecx
+     dfc:	e8 00 00 00 00       	call   e01 <get_cmdline+0xf1>	dfd: R_X86_64_PLT32	access_process_vm-0x4
+     e01:	48 89 ef             	mov    %rbp,%rdi
+     e04:	41 8d 34 04          	lea    (%r12,%rax,1),%esi
+     e08:	48 63 f6             	movslq %esi,%rsi
+     e0b:	e8 00 00 00 00       	call   e10 <get_cmdline+0x100>	e0c: R_X86_64_PLT32	strnlen-0x4
+     e10:	41 89 c4             	mov    %eax,%r12d
+     e13:	4c 89 ff             	mov    %r15,%rdi
+     e16:	e8 00 00 00 00       	call   e1b <get_cmdline+0x10b>	e17: R_X86_64_PLT32	mmput-0x4
+     e1b:	48 83 c4 18          	add    $0x18,%rsp
+     e1f:	44 89 e0             	mov    %r12d,%eax
+     e22:	5b                   	pop    %rbx
+     e23:	5d                   	pop    %rbp
+     e24:	41 5c                	pop    %r12
+     e26:	41 5d                	pop    %r13
+     e28:	41 5e                	pop    %r14
+     e2a:	41 5f                	pop    %r15
+     e2c:	c3                   	ret
+     e2d:	0f 1f 00             	nopl   (%rax)
+
+0000000000000e30 <memcmp_pages>:
+     e30:	f3 0f 1e fa          	endbr64
+     e34:	e8 17 f2 ff ff       	call   50 <kmap_local_page>
+     e39:	48 89 f7             	mov    %rsi,%rdi
+     e3c:	ba 00 10 00 00       	mov    $0x1000,%edx
+     e41:	48 89 c1             	mov    %rax,%rcx
+     e44:	e8 07 f2 ff ff       	call   50 <kmap_local_page>
+     e49:	48 89 cf             	mov    %rcx,%rdi
+     e4c:	48 89 c6             	mov    %rax,%rsi
+     e4f:	e9 00 00 00 00       	jmp    e54 <memcmp_pages+0x24>	e50: R_X86_64_PLT32	memcmp-0x4
+     e54:	66 66 2e 0f 1f 84 00 00 00 00 00 	data16 cs nopw 0x0(%rax,%rax,1)
+     e5f:	90                   	nop
+
+0000000000000e60 <page_offline_freeze>:
+     e60:	f3 0f 1e fa          	endbr64
+     e64:	48 c7 c7 00 00 00 00 	mov    $0x0,%rdi	e67: R_X86_64_32S	.bss+0x40
+     e6b:	e9 00 00 00 00       	jmp    e70 <page_offline_thaw>	e6c: R_X86_64_PLT32	down_read-0x4
+
+0000000000000e70 <page_offline_thaw>:
+     e70:	f3 0f 1e fa          	endbr64
+     e74:	48 c7 c7 00 00 00 00 	mov    $0x0,%rdi	e77: R_X86_64_32S	.bss+0x40
+     e7b:	e9 00 00 00 00       	jmp    e80 <snapshot_page>	e7c: R_X86_64_PLT32	up_read-0x4
+
+0000000000000e80 <snapshot_page>:
+     e80:	f3 0f 1e fa          	endbr64
+     e84:	48 89 f0             	mov    %rsi,%rax
+     e87:	48 2b 05 00 00 00 00 	sub    0x0(%rip),%rax        # e8e <snapshot_page+0xe>	e8a: R_X86_64_PC32	vmemmap_base-0x4
+     e8e:	41 57                	push   %r15
+     e90:	41 bf 01 00 00 00    	mov    $0x1,%r15d
+     e96:	48 c1 f8 06          	sar    $0x6,%rax
+     e9a:	41 56                	push   %r14
+     e9c:	49 89 f6             	mov    %rsi,%r14
+     e9f:	41 55                	push   %r13
+     ea1:	45 31 ed             	xor    %r13d,%r13d
+     ea4:	41 54                	push   %r12
+     ea6:	41 bc 06 00 00 00    	mov    $0x6,%r12d
+     eac:	55                   	push   %rbp
+     ead:	53                   	push   %rbx
+     eae:	48 89 fb             	mov    %rdi,%rbx
+     eb1:	48 89 87 40 01 00 00 	mov    %rax,0x140(%rdi)
+     eb8:	48 c7 87 50 01 00 00 01 00 00 00 	movq   $0x1,0x150(%rdi)
+     ec3:	b9 40 00 00 00       	mov    $0x40,%ecx
+     ec8:	48 89 df             	mov    %rbx,%rdi
+     ecb:	44 89 e8             	mov    %r13d,%eax
+     ece:	4c 89 f6             	mov    %r14,%rsi
+     ed1:	f3 ab                	rep stos %eax,%es:(%rdi)
+     ed3:	48 8d ab 00 01 00 00 	lea    0x100(%rbx),%rbp
+     eda:	b9 10 00 00 00       	mov    $0x10,%ecx
+     edf:	48 89 ef             	mov    %rbp,%rdi
+     ee2:	f3 a5                	rep movsl %ds:(%rsi),%es:(%rdi)
+     ee4:	4c 8b 83 08 01 00 00 	mov    0x108(%rbx),%r8
+     eeb:	41 f7 c0 01 00 00 00 	test   $0x1,%r8d
+     ef2:	75 35                	jne    f29 <snapshot_page+0xa9>
+     ef4:	48 8b 83 00 01 00 00 	mov    0x100(%rbx),%rax
+     efb:	31 c9                	xor    %ecx,%ecx
+     efd:	48 89 8b 48 01 00 00 	mov    %rcx,0x148(%rbx)
+     f04:	a8 40                	test   $0x40,%al
+     f06:	75 42                	jne    f4a <snapshot_page+0xca>
+     f08:	4c 89 f6             	mov    %r14,%rsi
+     f0b:	48 89 df             	mov    %rbx,%rdi
+     f0e:	49 8b 46 08          	mov    0x8(%r14),%rax
+     f12:	e8 59 f9 ff ff       	call   870 <set_ps_flags.isra.0>
+     f17:	b9 10 00 00 00       	mov    $0x10,%ecx
+     f1c:	48 89 df             	mov    %rbx,%rdi
+     f1f:	48 89 ee             	mov    %rbp,%rsi
+     f22:	f3 a5                	rep movsl %ds:(%rsi),%es:(%rdi)
+     f24:	e9 9d 00 00 00       	jmp    fc6 <snapshot_page+0x146>
+     f29:	49 ff c8             	dec    %r8
+     f2c:	4c 89 f0             	mov    %r14,%rax
+     f2f:	4c 29 c0             	sub    %r8,%rax
+     f32:	48 89 c2             	mov    %rax,%rdx
+     f35:	48 c1 fa 06          	sar    $0x6,%rdx
+     f39:	48 89 93 48 01 00 00 	mov    %rdx,0x148(%rbx)
+     f40:	48 3d c0 ff 00 00    	cmp    $0xffc0,%rax
+     f46:	77 46                	ja     f8e <snapshot_page+0x10e>
+     f48:	eb 03                	jmp    f4d <snapshot_page+0xcd>
+     f4a:	4d 89 f0             	mov    %r14,%r8
+     f4d:	b9 20 00 00 00       	mov    $0x20,%ecx
+     f52:	48 89 df             	mov    %rbx,%rdi
+     f55:	4c 89 c6             	mov    %r8,%rsi
+     f58:	f3 a5                	rep movsl %ds:(%rsi),%es:(%rdi)
+     f5a:	48 89 df             	mov    %rbx,%rdi
+     f5d:	e8 ce f0 ff ff       	call   30 <folio_nr_pages>
+     f62:	49 89 c7             	mov    %rax,%r15
+     f65:	48 83 f8 02          	cmp    $0x2,%rax
+     f69:	76 18                	jbe    f83 <snapshot_page+0x103>
+     f6b:	48 8d 83 80 00 00 00 	lea    0x80(%rbx),%rax
+     f72:	49 8d b0 80 00 00 00 	lea    0x80(%r8),%rsi
+     f79:	b9 10 00 00 00       	mov    $0x10,%ecx
+     f7e:	48 89 c7             	mov    %rax,%rdi
+     f81:	f3 a5                	rep movsl %ds:(%rsi),%es:(%rdi)
+     f83:	4c 89 f6             	mov    %r14,%rsi
+     f86:	48 89 df             	mov    %rbx,%rdi
+     f89:	e8 e2 f8 ff ff       	call   870 <set_ps_flags.isra.0>
+     f8e:	4c 3b bb 48 01 00 00 	cmp    0x148(%rbx),%r15
+     f95:	73 2f                	jae    fc6 <snapshot_page+0x146>
+     f97:	41 ff cc             	dec    %r12d
+     f9a:	0f 85 23 ff ff ff    	jne    ec3 <snapshot_page+0x43>
+     fa0:	31 d2                	xor    %edx,%edx
+     fa2:	31 c0                	xor    %eax,%eax
+     fa4:	b9 10 00 00 00       	mov    $0x10,%ecx
+     fa9:	48 89 df             	mov    %rbx,%rdi
+     fac:	48 89 83 08 01 00 00 	mov    %rax,0x108(%rbx)
+     fb3:	48 89 ee             	mov    %rbp,%rsi
+     fb6:	f3 a5                	rep movsl %ds:(%rsi),%es:(%rdi)
+     fb8:	48 89 93 50 01 00 00 	mov    %rdx,0x150(%rbx)
+     fbf:	48 89 93 48 01 00 00 	mov    %rdx,0x148(%rbx)
+     fc6:	5b                   	pop    %rbx
+     fc7:	5d                   	pop    %rbp
+     fc8:	41 5c                	pop    %r12
+     fca:	41 5d                	pop    %r13
+     fcc:	41 5e                	pop    %r14
+     fce:	41 5f                	pop    %r15
+     fd0:	c3                   	ret
+     fd1:	66 66 2e 0f 1f 84 00 00 00 00 00 	data16 cs nopw 0x0(%rax,%rax,1)
+     fdc:	0f 1f 40 00          	nopl   0x0(%rax)
+
+0000000000000fe0 <folio_pte_batch>:
+     fe0:	f3 0f 1e fa          	endbr64
+     fe4:	49 89 f0             	mov    %rsi,%r8
+     fe7:	48 89 fe             	mov    %rdi,%rsi
+     fea:	48 2b 35 00 00 00 00 	sub    0x0(%rip),%rsi        # ff1 <folio_pte_batch+0x11>	fed: R_X86_64_PC32	vmemmap_base-0x4
+     ff1:	41 89 ca             	mov    %ecx,%r10d
+     ff4:	49 89 d1             	mov    %rdx,%r9
+     ff7:	48 c1 fe 06          	sar    $0x6,%rsi
+     ffb:	e8 30 f0 ff ff       	call   30 <folio_nr_pages>
+    1000:	48 8d 0c 06          	lea    (%rsi,%rax,1),%rcx
+    1004:	31 c0                	xor    %eax,%eax
+    1006:	4d 85 c9             	test   %r9,%r9
+    1009:	74 0c                	je     1017 <folio_pte_batch+0x37>
+    100b:	4c 89 c8             	mov    %r9,%rax
+    100e:	48 f7 d0             	not    %rax
+    1011:	83 e0 01             	and    $0x1,%eax
+    1014:	48 f7 d8             	neg    %rax
+    1017:	48 ba ff ff ff ff ff 00 00 00 	movabs $0xffffffffff,%rdx
+    1021:	4c 31 c8             	xor    %r9,%rax
+    1024:	48 c1 e8 0c          	shr    $0xc,%rax
+    1028:	48 21 d0             	and    %rdx,%rax
+    102b:	48 29 c1             	sub    %rax,%rcx
+    102e:	4c 39 d1             	cmp    %r10,%rcx
+    1031:	49 0f 47 ca          	cmova  %r10,%rcx
+    1035:	41 89 ca             	mov    %ecx,%r10d
+    1038:	4d 85 c9             	test   %r9,%r9
+    103b:	74 10                	je     104d <folio_pte_batch+0x6d>
+    103d:	49 8d b9 00 f0 ff ff 	lea    -0x1000(%r9),%rdi
+    1044:	41 f7 c1 01 00 00 00 	test   $0x1,%r9d
+    104b:	74 07                	je     1054 <folio_pte_batch+0x74>
+    104d:	49 8d b9 00 10 00 00 	lea    0x1000(%r9),%rdi
+    1054:	49 bb bd ff ff ff ff ff ff fb 	movabs $0xfbffffffffffffbd,%r11
+    105e:	49 83 c0 08          	add    $0x8,%r8
+    1062:	41 b9 01 00 00 00    	mov    $0x1,%r9d
+    1068:	4c 21 df             	and    %r11,%rdi
+    106b:	e8 90 ef ff ff       	call   0 <mksaveddirty_shift>
+    1070:	48 83 e0 df          	and    $0xffffffffffffffdf,%rax
+    1074:	48 89 c6             	mov    %rax,%rsi
+    1077:	45 39 d1             	cmp    %r10d,%r9d
+    107a:	73 39                	jae    10b5 <folio_pte_batch+0xd5>
+    107c:	49 8b 38             	mov    (%r8),%rdi
+    107f:	4c 21 df             	and    %r11,%rdi
+    1082:	e8 79 ef ff ff       	call   0 <mksaveddirty_shift>
+    1087:	48 89 c2             	mov    %rax,%rdx
+    108a:	48 83 e2 df          	and    $0xffffffffffffffdf,%rdx
+    108e:	48 39 f2             	cmp    %rsi,%rdx
+    1091:	75 22                	jne    10b5 <folio_pte_batch+0xd5>
+    1093:	48 85 f6             	test   %rsi,%rsi
+    1096:	74 04                	je     109c <folio_pte_batch+0xbc>
+    1098:	a8 01                	test   $0x1,%al
+    109a:	74 09                	je     10a5 <folio_pte_batch+0xc5>
+    109c:	48 81 c6 00 10 00 00 	add    $0x1000,%rsi
+    10a3:	eb 07                	jmp    10ac <folio_pte_batch+0xcc>
+    10a5:	48 81 ee 00 10 00 00 	sub    $0x1000,%rsi
+    10ac:	49 83 c0 08          	add    $0x8,%r8
+    10b0:	41 ff c1             	inc    %r9d
+    10b3:	eb c2                	jmp    1077 <folio_pte_batch+0x97>
+    10b5:	41 39 c9             	cmp    %ecx,%r9d
+    10b8:	89 c8                	mov    %ecx,%eax
+    10ba:	41 0f 46 c1          	cmovbe %r9d,%eax
+    10be:	c3                   	ret
+
+Disassembly of section .init.text:
+
+0000000000000000 <init_user_buckets>:
+   0:	f3 0f 1e fa          	endbr64
+   4:	45 31 c0             	xor    %r8d,%r8d
+   7:	b9 ff ff ff 7f       	mov    $0x7fffffff,%ecx
+   c:	31 d2                	xor    %edx,%edx
+   e:	31 f6                	xor    %esi,%esi
+  10:	48 c7 c7 00 00 00 00 	mov    $0x0,%rdi	13: R_X86_64_32S	.rodata.str1.1
+  17:	e8 00 00 00 00       	call   1c <init_user_buckets+0x1c>	18: R_X86_64_PLT32	kmem_buckets_create-0x4
+  1c:	31 c0                	xor    %eax,%eax
+  1e:	c3                   	ret

@@ -1,0 +1,35 @@
+integrate_lock_acquired=2026-12-31T14:34:28+05:30
+source hashes before copy:
+7d4fd926f48e8857d490b2814b61a01277b2de5bf5c902a49d1ba4615888a884  /home/nixon/linux-kernel-rust-rewrite/kernel-rust/kernel/pid.c.rs
+4219838e2d389d9c7ac312e0101585455a349d14d20598229e0fff8628595f82  /home/nixon/linux-kernel-rust-rewrite/kernel-rust/mm/util.c.rs
+integrated hashes:
+7d4fd926f48e8857d490b2814b61a01277b2de5bf5c902a49d1ba4615888a884  /home/nixon/kernel-build-env/tree/kernel/pid_rust.rs
+4219838e2d389d9c7ac312e0101585455a349d14d20598229e0fff8628595f82  /home/nixon/kernel-build-env/tree/mm/util_rust.rs
+integrated=2026-12-31T14:34:28+05:30
+generated lists for 140 units
+  crypto/aead: 4 syms
+  crypto/kpp: 4 syms
+  drivers/base/property: 5 syms
+  drivers/cpufreq/cpufreq_governor_attr_set: 2 syms
+  drivers/cpufreq/cpufreq_performance: 4 syms
+  drivers/cpufreq/freq_table: 3 syms
+  drivers/hid/hid-generic: 9 syms
+  drivers/input/touchscreen: 2 syms
+  drivers/rtc/lib: 2 syms
+  drivers/tty/serial/imx: 2 syms
+gen_localize_rc=0
+--- pid list
+__change_pid
+__rcu_read_unlock
+__refcount_sub_and_test.constprop.0
+delayed_put_pid
+idr_preload_end
+pid_namespace_sysctl_init
+refcount_inc
+--- util list
+folio_nr_pages
+init_user_buckets
+kmap_local_page
+mksaveddirty_shift
+set_ps_flags.isra.0
+build_rc=0 finished=2026-12-31T14:34:55+05:30

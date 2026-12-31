@@ -1,0 +1,29 @@
+oracle memcmp_pages symbols:
+0000000000000e30 0000000000000024 W memcmp_pages
+   178: 0000000000000e30    36 FUNC    WEAK   DEFAULT    1 memcmp_pages
+rust memcmp_pages symbols:
+0000000000000000 0000000000000009 W memcmp_pages
+00000000000001d1 0000000000000032 t _RNvCs7GXkYZd27ic_6util_c17memcmp_pages_body
+    12: 00000000000001d1    50 FUNC    LOCAL  DEFAULT    1 _RNvCs7GXkYZd27ic_6util_c17memcmp_pages_body
+    99: 0000000000000000     9 FUNC    WEAK   DEFAULT    1 memcmp_pages
+rust thunk disassembly:
+0000000000000000 <memcmp_pages>:
+       0:	endbr64
+       4:	jmp    1d1 <_RNvCs7GXkYZd27ic_6util_c17memcmp_pages_body>
+
+allocation capture trampoline disassembly:
+0000000000000009 <kstrdup>:
+       9:	endbr64
+       d:	mov    (%rsp),%rdx
+      11:	jmp    6e <_RNvCs7GXkYZd27ic_6util_c12kstrdup_body>
+
+000000000000003a <kmemdup_array>:
+      3a:	endbr64
+      3e:	mov    (%rsp),%r8
+      42:	jmp    203 <_RNvCs7GXkYZd27ic_6util_c18kmemdup_array_body>
+
+0000000000000054 <memdup_user>:
+      54:	endbr64
+      58:	mov    (%rsp),%rdx
+      5c:	jmp    168 <_RNvCs7GXkYZd27ic_6util_c16memdup_user_body>
+

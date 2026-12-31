@@ -8034,3 +8034,284 @@ Wave-cost observations:
   byte equality was not treated as the correctness gate.
 
 Full compact evidence is in `evidence/source-reupgrade-wave14a-20261231/`.
+
+## 2026-12-31 — Wave-14b source-level re-upgrade: `kernel/pid` + `mm/util` (parallel core/mm lane)
+
+### Scope, inheritance assessment, and census result
+
+`kernel-rust/kernel/pid.c.rs` and `kernel-rust/mm/util.c.rs` have been
+converted from object-level byte-exact transcriptions into genuine source-level
+Rust implementations of the complete active Linux 7.3.7 x86-64 translation
+units.  The pre-conversion transcriptions, pristine upstream sources,
+oracle/Rust objdumps, controlled host differentials, interface/export/static
+metadata, byteverify adjudication, memory-ordering review, integration logs,
+and runtime evidence are preserved in
+`evidence/source-reupgrade-wave14b-20261231/`; neither final artifact contains
+a `rust_helper_*` boundary, kernel C fallback, compatibility wrapper, panic
+edge, or object-level transcription blob.
+
+The semantic integrated census is now **269 genuine source-level
+implementation artifacts** (**263** production-only excluding the six KUnit
+framework units), **436 integrated explicit byte-exact transcription
+artifacts**, and unchanged residual classes totaling 726 integrated artifacts
+exactly.  The manifest has **438** remaining `byte-exact-transcription` rows
+because two coverage-only transcriptions are included in that row count; the
+paradigm-bearing split is **440 object-level / 286 source-level**.  Neither
+`kernel/pid` nor `mm/util` is a historical matrix implementation row, so the
+matrix-local split remains **66 transcription-converted / 105 source-level**.
+Legacy tier accounting is 269 `source-level-genuine` plus the separate objpool
+composition row.
+
+Final canonical artifact hashes are
+`7d4fd926f48e8857d490b2814b61a01277b2de5bf5c902a49d1ba4615888a884` for
+`kernel-rust/kernel/pid.c.rs` and
+`4219838e2d389d9c7ac312e0101585455a349d14d20598229e0fff8628595f82` for
+`kernel-rust/mm/util.c.rs`; byte-identical copies are integrated as
+`kernel/pid_rust.rs` and `mm/util_rust.rs` (`integrate-meta.txt`).  The
+pre-upgrade byte-transcription hashes were
+`325160f8e5b7dfb270e39e57ac3319d7ff9d150302708a84121ecac01e773e03` and
+`900ec3674c205b59a26b22ddb158a55223141a5c8fbb132cf7c4fbfd62b0f245`
+respectively (`oracle-and-pretranscription-hashes.txt`).
+
+### Toolchain repair prerequisite
+
+The first mm/util compile produced hundreds of bogus type/export errors because
+the shared `rust/libcore.rmeta` and `rust/libkernel.rmeta` artifacts were built
+by an incompatible rustc while the host compiler was rustc 1.100.1
+(`CONFIG_RUSTC_VERSION=110001` after repair).  Under the parallel-wave lock the
+shared tree was resynchronized and the Rust library artifacts were rebuilt;
+`kernel_rust_build_rc=0`.  This was a shared toolchain repair, not a source
+semantic edit.  The repaired compiler configuration remains the canonical one
+used by both standalone and integrated evidence in this wave.
+
+### `kernel/pid.c` conversion and evidence
+
+The final port implements the complete active PID translation unit: PID
+backing-object allocation and destruction, namespace/IDR lookup, task PID link
+attachment/detachment/replacement, TID/TGID/PGID/SID transfer helpers, pidfs
+lifetime integration, pidfd allocation/open/poll/fd extraction helpers, the
+pidfd syscalls in the active composition, init namespace static storage, PID
+cache creation, pid_max clamping, and the empty active-config namespace sysctl
+init hook.  `CONFIG_PID_NS`, `CONFIG_USER_NS`, `CONFIG_SYSCTL`,
+`CONFIG_MEMFD_CREATE`, `CONFIG_MULTIUSER`, and `CONFIG_BUG` are off; SMP,
+preempt-count RCU composition, DEBUG_LIST, pidfs, and the real IDR/xarray
+execution environment are active.  Compile-time assertions pin the layout of
+`struct pid`, `upid`, `pid_namespace`, IDR/xarray, hlist nodes, task/signal PID
+fields, file flags, pt_regs argument slots, and kmem-cache argument storage.
+
+Key evidence:
+
+- compile clean, zero warnings (`compile-pid.log`, rc 0);
+- standalone and integrated oracle-interface MATCH
+  (`interface-pid-standalone.json`, `interface-pid-integrated.json`) with no
+  missing/extra semantic defined or undefined symbols, no binding mismatches,
+  and zero shim contamination;
+- exact thirteen-record export order `init_pid_ns`, `put_pid`, `find_pid_ns`,
+  `find_vpid`, `pid_task`, `get_task_pid`, `get_pid_task`, `find_get_pid`,
+  `pid_nr_ns`, `pid_vnr`, `__task_pid_nr_ns`, `task_active_pid_ns`, and
+  `find_ge_pid`; relocation offsets/types and the 208-byte `.export_symbol`
+  image are byte-identical in standalone and integrated objects
+  (`export-metadata-compare.json`);
+- seven oracle-local exact-name symbols localized in integrated objects:
+  `__change_pid`, `delayed_put_pid`, `idr_preload_end`,
+  `pid_namespace_sysctl_init`, `__rcu_read_unlock`,
+  `__refcount_sub_and_test.constprop.0`, and `refcount_inc`
+  (`integrated-objects.txt`, `localize-meta.txt`);
+- host differential PASS (`differential-pid.log`, rc 0): byte-identical
+  **5,783-byte** oracle/Rust transcripts, **72 checks, zero failures**, across
+  allocation/destruction, IDR/namespace lookup, task-list attach/detach and
+  replacement, pidfd allocation/open/fd extraction, failure injection, RCU and
+  refcount transitions, and lifecycle ordering;
+- memory-ordering review documents LOCKed xadd refcount composition, successful
+  decrement acquire publication, preempt-count RCU enter/exit and
+  `preempt_schedule_thunk` composition, pidmap spinlock delegation, RCU hlist
+  publication/poisoning order, and `call_rcu` lifetime preservation
+  (`memory-ordering-review.txt`).
+
+### `mm/util.c` conversion and evidence
+
+The final port implements the complete active mm utility translation unit:
+string/memory duplication, array saturation, user-memory duplication and
+INT_MAX uaccess rejection, VMA stack/file helpers, stack/page randomization,
+locked-vm accounting, vm_mmap wrappers, vmalloc/vcalloc array helpers, folio
+mapping/copy/machine-check copy, overcommit accounting, command-line copying,
+weak `memcmp_pages`, object-class diagnostics, page offline locking,
+snapshotting, large-folio PTE batching, and the full VMA descriptor/action /
+compat mmap machinery.  Active-config eliminations are explicit: swap,
+hugetlb, userfaultfd, security/fsnotify hooks, THP, MEMCG, slab object
+metadata, NUMA, slab-bucket allocation behavior, idle-page bits, soft-dirty
+PTE transformation, HIGHMEM, KASAN/debug diagnostics, and CC/IO-remap PFN
+adjustments are inactive or identities; SMP, MMU, PER_VMA_LOCK, HOTPLUG_CPU,
+preempt count, KUnit export visibility, and kernel IBT are active.
+Compile-time assertions pin page/folio/snapshot, VMA descriptor/action,
+file/vm_ops/mapping, mm/task/signal/rlimit, ratelimit, PTE, and list layouts.
+
+The most important finishing defect was not an ordinary compile error but an
+ABI-visible allocation-caller mismatch.  The oracle reads the public entry
+return address from the stack and passes it as the fourth argument to
+`__kmalloc_node_track_caller_noprof`; the initial Rust implementation passed
+zero because Rust's unstable return-address intrinsic is outside the kernel
+feature allowlist.  Rather than guessing at compiler frame layout or treating
+the token as unimportant, the final implementation uses endbr64-correct
+assembly capture trampolines.  Each public allocation entry reads `(%rsp)`
+before touching the stack into the first unused SysV argument register and
+tail-jumps to an implementation-only Rust body.  `kstrdup_const` and
+`kmemdup_array` propagate the original caller because the oracle tail-jumps;
+`strndup_user` intentionally retains its nested `memdup_user` callsite because
+the oracle uses a real call there.  The harness records caller tokens: direct
+allocation cases compare the raw token exactly, while the nested strndup case
+compares nonzero token class because independent object layouts legitimately
+have different internal addresses (`memory-ordering-review.txt`,
+`weak-and-caller-metadata.txt`).
+
+`memcmp_pages` was also corrected from an extra-global-body arrangement to a
+local implementation body plus an endbr64-correct weak linkage thunk.  The
+standalone and vmlinux symbol tables both retain `W memcmp_pages`; the Rust
+body is local mangled implementation detail.  As with other genuine ports, ELF
+text size/st_size layout is compiler representation, while weak binding,
+interposition behavior, endbr64 entry validity, extern events, and comparison
+results are the semantic interface.
+
+Key evidence:
+
+- compile clean, zero warnings (`compile-util.log`, rc 0) with exactly five
+  oracle-local symbols localized: `folio_nr_pages`, `init_user_buckets`,
+  `kmap_local_page`, `mksaveddirty_shift`, and `set_ps_flags.isra.0`;
+- standalone and integrated oracle-interface MATCH
+  (`interface-util-standalone.json`, `interface-util-integrated.json`) with no
+  missing/extra semantic undefined symbols, no binding mismatches, and zero
+  shim contamination.  The only additional defined names are local Rust-mangled
+  implementation bodies, unflagged implementation-local compiler symbols rather
+  than exported interface;
+- exact 33-record export order and exact plain/GPL/KUnit namespace marker
+  placement; relocation offsets/types and the 552-byte `.export_symbol` image
+  are byte-identical in standalone and integrated objects
+  (`export-metadata-compare.json`).  `.data`, `.data..read_mostly`, `.bss`,
+  `.rodata`, `.initcall4.init`, and the dead `.discard.addressable` payload
+  bytes are also byte-identical;
+- host differential PASS: **258 comparisons, zero failures**, zero harness
+  compile warnings (`util-differential.log`, rc 0), executing exact renamed
+  oracle and Rust machine code against one controlled allocation/uaccess/mm,
+  VMA, random, folio, page-table, overcommit, command-line, snapshot,
+  memdump/offline, and mmap-action environment.  Coverage includes allocation
+  failure and caller-token identity, INT_MAX uaccess rejection, kmemdup array
+  saturation, strings and embedded NULs, file reference ordering, stack/page
+  random edge cases, locked-vm rlimit/bypass/decrement and seqcount wrap, mmap
+  populate/unmap failure composition, vmalloc/vcalloc zeroing/failure, folio
+  copy and machine-copy partial states, page mapping classification, snapshot
+  valid/boundary/invalid folio indices, protnone/dirty/ignored-bit PTE batch
+  matrices, overcommit policy/reserve/ratelimit matrices, command-line
+  fallback/truncation/partial-copy cases, memdump classification, offline
+  lock-pair ordering, VMA descriptor byte images, mmap-action prepare/complete
+  type/error/hide/private-data/mapped-hook matrices, and compat direct/hook
+  paths;
+- memory-ordering review documents mmap seqcount barrier positions and wrap
+  reset ordering, plain spinlock composition in `get_cmdline`, locked file-ref
+  acquisition before VMA file replacement, exact `_RET_IP_` capture, weak
+  memcmp/IBT entry behavior, and mmap-action unmap/callback/private-data order
+  (`memory-ordering-review.txt`).
+
+### Harness debugging and non-vacuity
+
+The mm/util harness initially stopped with SIGSEGV in progressively later
+scenario groups.  The crashes were debugged as harness/layout issues rather
+than hidden by skipping coverage: the direct `__account_locked_vm` prototype
+was corrected to the five-argument upstream signature with a valid task/signal
+rlimit layout, after which the entire matrix ran.  Additional non-vacuity
+coverage was then added deliberately: bypassed/non-bypassed rlimit cases,
+`0xfffffffe` mmap seqcount wrap reset, huge-allocation modeling for the
+INT_MAX copy rejection, raw allocation-caller equality, and signedness-warning
+cleanup.  The final output is not a compile-only or smoke-test result; it is a
+byte comparison of complete ordered semantic transcripts from both exact
+machine-code objects (`util_differential.c`, `run_util_differential.sh`).
+
+### Representation and byteverify adjudication
+
+Strict byteverify was run as a representation classifier, not as the
+correctness gate (`byteverify.log`, `byteverify.json`).  Both genuine ports
+FAIL strict byteverify only for independently compiled representation reasons:
+pid `missing:.discard.addressable`, `.init.text(184vs189)`,
+`.text(3191vs3666)`, `reloc:145vs160`; util
+`.init.text(31vs33)`, `.rodata.str1.1(180vs180)`, `.text(4287vs4386)`, and
+`reloc:182vs202`.  `byteverify-classification.txt` accounts for every class.
+Dead link-discarded `.discard.addressable` metadata is absent for pid but is
+byte-exact even for util.  Util's mergeable string section has identical length
+and exactly the same NUL-separated string multiset; only GCC/LLVM string
+ordering differs (`util-rodata-string-compare.txt`).  Relocation-count
+differences are mapped to internal exact-name helper spelling, same-object
+public-entry inlining, address materialization, and duplicated call sites to
+the same extern interface.  Live export bytes/records match exactly in both
+units.
+
+Compiler-defined symbol counts differ because GCC and LLVM make different
+inline/clone/local metadata choices.  That is representation only: filtered
+semantic defined/undefined sets, binding classes, localization, export
+order/license metadata, weak binding, caller-token ABI, and zero-helper
+contamination are the validated interface.
+
+### Integrated build, boot, and stress validation
+
+The migration tree contains byte-identical copies of both canonical files.
+Localization lists were regenerated for 140 units and the affected objects were
+rebuilt; final integrated objects are `kernel/pid_rust.o` sha256
+`41c9e457ee998ecd15e0abe45bdeb8e25919975519f5795878a90b3cedd72416` and
+`mm/util_rust.o` sha256
+`bede7f27fffb7e606f92e5d901a6ccbf23025a93ecd7fd286c9cd92006d2f2d9`
+(`integrated-objects.json`).  The full localized kernel build completed rc 0
+and produced bzImage sha256
+`59738e4dd9eb42dadff60437b2e6705ffd9cb209a01fb4a18a6fa58a4f8425a2`
+(`kernel-build.log/rc`, `image-hashes.txt`).  The only notable link-scan
+warning was the pre-existing objtool `.ibt_endbr_seal` note; no Rust compile
+warning or link error occurred.  `kernel/built-in.a` and `mm/built-in.a`
+contain the Rust objects and not the upstream oracle objects, and vmlinux
+contains the expected public/export symbols including weak `memcmp_pages`
+(`link-membership-evidence.txt`).
+
+Population boot validation passed with both initramfs markers, 88 top-level
+KUnit suites, **651 pass / 0 fail / 7 skip / 658 total**, and zero panic,
+BUG, WARNING, Oops, not-ok, Call Trace, RIP, or general-protection patterns
+(`boot-final.audit`).  The raw QEMU timeout marker `qemu_rc=124` is the normal
+harness termination artifact after test completion, not a kernel failure.
+
+Quick two-CPU stress validation passed rc 0 in 32 seconds
+(`stress-quick-runner.txt`, `stress-quick.stress.log`): 11 tests started, 10
+unique tests passed, 4 baseline environment-dependent skips, zero failures,
+two activated CPUs, cpureport affinity/sysconf both 2, clean shutdown, zero
+kernel-anomaly lines, and the canonical 88/651/0/7/658 KUnit population inside
+the stress boot.  The skips remain the documented minimal-initramfs proc/sysfs
+and unavailable-futex cases.
+
+### Scope caveats and cost observations
+
+Validation is x86-64 active-config plus oracle-co-linked exact-machine-code
+host evidence, population boot, and quick SMP2 stress.  Alternate configs —
+including PID/user namespaces, sysctl/memfd/multiuser, CONFIG_BUG diagnostics,
+swap/hugetlb/uffd/security/fsnotify/THP/MEMCG/NUMA/slab-object metadata,
+HIGHMEM, lockdep/debug-mm, soft-dirty idle-page features, memory encryption
+IO-remap adjustments, PREEMPT_RT, more than two CPUs, and non-x86
+architectures — are outside the claimed scope.  Formal data-race proof, broad
+production workloads, fault-injection diversity beyond the controlled harness,
+long soak coverage, and performance parity are also outside scope.
+
+Wave-cost observations:
+
+- shared rustc artifact skew can masquerade as hundreds of source errors.  The
+  correct response was repairing and recording the canonical toolchain rather
+  than editing valid source semantics around noise;
+- ELF symbol/interface equality does not capture ABI-visible argument values.
+  The allocation caller mismatch required disassembly of the oracle's stack
+  read and a low-level capture design; ignoring it would have left a real
+  tracing/object-metadata semantic difference;
+- assembly is justified only for architecture/ABI composition that Rust cannot
+  express under the kernel feature allowlist.  Here it is limited to endbr64,
+  `_RET_IP_` capture, weak linkage, and exact metadata emission; production
+  logic remains genuine Rust;
+- host crashes are often harness model defects.  The locked-vm segfault came
+  from an incorrect three-argument prototype for a five-argument upstream
+  function, and fixing the model preserved rather than weakened coverage;
+- strict byteverify remains useful as a divergence classifier.  Exact
+  relocation arithmetic and string-multiset decoding prevented both
+  complacency about representation differences and false accusations of
+  semantic substitution.
+
+Full compact evidence is in `evidence/source-reupgrade-wave14b-20261231/`.

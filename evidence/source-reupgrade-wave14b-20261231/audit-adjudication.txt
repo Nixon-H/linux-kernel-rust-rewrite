@@ -1,0 +1,102 @@
+wave-14b audit adjudication — kernel/pid.c and mm/util.c
+=========================================================
+
+Inherited/pretranscription state
+--------------------------------
+
+Both starting artifacts were object-level byte-exact transcriptions.  They are
+preserved as `pretranscription-pid.c.rs` and `pretranscription-util.c.rs` and
+were used only as oracle/inventory inputs, not as accepted implementations.
+The final artifacts are independent genuine Rust control flow/state machines
+with typed bindgen layouts and exact execution-environment externs.  Neither
+contains a `rust_helper_*` edge or embedded machine-code payload.
+
+Shared toolchain adjudication
+-----------------------------
+
+The first mm/util standalone compile failure was toolchain artifact skew, not
+source semantics: the host compiler is rustc 1.100.1 while the shared Rust
+library metadata had been produced by an incompatible compiler.  The shared
+tree was resynchronized under the parallel lock and libcore/libkernel metadata
+was rebuilt.  After that repair both units compile cleanly with zero warnings.
+This explains why earlier bogus `sized lang_item`/missing-export errors are not
+part of the implementation evidence.
+
+kernel/pid semantic audit
+-------------------------
+
+The translation covers the complete active unit rather than syscall entries:
+pid allocation/initialization/freeing, IDR namespace operations, pidfs lifetime
+transitions, task hlist attach/detach/replacement and transfer helpers, RCU
+lookup, pidfd allocation/open/fd extraction/poll helpers, pidfd syscalls,
+namespace static storage, pid-max initialization, and the empty active-config
+sysctl hook.  CONFIG_PID_NS/USER_NS/SYSCTL/MEMFD_CREATE/MULTIUSER/BUG inactive
+arms are represented as compile-time eliminations; SMP/preempt RCU, DEBUG_LIST,
+pidfs, and IDR/xarray extern composition are active.
+
+Static `init_pid_ns` bytes are object-layout data and match the oracle.  The
+implementation uses real x86 LOCKed refcount RMWs, preempt-count RCU sections,
+pidmap spinlock externs, rculist publication order, and `call_rcu` lifetime
+machinery.  The differential harness compares exact machine-code transcripts
+rather than merely return values: 5,783 identical transcript bytes and 72
+checks with zero failures.
+
+mm/util semantic audit
+----------------------
+
+The translation covers the complete active utility unit: allocation/string
+duplication, user copying, VMA helpers, randomization, mmap/locked accounting,
+vmalloc arrays, folio utilities, overcommit, command-line copying, memdump and
+page-offline helpers, page snapshots, large-folio PTE batching, and VMA
+compat/action machinery.  Inactive configuration arms are explicit; active
+PER_VMA_LOCK/HOTPLUG_CPU/preempt/KUnit-visibility/kernel-IBT composition is
+preserved.
+
+Three low-level classes received special adjudication:
+
+1. `_RET_IP_` is an argument value, not a symbol property.  Oracle allocation
+   functions read the caller return address from the entry stack and pass it
+   to `__kmalloc_node_track_caller_noprof`.  The final port uses endbr64
+   assembly capture trampolines that perform no production logic beyond
+   reading `(%rsp)` and tail-jumping to genuine Rust bodies.  Tail-call
+   propagation matches oracle kstrdup_const/kmemdup_array composition, while
+   nested strndup_user behavior is preserved.  Direct harness cases compare
+   raw caller equality exactly.
+2. `memcmp_pages` is weak in the oracle.  The final port uses an endbr64 weak
+   linkage thunk delegating to a local Rust body; standalone and vmlinux both
+   expose `W memcmp_pages`.  The body is local implementation detail, not an
+   exported extra interface.
+3. mmap seqcounts are synchronization, not ordinary integers.  Barrier
+   placement, increment pairing, and zero-wrap `__mm_reset_vma_seqcounts` are
+   explicit and differentially covered including the wrap case.
+
+Representation adjudication
+---------------------------
+
+Compiler-defined counts differ because LLVM emits local implementation bodies
+and chooses different inlining/outlining boundaries.  The semantic interface
+is exact: no missing/extra semantic undefined symbols, no binding mismatches,
+no shim contamination, exact export records/section bytes, correct localization
+of oracle-local helpers, and correct weak binding.  Extra defined `_RNv...`
+names are local Rust-mangled implementation bodies and are unflagged by the
+interface checker; they are not link-visible global interface additions.
+
+Strict byteverify failure is adjudicated in `byteverify-classification.txt`.
+The important point is that every live allocated non-text payload section
+compared semantically either matches exactly or, for util `.rodata.str1.1`,
+contains exactly the same mergeable string multiset in compiler-chosen order.
+Text size/relocation differences have concrete target-level accounting and do
+not represent missing operations or substituted helper boundaries.
+
+Runtime adjudication
+--------------------
+
+The integrated kernel build completed rc 0 with byte-identical integrated
+sources.  The correct objects are members of kernel/mm built-in archives and
+vmlinux exposes expected symbols including weak memcmp_pages.  Population boot
+reached the complete initramfs test endpoint at 88 suites / 651 pass / 0 fail /
+7 skip / 658 total with zero anomaly patterns.  Quick SMP2 stress passed rc 0
+with 10 unique passing tests, zero failures, clean shutdown, and zero kernel
+anomalies.  Residual scope is limited to the active x86-64 config and the
+quick-stress duration; alternate configuration arms and long production soaks
+remain outside this wave's claim.

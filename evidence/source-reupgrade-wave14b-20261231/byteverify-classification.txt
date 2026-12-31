@@ -1,0 +1,127 @@
+wave-14b byteverify/divergence adjudication
+============================================
+
+Strict byteverify remains a representation classifier, not the correctness
+gate for genuine independently compiled Rust.  Raw output is in
+`byteverify.log` and machine-readable form in `byteverify.json`; the verifier
+itself completed with rc 0 (`byteverify.rc`).  Correctness evidence is the
+warning-free compile, exact semantic interface/binding/export metadata,
+memory-ordering/low-level ABI review, controlled exact-machine-code
+differentials, integrated link membership, and final population boot/SMP2
+stress validation.  Every observed byteverify class is accounted for below;
+none is an unexplained semantic substitution.
+
+In both units the live `.export_symbol` section bytes and relocation records
+match exactly in both standalone and integrated objects.  In mm/util the
+`.data`, `.data..read_mostly`, `.bss`, `.rodata`, `.initcall4.init`, and even
+the dead `.discard.addressable` payload bytes also match exactly.  In
+kernel/pid all live allocated non-text payload sections match exactly; only
+the dead `.discard.addressable` compiler metadata is absent, the same class
+previously adjudicated for genuine ports.
+
+kernel/pid
+----------
+
+Observed classes:
+
+- `missing:.discard.addressable`
+- `diff:.init.text(184vs189)`
+- `diff:.text(3191vs3666)`
+- `reloc:145vs160`
+
+Adjudication:
+
+1. `.discard.addressable` is dead compiler-generated export-addressability
+   metadata discarded before the final link.  It has no runtime or module ABI
+   effect.  The live export surface is exact: thirteen relocation records in
+   upstream order and a byte-identical 208-byte `.export_symbol` section in
+   standalone and integrated objects.
+2. The total relocation arithmetic is exact: `.text` contributes +26 records,
+   `.init.text` +3, and the absent dead discard section -14, yielding the
+   reported +15 total.
+3. Many additional `.text` records are Rust spellings of oracle-local exact
+   helper names that GCC resolves as section-relative or folds differently:
+   `__change_pid`, `__rcu_read_unlock`, `idr_preload_end`, `refcount_inc`,
+   `__refcount_sub_and_test.constprop.0`, and the delayed-put body.  These are
+   implementation-local in the integrated object and are not new externs.
+4. Public same-object entry-call representation differs because GCC and LLVM
+   make different inlining/tail-call choices around `find_vpid`,
+   `get_task_pid`, `pid_nr_ns`, `pid_task`, and `task_active_pid_ns`.  These
+   are calls within the same translation unit, not interface changes.
+5. The remaining extra records are duplicate call/address materialization
+   sites for already-present externs (`idr_find`, `idr_remove`,
+   `idr_preload_end`, `kmem_cache_free`, `put_pid`, `_raw_spin_unlock`,
+   `up_read`, `refcount_warn_saturate`, and current-task/static-cacheline
+   spelling).  The semantic undefined symbol sets are exactly equal.  The
+   byte-exact 5,783-byte/72-check differential compares the operations and
+   state transitions actually executed; duplicate compiler sites do not imply
+   duplicate runtime operations.
+6. `.init.text` differs by five bytes and three relocation records because
+   LLVM independently lays out `pid_idr_init`, materializes one extra
+   init_pid_ns/pid_max address, and uses a different but equivalent zeroing
+   sequence for the kmem_cache_args stack object.  The final initial values,
+   clamp arithmetic, printk call, kmem-cache creation arguments, and initcall
+   identity are the same; the boot population exercises them.
+
+mm/util
+-------
+
+Observed classes:
+
+- `diff:.init.text(31vs33)`
+- `diff:.rodata.str1.1(180vs180)`
+- `diff:.text(4287vs4386)`
+- `reloc:182vs202`
+
+Adjudication:
+
+1. `.rodata.str1.1` has identical length and an exactly equal NUL-separated
+   string multiset.  The bytes differ only because mergeable string ordering
+   differs between GCC and LLVM.  Every relocation target resolves to the same
+   diagnostic/classification string; `util-rodata-string-compare.txt` decodes
+   all seven oracle and Rust references.  This is container ordering, not a
+   string-content or format substitution.
+2. `.init.text` differs by two bytes.  Both implementations call
+   `kmem_buckets_create("memdup_user", 0, 0, INT_MAX, NULL)` and return zero;
+   argument setup order, temporary stack adjustment, and mergeable-string
+   addend spelling differ.  The initcall section payload is exact, and the
+   implementation-local init function is correctly localized after
+   integration.
+3. The total `.text` relocation delta is +20.  Fourteen records are Rust
+   PLT32 spellings of oracle-local exact helper names while GCC resolves or
+   folds them differently: `folio_nr_pages` (4), `kmap_local_page` (6),
+   `mksaveddirty_shift` (2), and `set_ps_flags.isra.0` (2).  All five helpers
+   are local in the integrated object and the undefined semantic symbol sets
+   remain exactly equal.
+4. Public same-object call representation differs by net -1: the oracle has
+   explicit records for `__account_locked_vm`, `vm_commit_limit`, and
+   `vma_set_file`; Rust has explicit records for `mmap_action_complete` and
+   `vm_mmap_pgoff`.  These are independent inlining/tail-call layouts within
+   the same translation unit.
+5. Address materialization and duplicate extern call-site spelling account
+   for the remaining +7: `.data..read_mostly` +2, `_totalram_pages` +1,
+   `__vmalloc_noprof` +3, and `fput` +1.  They reference operations/data
+   already present in the exact shared undefined interface; they do not add
+   dependencies or imply extra runtime operations.  Arithmetic check:
+   14 - 1 + 7 = +20.
+6. The `.init.text`, `.initcall4.init`, and one `.discard.addressable`
+   relocation record use the named local `init_user_buckets` where the oracle
+   uses section-relative `.init.text`.  Both denote the same implementation-
+   local init function/section after localization.  Counts are unchanged and
+   the payload bytes are exact.
+7. The 99-byte `.text` size increase is independent compiler instruction
+   selection, inlining, branch layout, and the explicit endbr64/return-address
+   capture trampolines.  The trampolines are deliberate low-level ABI
+   composition (same technique class as the existing spinlock port), not C
+   shim logic: they only capture `_RET_IP_` and tail-jump to genuine Rust
+   bodies.  The 258-comparison differential validates raw caller equality in
+   direct allocation cases and exact ordered extern events across the whole
+   matrix.
+
+Conclusion: strict byteverify failure is fully accounted for by dead compiler
+metadata, mergeable-string order, internal-call relocation spelling,
+public-entry/inlining layout, duplicate call-site representation, and
+independent instruction selection.  No class indicates a missing upstream
+operation, substituted helper boundary, changed synchronization event,
+incorrect caller-token semantics, altered export/interface surface, or wrong
+localization binding.

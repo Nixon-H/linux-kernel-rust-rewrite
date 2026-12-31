@@ -1,0 +1,37 @@
+wave-14b manifest consistency
+==============================
+kernel-rust/kernel/pid.c.rs entries 1
+ canonical_sha256 7d4fd926f48e8857d490b2814b61a01277b2de5bf5c902a49d1ba4615888a884
+ integrated_sha256 7d4fd926f48e8857d490b2814b61a01277b2de5bf5c902a49d1ba4615888a884
+  manifest_sha_matches_canonical True
+  integrated_copy_byte_identical True
+  kind_c_source True
+  paradigm_source_level True
+  tier_genuine True
+  validation_wave14b True
+kernel-rust/mm/util.c.rs entries 1
+ canonical_sha256 4219838e2d389d9c7ac312e0101585455a349d14d20598229e0fff8628595f82
+ integrated_sha256 4219838e2d389d9c7ac312e0101585455a349d14d20598229e0fff8628595f82
+  manifest_sha_matches_canonical True
+  integrated_copy_byte_identical True
+  kind_c_source True
+  paradigm_source_level True
+  tier_genuine True
+  validation_wave14b True
+rollup {'source-level-rust-unvalidated': 21, 'source-level-genuine-validated': 269, 'object-level-transcription': 26375, 'source-level-rust': 4}
+rollup_expected True
+actual_source_level_genuine_rows 269
+actual_byteexact_rows 438
+paradigm_object_rows 440
+paradigm_source_rows 286
+expected_row_counts True
+matrix_checks [True, True, True, True]
+evidence_rc compile-pid.rc 0
+evidence_rc compile-util.rc 0
+evidence_rc differential-pid.rc 0
+evidence_rc util-differential.rc 0
+evidence_rc kernel-build.rc 0
+evidence_rc boot-final.rc 0
+evidence_rc stress-quick.rc 0
+evidence_rc byteverify.rc 0
+CONSISTENCY PASS

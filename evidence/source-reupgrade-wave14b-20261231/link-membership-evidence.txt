@@ -1,0 +1,33 @@
+kernel/built-in.a members matching pid:
+/home/nixon/kernel-build-env/build/kernel/pid_rust.o
+mm/built-in.a members matching util:
+/home/nixon/kernel-build-env/build/mm/util_rust.o
+upstream oracle object presence in archives:
+no_upstream_pid_or_util_objects
+vmlinux pid symbols present:
+ffffffff81068c72 T find_get_pid
+ffffffff81068d91 T find_vpid
+ffffffff81068ef5 T get_task_pid
+ffffffff81068ffd T pidfd_get_pid
+ffffffff81053360 T pidfd_prepare
+ffffffff81068f7d T pid_task
+ffffffff8106910c T put_pid
+ffffffff8106846e T __task_pid_nr_ns
+vmlinux util symbols present:
+ffffffff810eaaaf T account_locked_vm
+ffffffff810eabf8 T folio_copy
+ffffffff810eace8 T folio_pte_batch
+ffffffff810eade1 T get_cmdline
+ffffffff810ea5b5 T kmemdup_noprof
+ffffffff810ea591 T kstrdup
+ffffffff810ea588 W memcmp_pages
+ffffffff810ea5dc T memdup_user
+ffffffff810eb02d T mmap_action_complete
+ffffffff810eb125 T mmap_action_prepare
+ffffffff810eb2a1 T snapshot_page
+ffffffff810eb623 T vmalloc_array_noprof
+ffffffff810eb5fe T vma_set_file
+ffffffff810eb49a T vm_memory_committed
+ffffffff810eb4b6 T vm_mmap
+weak memcmp in vmlinux:
+ 73651: ffffffff810ea588     9 FUNC    WEAK   DEFAULT    1 memcmp_pages

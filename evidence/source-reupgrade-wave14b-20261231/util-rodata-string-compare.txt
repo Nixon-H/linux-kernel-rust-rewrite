@@ -1,0 +1,23 @@
+.rodata.str1.1 bytes_equal False lengths 180 180 string_multiset_equal True
+oracle strings ['\x014%s: pid: %d, comm: %s, bytes: %lu not enough memory for the allocation\n', '\x01c %s\n', 'NULL pointer', 'memdup_user', 'non-paged memory', 'non-slab/vmalloc memory', 'vmalloc memory', 'zero-size pointer']
+rust strings ['\x014%s: pid: %d, comm: %s, bytes: %lu not enough memory for the allocation\n', '\x01c %s\n', 'NULL pointer', 'memdup_user', 'non-paged memory', 'non-slab/vmalloc memory', 'vmalloc memory', 'zero-size pointer']
+oracle rodata refs
+0000000000000728 0xc vmalloc memory
+000000000000073b 0x1b non-slab/vmalloc memory
+0000000000000746 0x33 NULL pointer
+0000000000000752 0x52 non-paged memory
+000000000000075f 0x40 zero-size pointer
+0000000000000766 0x63 c %s
+
+0000000000000c75 0x6a 4%s: pid: %d, comm: %s, bytes: %lu not enough memory for the allocation
+
+rust rodata refs
+00000000000004d8 0x0 4%s: pid: %d, comm: %s, bytes: %lu not enough memory for the allocation
+
+0000000000000a32 0x9e vmalloc memory
+0000000000000a45 0x86 non-slab/vmalloc memory
+0000000000000a54 0x56 zero-size pointer
+0000000000000a5b 0x68 non-paged memory
+0000000000000a69 0x79 NULL pointer
+0000000000000a74 0xad c %s
+

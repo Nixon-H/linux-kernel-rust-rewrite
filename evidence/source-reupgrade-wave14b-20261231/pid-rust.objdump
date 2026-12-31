@@ -1,0 +1,1125 @@
+
+/tmp/wave14b-work/pid-compile-final/pid.c.o:     file format elf64-x86-64
+
+
+Disassembly of section .text:
+
+0000000000000000 <__change_pid>:
+   0:	f3 0f 1e fa          	endbr64
+   4:	85 d2                	test   %edx,%edx
+   6:	74 16                	je     1e <__change_pid+0x1e>
+   8:	4c 8b 86 d0 05 00 00 	mov    0x5d0(%rsi),%r8
+   f:	89 d0                	mov    %edx,%eax
+  11:	4d 8d 04 c0          	lea    (%r8,%rax,8),%r8
+  15:	49 81 c0 88 00 00 00 	add    $0x88,%r8
+  1c:	eb 09                	jmp    27 <__change_pid+0x27>
+  1e:	4c 8d 86 a8 04 00 00 	lea    0x4a8(%rsi),%r8
+  25:	31 c0                	xor    %eax,%eax
+  27:	49 8b 10             	mov    (%r8),%rdx
+  2a:	49 89 c1             	mov    %rax,%r9
+  2d:	49 c1 e1 04          	shl    $0x4,%r9
+  31:	4c 01 ce             	add    %r9,%rsi
+  34:	48 81 c6 b0 04 00 00 	add    $0x4b0,%rsi
+  3b:	4c 8b 0e             	mov    (%rsi),%r9
+  3e:	4c 8b 56 08          	mov    0x8(%rsi),%r10
+  42:	4d 89 0a             	mov    %r9,(%r10)
+  45:	4d 85 c9             	test   %r9,%r9
+  48:	74 04                	je     4e <__change_pid+0x4e>
+  4a:	4d 89 51 08          	mov    %r10,0x8(%r9)
+  4e:	49 b9 22 01 00 00 00 00 ad de 	movabs $0xdead000000000122,%r9
+  58:	4c 89 4e 08          	mov    %r9,0x8(%rsi)
+  5c:	49 89 08             	mov    %rcx,(%r8)
+  5f:	b9 03 00 00 00       	mov    $0x3,%ecx
+  64:	89 ce                	mov    %ecx,%esi
+  66:	48 83 7c f2 30 00    	cmpq   $0x0,0x30(%rdx,%rsi,8)
+  6c:	75 0a                	jne    78 <__change_pid+0x78>
+  6e:	48 83 c1 ff          	add    $0xffffffffffffffff,%rcx
+  72:	72 f0                	jb     64 <__change_pid+0x64>
+  74:	48 89 14 c7          	mov    %rdx,(%rdi,%rax,8)
+  78:	c3                   	ret
+
+0000000000000079 <__rcu_read_unlock>:
+  79:	f3 0f 1e fa          	endbr64
+  7d:	65 48 ff 0d 00 00 00 00 	decq   %gs:0x0(%rip)        # 85 <__rcu_read_unlock+0xc>	81: R_X86_64_PC32	__preempt_count-0x4
+  85:	75 05                	jne    8c <__rcu_read_unlock+0x13>
+  87:	e8 00 00 00 00       	call   8c <__rcu_read_unlock+0x13>	88: R_X86_64_PLT32	preempt_schedule_thunk-0x4
+  8c:	c3                   	ret
+
+000000000000008d <__refcount_sub_and_test.constprop.0>:
+  8d:	f3 0f 1e fa          	endbr64
+  91:	53                   	push   %rbx
+  92:	bb ff ff ff ff       	mov    $0xffffffff,%ebx
+  97:	f0 0f c1 1f          	lock xadd %ebx,(%rdi)
+  9b:	83 fb 01             	cmp    $0x1,%ebx
+  9e:	75 02                	jne    a2 <__refcount_sub_and_test.constprop.0+0x15>
+  a0:	eb 0c                	jmp    ae <__refcount_sub_and_test.constprop.0+0x21>
+  a2:	7d 0a                	jge    ae <__refcount_sub_and_test.constprop.0+0x21>
+  a4:	be 03 00 00 00       	mov    $0x3,%esi
+  a9:	e8 00 00 00 00       	call   ae <__refcount_sub_and_test.constprop.0+0x21>	aa: R_X86_64_PLT32	refcount_warn_saturate-0x4
+  ae:	83 fb 01             	cmp    $0x1,%ebx
+  b1:	0f 94 c0             	sete   %al
+  b4:	5b                   	pop    %rbx
+  b5:	c3                   	ret
+
+00000000000000b6 <__task_pid_nr_ns>:
+  b6:	f3 0f 1e fa          	endbr64
+  ba:	65 48 ff 05 00 00 00 00 	incq   %gs:0x0(%rip)        # c2 <__task_pid_nr_ns+0xc>	be: R_X86_64_PC32	__preempt_count-0x4
+  c2:	48 85 d2             	test   %rdx,%rdx
+  c5:	75 27                	jne    ee <__task_pid_nr_ns+0x38>
+  c7:	65 48 8b 05 00 00 00 00 	mov    %gs:0x0(%rip),%rax        # cf <__task_pid_nr_ns+0x19>	cb: R_X86_64_PC32	const_current_task-0x4
+  cf:	48 8b 80 a8 04 00 00 	mov    0x4a8(%rax),%rax
+  d6:	48 85 c0             	test   %rax,%rax
+  d9:	74 11                	je     ec <__task_pid_nr_ns+0x36>
+  db:	8b 48 04             	mov    0x4(%rax),%ecx
+  de:	48 c1 e1 04          	shl    $0x4,%rcx
+  e2:	48 8b 94 08 88 00 00 00 	mov    0x88(%rax,%rcx,1),%rdx
+  ea:	eb 02                	jmp    ee <__task_pid_nr_ns+0x38>
+  ec:	31 d2                	xor    %edx,%edx
+  ee:	85 f6                	test   %esi,%esi
+  f0:	74 16                	je     108 <__task_pid_nr_ns+0x52>
+  f2:	48 8b 87 d0 05 00 00 	mov    0x5d0(%rdi),%rax
+  f9:	89 f1                	mov    %esi,%ecx
+  fb:	48 8d 3c c8          	lea    (%rax,%rcx,8),%rdi
+  ff:	48 81 c7 88 00 00 00 	add    $0x88,%rdi
+ 106:	eb 07                	jmp    10f <__task_pid_nr_ns+0x59>
+ 108:	48 81 c7 a8 04 00 00 	add    $0x4a8,%rdi
+ 10f:	53                   	push   %rbx
+ 110:	48 8b 07             	mov    (%rdi),%rax
+ 113:	31 db                	xor    %ebx,%ebx
+ 115:	48 85 d2             	test   %rdx,%rdx
+ 118:	74 29                	je     143 <__task_pid_nr_ns+0x8d>
+ 11a:	48 85 c0             	test   %rax,%rax
+ 11d:	74 24                	je     143 <__task_pid_nr_ns+0x8d>
+ 11f:	8b 4a 40             	mov    0x40(%rdx),%ecx
+ 122:	3b 48 04             	cmp    0x4(%rax),%ecx
+ 125:	77 1c                	ja     143 <__task_pid_nr_ns+0x8d>
+ 127:	48 c1 e1 04          	shl    $0x4,%rcx
+ 12b:	48 8b b4 08 88 00 00 00 	mov    0x88(%rax,%rcx,1),%rsi
+ 133:	48 39 d6             	cmp    %rdx,%rsi
+ 136:	75 0b                	jne    143 <__task_pid_nr_ns+0x8d>
+ 138:	48 01 c8             	add    %rcx,%rax
+ 13b:	48 05 80 00 00 00    	add    $0x80,%rax
+ 141:	8b 18                	mov    (%rax),%ebx
+ 143:	e8 00 00 00 00       	call   148 <__task_pid_nr_ns+0x92>	144: R_X86_64_PLT32	__rcu_read_unlock-0x4
+ 148:	89 d8                	mov    %ebx,%eax
+ 14a:	5b                   	pop    %rbx
+ 14b:	c3                   	ret
+
+000000000000014c <__x64_sys_pidfd_getfd>:
+ 14c:	f3 0f 1e fa          	endbr64
+ 150:	55                   	push   %rbp
+ 151:	41 57                	push   %r15
+ 153:	41 56                	push   %r14
+ 155:	41 54                	push   %r12
+ 157:	53                   	push   %rbx
+ 158:	49 c7 c7 ea ff ff ff 	mov    $0xffffffffffffffea,%r15
+ 15f:	83 7f 60 00          	cmpl   $0x0,0x60(%rdi)
+ 163:	74 0c                	je     171 <__x64_sys_pidfd_getfd+0x25>
+ 165:	4c 89 f8             	mov    %r15,%rax
+ 168:	5b                   	pop    %rbx
+ 169:	41 5c                	pop    %r12
+ 16b:	41 5e                	pop    %r14
+ 16d:	41 5f                	pop    %r15
+ 16f:	5d                   	pop    %rbp
+ 170:	c3                   	ret
+ 171:	8b 6f 68             	mov    0x68(%rdi),%ebp
+ 174:	8b 7f 70             	mov    0x70(%rdi),%edi
+ 177:	e8 00 00 00 00       	call   17c <__x64_sys_pidfd_getfd+0x30>	178: R_X86_64_PLT32	fdget-0x4
+ 17c:	48 85 c0             	test   %rax,%rax
+ 17f:	74 50                	je     1d1 <__x64_sys_pidfd_getfd+0x85>
+ 181:	49 89 c6             	mov    %rax,%r14
+ 184:	48 89 c3             	mov    %rax,%rbx
+ 187:	48 83 e3 fc          	and    $0xfffffffffffffffc,%rbx
+ 18b:	48 89 df             	mov    %rbx,%rdi
+ 18e:	e8 00 00 00 00       	call   193 <__x64_sys_pidfd_getfd+0x47>	18f: R_X86_64_PLT32	pidfd_pid-0x4
+ 193:	49 89 c7             	mov    %rax,%r15
+ 196:	48 3d 00 f0 ff ff    	cmp    $0xfffffffffffff000,%rax
+ 19c:	0f 87 0a 01 00 00    	ja     2ac <__x64_sys_pidfd_getfd+0x160>
+ 1a2:	4c 89 ff             	mov    %r15,%rdi
+ 1a5:	31 f6                	xor    %esi,%esi
+ 1a7:	e8 00 00 00 00       	call   1ac <__x64_sys_pidfd_getfd+0x60>	1a8: R_X86_64_PLT32	get_pid_task-0x4
+ 1ac:	48 85 c0             	test   %rax,%rax
+ 1af:	74 29                	je     1da <__x64_sys_pidfd_getfd+0x8e>
+ 1b1:	49 89 c4             	mov    %rax,%r12
+ 1b4:	bf d0 02 00 00       	mov    $0x2d0,%edi
+ 1b9:	48 03 b8 d0 05 00 00 	add    0x5d0(%rax),%rdi
+ 1c0:	e8 00 00 00 00       	call   1c5 <__x64_sys_pidfd_getfd+0x79>	1c1: R_X86_64_PLT32	down_read_killable-0x4
+ 1c5:	85 c0                	test   %eax,%eax
+ 1c7:	74 1d                	je     1e6 <__x64_sys_pidfd_getfd+0x9a>
+ 1c9:	4c 63 f8             	movslq %eax,%r15
+ 1cc:	e9 92 00 00 00       	jmp    263 <__x64_sys_pidfd_getfd+0x117>
+ 1d1:	49 c7 c7 f7 ff ff ff 	mov    $0xfffffffffffffff7,%r15
+ 1d8:	eb 8b                	jmp    165 <__x64_sys_pidfd_getfd+0x19>
+ 1da:	49 c7 c7 fd ff ff ff 	mov    $0xfffffffffffffffd,%r15
+ 1e1:	e9 c6 00 00 00       	jmp    2ac <__x64_sys_pidfd_getfd+0x160>
+ 1e6:	4c 89 e7             	mov    %r12,%rdi
+ 1e9:	be 12 00 00 00       	mov    $0x12,%esi
+ 1ee:	e8 00 00 00 00       	call   1f3 <__x64_sys_pidfd_getfd+0xa7>	1ef: R_X86_64_PLT32	ptrace_may_access-0x4
+ 1f3:	49 c7 c7 ff ff ff ff 	mov    $0xffffffffffffffff,%r15
+ 1fa:	84 c0                	test   %al,%al
+ 1fc:	74 53                	je     251 <__x64_sys_pidfd_getfd+0x105>
+ 1fe:	49 c7 c7 fd ff ff ff 	mov    $0xfffffffffffffffd,%r15
+ 205:	41 f7 44 24 2c 04 00 00 00 	testl  $0x4,0x2c(%r12)
+ 20e:	75 41                	jne    251 <__x64_sys_pidfd_getfd+0x105>
+ 210:	4c 89 e7             	mov    %r12,%rdi
+ 213:	89 ee                	mov    %ebp,%esi
+ 215:	e8 00 00 00 00       	call   21a <__x64_sys_pidfd_getfd+0xce>	216: R_X86_64_PLT32	fget_task-0x4
+ 21a:	49 89 c7             	mov    %rax,%r15
+ 21d:	bf d0 02 00 00       	mov    $0x2d0,%edi
+ 222:	49 03 bc 24 d0 05 00 00 	add    0x5d0(%r12),%rdi
+ 22a:	e8 00 00 00 00       	call   22f <__x64_sys_pidfd_getfd+0xe3>	22b: R_X86_64_PLT32	up_read-0x4
+ 22f:	4d 85 ff             	test   %r15,%r15
+ 232:	75 2f                	jne    263 <__x64_sys_pidfd_getfd+0x117>
+ 234:	41 f7 44 24 2c 04 00 00 00 	testl  $0x4,0x2c(%r12)
+ 23d:	48 c7 c0 f7 ff ff ff 	mov    $0xfffffffffffffff7,%rax
+ 244:	49 c7 c7 fd ff ff ff 	mov    $0xfffffffffffffffd,%r15
+ 24b:	4c 0f 44 f8          	cmove  %rax,%r15
+ 24f:	eb 12                	jmp    263 <__x64_sys_pidfd_getfd+0x117>
+ 251:	bf d0 02 00 00       	mov    $0x2d0,%edi
+ 256:	49 03 bc 24 d0 05 00 00 	add    0x5d0(%r12),%rdi
+ 25e:	e8 00 00 00 00       	call   263 <__x64_sys_pidfd_getfd+0x117>	25f: R_X86_64_PLT32	up_read-0x4
+ 263:	49 8d 7c 24 28       	lea    0x28(%r12),%rdi
+ 268:	e8 00 00 00 00       	call   26d <__x64_sys_pidfd_getfd+0x121>	269: R_X86_64_PLT32	__refcount_sub_and_test.constprop.0-0x4
+ 26d:	84 c0                	test   %al,%al
+ 26f:	74 16                	je     287 <__x64_sys_pidfd_getfd+0x13b>
+ 271:	49 81 c4 88 07 00 00 	add    $0x788,%r12
+ 278:	4c 89 e7             	mov    %r12,%rdi
+ 27b:	48 c7 c6 00 00 00 00 	mov    $0x0,%rsi	27e: R_X86_64_32S	__put_task_struct_rcu_cb
+ 282:	e8 00 00 00 00       	call   287 <__x64_sys_pidfd_getfd+0x13b>	283: R_X86_64_PLT32	call_rcu-0x4
+ 287:	49 81 ff 00 f0 ff ff 	cmp    $0xfffffffffffff000,%r15
+ 28e:	77 1c                	ja     2ac <__x64_sys_pidfd_getfd+0x160>
+ 290:	4c 89 ff             	mov    %r15,%rdi
+ 293:	31 f6                	xor    %esi,%esi
+ 295:	ba 00 00 08 00       	mov    $0x80000,%edx
+ 29a:	e8 00 00 00 00       	call   29f <__x64_sys_pidfd_getfd+0x153>	29b: R_X86_64_PLT32	receive_fd-0x4
+ 29f:	89 c5                	mov    %eax,%ebp
+ 2a1:	4c 89 ff             	mov    %r15,%rdi
+ 2a4:	e8 00 00 00 00       	call   2a9 <__x64_sys_pidfd_getfd+0x15d>	2a5: R_X86_64_PLT32	fput-0x4
+ 2a9:	4c 63 fd             	movslq %ebp,%r15
+ 2ac:	41 f6 c6 01          	test   $0x1,%r14b
+ 2b0:	0f 84 af fe ff ff    	je     165 <__x64_sys_pidfd_getfd+0x19>
+ 2b6:	48 89 df             	mov    %rbx,%rdi
+ 2b9:	e8 00 00 00 00       	call   2be <__x64_sys_pidfd_getfd+0x172>	2ba: R_X86_64_PLT32	fput-0x4
+ 2be:	e9 a2 fe ff ff       	jmp    165 <__x64_sys_pidfd_getfd+0x19>
+
+00000000000002c3 <__x64_sys_pidfd_open>:
+ 2c3:	f3 0f 1e fa          	endbr64
+ 2c7:	55                   	push   %rbp
+ 2c8:	53                   	push   %rbx
+ 2c9:	50                   	push   %rax
+ 2ca:	8b 6f 68             	mov    0x68(%rdi),%ebp
+ 2cd:	8b 7f 70             	mov    0x70(%rdi),%edi
+ 2d0:	f7 c5 7f f7 ff ff    	test   $0xfffff77f,%ebp
+ 2d6:	0f 95 c0             	setne  %al
+ 2d9:	85 ff                	test   %edi,%edi
+ 2db:	0f 9e c1             	setle  %cl
+ 2de:	08 c1                	or     %al,%cl
+ 2e0:	48 c7 c0 ea ff ff ff 	mov    $0xffffffffffffffea,%rax
+ 2e7:	75 46                	jne    32f <__x64_sys_pidfd_open+0x6c>
+ 2e9:	e8 00 00 00 00       	call   2ee <__x64_sys_pidfd_open+0x2b>	2ea: R_X86_64_PLT32	find_get_pid-0x4
+ 2ee:	48 85 c0             	test   %rax,%rax
+ 2f1:	74 35                	je     328 <__x64_sys_pidfd_open+0x65>
+ 2f3:	48 89 c3             	mov    %rax,%rbx
+ 2f6:	48 89 e2             	mov    %rsp,%rdx
+ 2f9:	48 c7 02 00 00 00 00 	movq   $0x0,(%rdx)
+ 300:	48 89 c7             	mov    %rax,%rdi
+ 303:	89 ee                	mov    %ebp,%esi
+ 305:	e8 00 00 00 00       	call   30a <__x64_sys_pidfd_open+0x47>	306: R_X86_64_PLT32	pidfd_prepare-0x4
+ 30a:	89 c5                	mov    %eax,%ebp
+ 30c:	85 c0                	test   %eax,%eax
+ 30e:	78 0b                	js     31b <__x64_sys_pidfd_open+0x58>
+ 310:	48 8b 34 24          	mov    (%rsp),%rsi
+ 314:	89 ef                	mov    %ebp,%edi
+ 316:	e8 00 00 00 00       	call   31b <__x64_sys_pidfd_open+0x58>	317: R_X86_64_PLT32	fd_install-0x4
+ 31b:	48 89 df             	mov    %rbx,%rdi
+ 31e:	e8 00 00 00 00       	call   323 <__x64_sys_pidfd_open+0x60>	31f: R_X86_64_PLT32	put_pid-0x4
+ 323:	48 63 c5             	movslq %ebp,%rax
+ 326:	eb 07                	jmp    32f <__x64_sys_pidfd_open+0x6c>
+ 328:	48 c7 c0 fd ff ff ff 	mov    $0xfffffffffffffffd,%rax
+ 32f:	48 83 c4 08          	add    $0x8,%rsp
+ 333:	5b                   	pop    %rbx
+ 334:	5d                   	pop    %rbp
+ 335:	c3                   	ret
+
+0000000000000336 <alloc_pid>:
+ 336:	f3 0f 1e fa          	endbr64
+ 33a:	55                   	push   %rbp
+ 33b:	41 57                	push   %r15
+ 33d:	41 56                	push   %r14
+ 33f:	41 55                	push   %r13
+ 341:	41 54                	push   %r12
+ 343:	53                   	push   %rbx
+ 344:	48 81 ec 18 01 00 00 	sub    $0x118,%rsp
+ 34b:	48 89 fb             	mov    %rdi,%rbx
+ 34e:	48 8d 7c 24 10       	lea    0x10(%rsp),%rdi
+ 353:	b9 21 00 00 00       	mov    $0x21,%ecx
+ 358:	31 c0                	xor    %eax,%eax
+ 35a:	f3 ab                	rep stos %eax,%es:(%rdi)
+ 35c:	48 8d bc 24 94 00 00 00 	lea    0x94(%rsp),%rdi
+ 364:	b9 21 00 00 00       	mov    $0x21,%ecx
+ 369:	31 c0                	xor    %eax,%eax
+ 36b:	f3 ab                	rep stos %eax,%es:(%rdi)
+ 36d:	8b 43 40             	mov    0x40(%rbx),%eax
+ 370:	48 89 04 24          	mov    %rax,(%rsp)
+ 374:	8d 68 01             	lea    0x1(%rax),%ebp
+ 377:	49 c7 c7 ea ff ff ff 	mov    $0xffffffffffffffea,%r15
+ 37e:	48 39 ea             	cmp    %rbp,%rdx
+ 381:	0f 87 ab 03 00 00    	ja     732 <alloc_pid+0x3fc>
+ 387:	49 89 d5             	mov    %rdx,%r13
+ 38a:	49 89 f4             	mov    %rsi,%r12
+ 38d:	48 8b 7b 38          	mov    0x38(%rbx),%rdi
+ 391:	be c0 0c 00 00       	mov    $0xcc0,%esi
+ 396:	e8 00 00 00 00       	call   39b <alloc_pid+0x65>	397: R_X86_64_PLT32	kmem_cache_alloc_noprof-0x4
+ 39b:	49 c7 c7 f4 ff ff ff 	mov    $0xfffffffffffffff4,%r15
+ 3a2:	48 85 c0             	test   %rax,%rax
+ 3a5:	0f 84 87 03 00 00    	je     732 <alloc_pid+0x3fc>
+ 3ab:	49 89 c6             	mov    %rax,%r14
+ 3ae:	48 8b 04 24          	mov    (%rsp),%rax
+ 3b2:	41 89 46 04          	mov    %eax,0x4(%r14)
+ 3b6:	41 c7 06 01 00 00 00 	movl   $0x1,(%r14)
+ 3bd:	41 c7 46 08 00 00 00 00 	movl   $0x0,0x8(%r14)
+ 3c5:	b8 06 00 00 00       	mov    $0x6,%eax
+ 3ca:	49 c7 04 c6 00 00 00 00 	movq   $0x0,(%r14,%rax,8)
+ 3d2:	48 ff c0             	inc    %rax
+ 3d5:	48 83 f8 0a          	cmp    $0xa,%rax
+ 3d9:	75 ef                	jne    3ca <alloc_pid+0x94>
+ 3db:	49 8d 7e 58          	lea    0x58(%r14),%rdi
+ 3df:	48 c7 c6 00 00 00 00 	mov    $0x0,%rsi	3e2: R_X86_64_32S	.rodata.str1.1
+ 3e6:	48 c7 c2 00 00 00 00 	mov    $0x0,%rdx	3e9: R_X86_64_32S	.bss
+ 3ed:	e8 00 00 00 00       	call   3f2 <alloc_pid+0xbc>	3ee: R_X86_64_PLT32	__init_waitqueue_head-0x4
+ 3f2:	49 c7 46 50 00 00 00 00 	movq   $0x0,0x50(%r14)
+ 3fa:	4c 89 f7             	mov    %r14,%rdi
+ 3fd:	e8 00 00 00 00       	call   402 <alloc_pid+0xcc>	3fe: R_X86_64_PLT32	pidfs_prepare_pid-0x4
+ 402:	83 3c 24 00          	cmpl   $0x0,(%rsp)
+ 406:	78 48                	js     450 <alloc_pid+0x11a>
+ 408:	48 8b 04 24          	mov    (%rsp),%rax
+ 40c:	48 ff c0             	inc    %rax
+ 40f:	31 c9                	xor    %ecx,%ecx
+ 411:	48 89 da             	mov    %rbx,%rdx
+ 414:	8b 72 44             	mov    0x44(%rdx),%esi
+ 417:	89 b4 0c 94 00 00 00 	mov    %esi,0x94(%rsp,%rcx,1)
+ 41e:	4d 85 ed             	test   %r13,%r13
+ 421:	74 1d                	je     440 <alloc_pid+0x10a>
+ 423:	41 8b 3c 0c          	mov    (%r12,%rcx,1),%edi
+ 427:	89 7c 0c 10          	mov    %edi,0x10(%rsp,%rcx,1)
+ 42b:	85 ff                	test   %edi,%edi
+ 42d:	0f 8e ec 02 00 00    	jle    71f <alloc_pid+0x3e9>
+ 433:	39 f7                	cmp    %esi,%edi
+ 435:	0f 8d e4 02 00 00    	jge    71f <alloc_pid+0x3e9>
+ 43b:	49 ff cd             	dec    %r13
+ 43e:	eb 03                	jmp    443 <alloc_pid+0x10d>
+ 440:	45 31 ed             	xor    %r13d,%r13d
+ 443:	48 8b 52 48          	mov    0x48(%rdx),%rdx
+ 447:	48 83 c1 04          	add    $0x4,%rcx
+ 44b:	48 ff c8             	dec    %rax
+ 44e:	7f c4                	jg     414 <alloc_pid+0xde>
+ 450:	bf c0 0c 00 00       	mov    $0xcc0,%edi
+ 455:	e8 00 00 00 00       	call   45a <alloc_pid+0x124>	456: R_X86_64_PLT32	idr_preload-0x4
+ 45a:	48 c7 c7 00 00 00 00 	mov    $0x0,%rdi	45d: R_X86_64_32S	.data..cacheline_aligned
+ 461:	e8 00 00 00 00       	call   466 <alloc_pid+0x130>	462: R_X86_64_PLT32	_raw_spin_lock-0x4
+ 466:	31 c0                	xor    %eax,%eax
+ 468:	3b 43 28             	cmp    0x28(%rbx),%eax
+ 46b:	71 07                	jno    474 <alloc_pid+0x13e>
+ 46d:	c7 43 14 00 00 00 00 	movl   $0x0,0x14(%rbx)
+ 474:	4c 8b 2c 24          	mov    (%rsp),%r13
+ 478:	45 85 ed             	test   %r13d,%r13d
+ 47b:	48 89 5c 24 08       	mov    %rbx,0x8(%rsp)
+ 480:	0f 88 03 01 00 00    	js     589 <alloc_pid+0x253>
+ 486:	4d 89 ef             	mov    %r13,%r15
+ 489:	49 89 dc             	mov    %rbx,%r12
+ 48c:	4c 89 eb             	mov    %r13,%rbx
+ 48f:	4c 29 fb             	sub    %r15,%rbx
+ 492:	45 31 ed             	xor    %r13d,%r13d
+ 495:	8b 54 9c 10          	mov    0x10(%rsp,%rbx,4),%edx
+ 499:	85 d2                	test   %edx,%edx
+ 49b:	74 1e                	je     4bb <alloc_pid+0x185>
+ 49d:	8d 4a 01             	lea    0x1(%rdx),%ecx
+ 4a0:	4c 89 e7             	mov    %r12,%rdi
+ 4a3:	31 f6                	xor    %esi,%esi
+ 4a5:	41 b8 20 08 00 00    	mov    $0x820,%r8d
+ 4ab:	e8 00 00 00 00       	call   4b0 <alloc_pid+0x17a>	4ac: R_X86_64_PLT32	idr_alloc-0x4
+ 4b0:	83 f8 e4             	cmp    $0xffffffe4,%eax
+ 4b3:	0f 84 c0 01 00 00    	je     679 <alloc_pid+0x343>
+ 4b9:	eb 37                	jmp    4f2 <alloc_pid+0x1bc>
+ 4bb:	41 8b 44 24 14       	mov    0x14(%r12),%eax
+ 4c0:	3d 2d 01 00 00       	cmp    $0x12d,%eax
+ 4c5:	ba 01 00 00 00       	mov    $0x1,%edx
+ 4ca:	b8 2c 01 00 00       	mov    $0x12c,%eax
+ 4cf:	0f 43 d0             	cmovae %eax,%edx
+ 4d2:	8b 8c 9c 94 00 00 00 	mov    0x94(%rsp,%rbx,4),%ecx
+ 4d9:	4c 89 e7             	mov    %r12,%rdi
+ 4dc:	31 f6                	xor    %esi,%esi
+ 4de:	41 b8 20 08 00 00    	mov    $0x820,%r8d
+ 4e4:	e8 00 00 00 00       	call   4e9 <alloc_pid+0x1b3>	4e5: R_X86_64_PLT32	idr_alloc_cyclic-0x4
+ 4e9:	83 f8 e4             	cmp    $0xffffffe4,%eax
+ 4ec:	0f 84 8e 01 00 00    	je     680 <alloc_pid+0x34a>
+ 4f2:	89 c5                	mov    %eax,%ebp
+ 4f4:	85 c0                	test   %eax,%eax
+ 4f6:	79 42                	jns    53a <alloc_pid+0x204>
+ 4f8:	83 fd f4             	cmp    $0xfffffff4,%ebp
+ 4fb:	0f 95 c0             	setne  %al
+ 4fe:	41 08 c5             	or     %al,%r13b
+ 501:	41 f6 c5 01          	test   $0x1,%r13b
+ 505:	0f 85 7a 01 00 00    	jne    685 <alloc_pid+0x34f>
+ 50b:	48 c7 c7 00 00 00 00 	mov    $0x0,%rdi	50e: R_X86_64_32S	.data..cacheline_aligned
+ 512:	e8 00 00 00 00       	call   517 <alloc_pid+0x1e1>	513: R_X86_64_PLT32	_raw_spin_unlock-0x4
+ 517:	e8 00 00 00 00       	call   51c <alloc_pid+0x1e6>	518: R_X86_64_PLT32	idr_preload_end-0x4
+ 51c:	bf c0 0c 00 00       	mov    $0xcc0,%edi
+ 521:	e8 00 00 00 00       	call   526 <alloc_pid+0x1f0>	522: R_X86_64_PLT32	idr_preload-0x4
+ 526:	48 c7 c7 00 00 00 00 	mov    $0x0,%rdi	529: R_X86_64_32S	.data..cacheline_aligned
+ 52d:	e8 00 00 00 00       	call   532 <alloc_pid+0x1fc>	52e: R_X86_64_PLT32	_raw_spin_lock-0x4
+ 532:	41 b5 01             	mov    $0x1,%r13b
+ 535:	e9 5b ff ff ff       	jmp    495 <alloc_pid+0x15f>
+ 53a:	4c 89 f8             	mov    %r15,%rax
+ 53d:	48 c1 e0 04          	shl    $0x4,%rax
+ 541:	4d 8d ae 80 00 00 00 	lea    0x80(%r14),%r13
+ 548:	41 89 6c 05 00       	mov    %ebp,0x0(%r13,%rax,1)
+ 54d:	4d 89 64 05 08       	mov    %r12,0x8(%r13,%rax,1)
+ 552:	49 8b 44 24 30       	mov    0x30(%r12),%rax
+ 557:	83 fd 01             	cmp    $0x1,%ebp
+ 55a:	48 8b 5c 24 08       	mov    0x8(%rsp),%rbx
+ 55f:	74 09                	je     56a <alloc_pid+0x234>
+ 561:	48 85 c0             	test   %rax,%rax
+ 564:	0f 84 7a 01 00 00    	je     6e4 <alloc_pid+0x3ae>
+ 56a:	4d 8b 64 24 48       	mov    0x48(%r12),%r12
+ 56f:	4d 85 ff             	test   %r15,%r15
+ 572:	4d 8d 7f ff          	lea    -0x1(%r15),%r15
+ 576:	4c 8b 2c 24          	mov    (%rsp),%r13
+ 57a:	0f 8f 0c ff ff ff    	jg     48c <alloc_pid+0x156>
+ 580:	31 ed                	xor    %ebp,%ebp
+ 582:	49 c7 c7 f4 ff ff ff 	mov    $0xfffffffffffffff4,%r15
+ 589:	49 8d 9e 80 00 00 00 	lea    0x80(%r14),%rbx
+ 590:	49 8d 4d 01          	lea    0x1(%r13),%rcx
+ 594:	4c 89 e8             	mov    %r13,%rax
+ 597:	48 c1 e0 04          	shl    $0x4,%rax
+ 59b:	4a 8d 14 30          	lea    (%rax,%r14,1),%rdx
+ 59f:	48 81 c2 88 00 00 00 	add    $0x88,%rdx
+ 5a6:	48 8b 32             	mov    (%rdx),%rsi
+ 5a9:	83 7e 28 00          	cmpl   $0x0,0x28(%rsi)
+ 5ad:	0f 89 9a 00 00 00    	jns    64d <alloc_pid+0x317>
+ 5b3:	48 83 c2 f0          	add    $0xfffffffffffffff0,%rdx
+ 5b7:	48 ff c9             	dec    %rcx
+ 5ba:	7f ea                	jg     5a6 <alloc_pid+0x270>
+ 5bc:	49 8d 5d 01          	lea    0x1(%r13),%rbx
+ 5c0:	4e 8d 3c 30          	lea    (%rax,%r14,1),%r15
+ 5c4:	49 81 c7 88 00 00 00 	add    $0x88,%r15
+ 5cb:	4d 8b 27             	mov    (%r15),%r12
+ 5ce:	49 63 57 f8          	movslq -0x8(%r15),%rdx
+ 5d2:	4c 89 e7             	mov    %r12,%rdi
+ 5d5:	4c 89 f6             	mov    %r14,%rsi
+ 5d8:	e8 00 00 00 00       	call   5dd <alloc_pid+0x2a7>	5d9: R_X86_64_PLT32	idr_replace-0x4
+ 5dd:	41 ff 44 24 28       	incl   0x28(%r12)
+ 5e2:	49 83 c7 f0          	add    $0xfffffffffffffff0,%r15
+ 5e6:	48 ff cb             	dec    %rbx
+ 5e9:	7f e0                	jg     5cb <alloc_pid+0x295>
+ 5eb:	48 c7 c7 00 00 00 00 	mov    $0x0,%rdi	5ee: R_X86_64_32S	.data..cacheline_aligned
+ 5f2:	e8 00 00 00 00       	call   5f7 <alloc_pid+0x2c1>	5f3: R_X86_64_PLT32	_raw_spin_unlock-0x4
+ 5f7:	e8 00 00 00 00       	call   5fc <alloc_pid+0x2c6>	5f8: R_X86_64_PLT32	idr_preload_end-0x4
+ 5fc:	48 8b 7c 24 08       	mov    0x8(%rsp),%rdi
+ 601:	48 85 ff             	test   %rdi,%rdi
+ 604:	74 09                	je     60f <alloc_pid+0x2d9>
+ 606:	48 83 ef 80          	sub    $0xffffffffffffff80,%rdi
+ 60a:	e8 00 00 00 00       	call   60f <alloc_pid+0x2d9>	60b: R_X86_64_PLT32	__ns_ref_active_get-0x4
+ 60f:	4c 89 f7             	mov    %r14,%rdi
+ 612:	e8 00 00 00 00       	call   617 <alloc_pid+0x2e1>	613: R_X86_64_PLT32	pidfs_add_pid-0x4
+ 617:	85 c0                	test   %eax,%eax
+ 619:	49 c7 c7 f4 ff ff ff 	mov    $0xfffffffffffffff4,%r15
+ 620:	0f 84 b9 00 00 00    	je     6df <alloc_pid+0x3a9>
+ 626:	4c 89 f7             	mov    %r14,%rdi
+ 629:	e8 00 00 00 00       	call   62e <alloc_pid+0x2f8>	62a: R_X86_64_PLT32	free_pid-0x4
+ 62e:	e9 ff 00 00 00       	jmp    732 <alloc_pid+0x3fc>
+ 633:	48 63 ed             	movslq %ebp,%rbp
+ 636:	48 89 e8             	mov    %rbp,%rax
+ 639:	48 c1 e0 04          	shl    $0x4,%rax
+ 63d:	48 8b 7c 03 08       	mov    0x8(%rbx,%rax,1),%rdi
+ 642:	48 63 34 03          	movslq (%rbx,%rax,1),%rsi
+ 646:	e8 00 00 00 00       	call   64b <alloc_pid+0x315>	647: R_X86_64_PLT32	idr_remove-0x4
+ 64b:	ff c5                	inc    %ebp
+ 64d:	44 39 ed             	cmp    %r13d,%ebp
+ 650:	7e e1                	jle    633 <alloc_pid+0x2fd>
+ 652:	48 c7 c7 00 00 00 00 	mov    $0x0,%rdi	655: R_X86_64_32S	.data..cacheline_aligned
+ 659:	e8 00 00 00 00       	call   65e <alloc_pid+0x328>	65a: R_X86_64_PLT32	_raw_spin_unlock-0x4
+ 65e:	e8 00 00 00 00       	call   663 <alloc_pid+0x32d>	65f: R_X86_64_PLT32	idr_preload_end-0x4
+ 663:	48 8b 44 24 08       	mov    0x8(%rsp),%rax
+ 668:	48 8b 78 38          	mov    0x38(%rax),%rdi
+ 66c:	4c 89 f6             	mov    %r14,%rsi
+ 66f:	e8 00 00 00 00       	call   674 <alloc_pid+0x33e>	670: R_X86_64_PLT32	kmem_cache_free-0x4
+ 674:	e9 b9 00 00 00       	jmp    732 <alloc_pid+0x3fc>
+ 679:	bd ef ff ff ff       	mov    $0xffffffef,%ebp
+ 67e:	eb 05                	jmp    685 <alloc_pid+0x34f>
+ 680:	bd f5 ff ff ff       	mov    $0xfffffff5,%ebp
+ 685:	41 ff c7             	inc    %r15d
+ 688:	48 8b 1c 24          	mov    (%rsp),%rbx
+ 68c:	41 39 df             	cmp    %ebx,%r15d
+ 68f:	4d 8d a6 80 00 00 00 	lea    0x80(%r14),%r12
+ 696:	7f 20                	jg     6b8 <alloc_pid+0x382>
+ 698:	4d 63 ff             	movslq %r15d,%r15
+ 69b:	4c 89 f8             	mov    %r15,%rax
+ 69e:	48 c1 e0 04          	shl    $0x4,%rax
+ 6a2:	49 8b 7c 04 08       	mov    0x8(%r12,%rax,1),%rdi
+ 6a7:	49 63 34 04          	movslq (%r12,%rax,1),%rsi
+ 6ab:	e8 00 00 00 00       	call   6b0 <alloc_pid+0x37a>	6ac: R_X86_64_PLT32	idr_remove-0x4
+ 6b0:	41 ff c7             	inc    %r15d
+ 6b3:	41 39 df             	cmp    %ebx,%r15d
+ 6b6:	7e e0                	jle    698 <alloc_pid+0x362>
+ 6b8:	48 c7 c7 00 00 00 00 	mov    $0x0,%rdi	6bb: R_X86_64_32S	.data..cacheline_aligned
+ 6bf:	e8 00 00 00 00       	call   6c4 <alloc_pid+0x38e>	6c0: R_X86_64_PLT32	_raw_spin_unlock-0x4
+ 6c4:	e8 00 00 00 00       	call   6c9 <alloc_pid+0x393>	6c5: R_X86_64_PLT32	idr_preload_end-0x4
+ 6c9:	48 8b 44 24 08       	mov    0x8(%rsp),%rax
+ 6ce:	48 8b 78 38          	mov    0x38(%rax),%rdi
+ 6d2:	4c 89 f6             	mov    %r14,%rsi
+ 6d5:	e8 00 00 00 00       	call   6da <alloc_pid+0x3a4>	6d6: R_X86_64_PLT32	kmem_cache_free-0x4
+ 6da:	4c 63 fd             	movslq %ebp,%r15
+ 6dd:	eb 53                	jmp    732 <alloc_pid+0x3fc>
+ 6df:	4d 89 f7             	mov    %r14,%r15
+ 6e2:	eb 4e                	jmp    732 <alloc_pid+0x3fc>
+ 6e4:	4c 8b 24 24          	mov    (%rsp),%r12
+ 6e8:	45 39 fc             	cmp    %r15d,%r12d
+ 6eb:	7c 21                	jl     70e <alloc_pid+0x3d8>
+ 6ed:	4d 63 ff             	movslq %r15d,%r15
+ 6f0:	4c 89 f8             	mov    %r15,%rax
+ 6f3:	48 c1 e0 04          	shl    $0x4,%rax
+ 6f7:	49 8b 7c 05 08       	mov    0x8(%r13,%rax,1),%rdi
+ 6fc:	49 63 74 05 00       	movslq 0x0(%r13,%rax,1),%rsi
+ 701:	e8 00 00 00 00       	call   706 <alloc_pid+0x3d0>	702: R_X86_64_PLT32	idr_remove-0x4
+ 706:	41 ff c7             	inc    %r15d
+ 709:	45 39 e7             	cmp    %r12d,%r15d
+ 70c:	7e df                	jle    6ed <alloc_pid+0x3b7>
+ 70e:	48 c7 c7 00 00 00 00 	mov    $0x0,%rdi	711: R_X86_64_32S	.data..cacheline_aligned
+ 715:	e8 00 00 00 00       	call   71a <alloc_pid+0x3e4>	716: R_X86_64_PLT32	_raw_spin_unlock-0x4
+ 71a:	e8 00 00 00 00       	call   71f <alloc_pid+0x3e9>	71b: R_X86_64_PLT32	idr_preload_end-0x4
+ 71f:	48 8b 7b 38          	mov    0x38(%rbx),%rdi
+ 723:	4c 89 f6             	mov    %r14,%rsi
+ 726:	e8 00 00 00 00       	call   72b <alloc_pid+0x3f5>	727: R_X86_64_PLT32	kmem_cache_free-0x4
+ 72b:	49 c7 c7 ea ff ff ff 	mov    $0xffffffffffffffea,%r15
+ 732:	4c 89 f8             	mov    %r15,%rax
+ 735:	48 81 c4 18 01 00 00 	add    $0x118,%rsp
+ 73c:	5b                   	pop    %rbx
+ 73d:	41 5c                	pop    %r12
+ 73f:	41 5d                	pop    %r13
+ 741:	41 5e                	pop    %r14
+ 743:	41 5f                	pop    %r15
+ 745:	5d                   	pop    %rbp
+ 746:	c3                   	ret
+
+0000000000000747 <attach_pid>:
+ 747:	f3 0f 1e fa          	endbr64
+ 74b:	85 f6                	test   %esi,%esi
+ 74d:	74 16                	je     765 <attach_pid+0x1e>
+ 74f:	48 8b 8f d0 05 00 00 	mov    0x5d0(%rdi),%rcx
+ 756:	89 f0                	mov    %esi,%eax
+ 758:	48 8d 0c c1          	lea    (%rcx,%rax,8),%rcx
+ 75c:	48 81 c1 88 00 00 00 	add    $0x88,%rcx
+ 763:	eb 09                	jmp    76e <attach_pid+0x27>
+ 765:	48 8d 8f a8 04 00 00 	lea    0x4a8(%rdi),%rcx
+ 76c:	31 c0                	xor    %eax,%eax
+ 76e:	48 8b 11             	mov    (%rcx),%rdx
+ 771:	48 89 c1             	mov    %rax,%rcx
+ 774:	48 c1 e1 04          	shl    $0x4,%rcx
+ 778:	48 01 f9             	add    %rdi,%rcx
+ 77b:	48 81 c1 b0 04 00 00 	add    $0x4b0,%rcx
+ 782:	48 8d 54 c2 30       	lea    0x30(%rdx,%rax,8),%rdx
+ 787:	48 8b 02             	mov    (%rdx),%rax
+ 78a:	48 89 01             	mov    %rax,(%rcx)
+ 78d:	48 89 51 08          	mov    %rdx,0x8(%rcx)
+ 791:	48 89 0a             	mov    %rcx,(%rdx)
+ 794:	48 85 c0             	test   %rax,%rax
+ 797:	74 04                	je     79d <attach_pid+0x56>
+ 799:	48 89 48 08          	mov    %rcx,0x8(%rax)
+ 79d:	c3                   	ret
+
+000000000000079e <change_pid>:
+ 79e:	f3 0f 1e fa          	endbr64
+ 7a2:	55                   	push   %rbp
+ 7a3:	53                   	push   %rbx
+ 7a4:	50                   	push   %rax
+ 7a5:	89 d5                	mov    %edx,%ebp
+ 7a7:	48 89 f3             	mov    %rsi,%rbx
+ 7aa:	e8 00 00 00 00       	call   7af <change_pid+0x11>	7ab: R_X86_64_PLT32	__change_pid-0x4
+ 7af:	85 ed                	test   %ebp,%ebp
+ 7b1:	74 16                	je     7c9 <change_pid+0x2b>
+ 7b3:	48 8b 8b d0 05 00 00 	mov    0x5d0(%rbx),%rcx
+ 7ba:	89 e8                	mov    %ebp,%eax
+ 7bc:	48 8d 0c c1          	lea    (%rcx,%rax,8),%rcx
+ 7c0:	48 81 c1 88 00 00 00 	add    $0x88,%rcx
+ 7c7:	eb 09                	jmp    7d2 <change_pid+0x34>
+ 7c9:	48 8d 8b a8 04 00 00 	lea    0x4a8(%rbx),%rcx
+ 7d0:	31 c0                	xor    %eax,%eax
+ 7d2:	48 8b 11             	mov    (%rcx),%rdx
+ 7d5:	48 89 c1             	mov    %rax,%rcx
+ 7d8:	48 c1 e1 04          	shl    $0x4,%rcx
+ 7dc:	48 01 d9             	add    %rbx,%rcx
+ 7df:	48 81 c1 b0 04 00 00 	add    $0x4b0,%rcx
+ 7e6:	48 8d 54 c2 30       	lea    0x30(%rdx,%rax,8),%rdx
+ 7eb:	48 8b 02             	mov    (%rdx),%rax
+ 7ee:	48 89 01             	mov    %rax,(%rcx)
+ 7f1:	48 89 51 08          	mov    %rdx,0x8(%rcx)
+ 7f5:	48 89 0a             	mov    %rcx,(%rdx)
+ 7f8:	48 85 c0             	test   %rax,%rax
+ 7fb:	74 04                	je     801 <change_pid+0x63>
+ 7fd:	48 89 48 08          	mov    %rcx,0x8(%rax)
+ 801:	48 83 c4 08          	add    $0x8,%rsp
+ 805:	5b                   	pop    %rbx
+ 806:	5d                   	pop    %rbp
+ 807:	c3                   	ret
+
+0000000000000808 <delayed_put_pid>:
+ 808:	f3 0f 1e fa          	endbr64
+ 80c:	48 83 c7 90          	add    $0xffffffffffffff90,%rdi
+ 810:	e9 00 00 00 00       	jmp    815 <detach_pid>	811: R_X86_64_PLT32	put_pid-0x4
+
+0000000000000815 <detach_pid>:
+ 815:	f3 0f 1e fa          	endbr64
+ 819:	31 c9                	xor    %ecx,%ecx
+ 81b:	e9 00 00 00 00       	jmp    820 <disable_pid_allocation>	81c: R_X86_64_PLT32	__change_pid-0x4
+
+0000000000000820 <disable_pid_allocation>:
+ 820:	f3 0f 1e fa          	endbr64
+ 824:	53                   	push   %rbx
+ 825:	48 89 fb             	mov    %rdi,%rbx
+ 828:	48 c7 c7 00 00 00 00 	mov    $0x0,%rdi	82b: R_X86_64_32S	.data..cacheline_aligned
+ 82f:	e8 00 00 00 00       	call   834 <disable_pid_allocation+0x14>	830: R_X86_64_PLT32	_raw_spin_lock-0x4
+ 834:	81 63 28 ff ff ff 7f 	andl   $0x7fffffff,0x28(%rbx)
+ 83b:	48 c7 c7 00 00 00 00 	mov    $0x0,%rdi	83e: R_X86_64_32S	.data..cacheline_aligned
+ 842:	5b                   	pop    %rbx
+ 843:	e9 00 00 00 00       	jmp    848 <exchange_tids>	844: R_X86_64_PLT32	_raw_spin_unlock-0x4
+
+0000000000000848 <exchange_tids>:
+ 848:	f3 0f 1e fa          	endbr64
+ 84c:	48 8b 87 a8 04 00 00 	mov    0x4a8(%rdi),%rax
+ 853:	48 8b 8e a8 04 00 00 	mov    0x4a8(%rsi),%rcx
+ 85a:	48 8d 50 30          	lea    0x30(%rax),%rdx
+ 85e:	4c 8d 41 30          	lea    0x30(%rcx),%r8
+ 862:	4c 8b 48 30          	mov    0x30(%rax),%r9
+ 866:	4c 8b 51 30          	mov    0x30(%rcx),%r10
+ 86a:	4c 89 50 30          	mov    %r10,0x30(%rax)
+ 86e:	4c 89 49 30          	mov    %r9,0x30(%rcx)
+ 872:	49 89 52 08          	mov    %rdx,0x8(%r10)
+ 876:	4d 89 41 08          	mov    %r8,0x8(%r9)
+ 87a:	48 89 8f a8 04 00 00 	mov    %rcx,0x4a8(%rdi)
+ 881:	48 89 86 a8 04 00 00 	mov    %rax,0x4a8(%rsi)
+ 888:	8b 89 80 00 00 00    	mov    0x80(%rcx),%ecx
+ 88e:	89 8f 48 04 00 00    	mov    %ecx,0x448(%rdi)
+ 894:	8b 80 80 00 00 00    	mov    0x80(%rax),%eax
+ 89a:	89 86 48 04 00 00    	mov    %eax,0x448(%rsi)
+ 8a0:	c3                   	ret
+
+00000000000008a1 <find_ge_pid>:
+ 8a1:	f3 0f 1e fa          	endbr64
+ 8a5:	50                   	push   %rax
+ 8a6:	48 89 f0             	mov    %rsi,%rax
+ 8a9:	48 8d 74 24 04       	lea    0x4(%rsp),%rsi
+ 8ae:	89 3e                	mov    %edi,(%rsi)
+ 8b0:	48 89 c7             	mov    %rax,%rdi
+ 8b3:	e8 00 00 00 00       	call   8b8 <find_ge_pid+0x17>	8b4: R_X86_64_PLT32	idr_get_next-0x4
+ 8b8:	59                   	pop    %rcx
+ 8b9:	c3                   	ret
+
+00000000000008ba <find_get_pid>:
+ 8ba:	f3 0f 1e fa          	endbr64
+ 8be:	65 48 ff 05 00 00 00 00 	incq   %gs:0x0(%rip)        # 8c6 <find_get_pid+0xc>	8c2: R_X86_64_PC32	__preempt_count-0x4
+ 8c6:	65 48 8b 05 00 00 00 00 	mov    %gs:0x0(%rip),%rax        # 8ce <find_get_pid+0x14>	8ca: R_X86_64_PC32	const_current_task-0x4
+ 8ce:	48 8b 80 a8 04 00 00 	mov    0x4a8(%rax),%rax
+ 8d5:	48 85 c0             	test   %rax,%rax
+ 8d8:	74 11                	je     8eb <find_get_pid+0x31>
+ 8da:	8b 48 04             	mov    0x4(%rax),%ecx
+ 8dd:	48 c1 e1 04          	shl    $0x4,%rcx
+ 8e1:	48 8b 84 08 88 00 00 00 	mov    0x88(%rax,%rcx,1),%rax
+ 8e9:	eb 02                	jmp    8ed <find_get_pid+0x33>
+ 8eb:	31 c0                	xor    %eax,%eax
+ 8ed:	53                   	push   %rbx
+ 8ee:	48 63 f7             	movslq %edi,%rsi
+ 8f1:	48 89 c7             	mov    %rax,%rdi
+ 8f4:	e8 00 00 00 00       	call   8f9 <find_get_pid+0x3f>	8f5: R_X86_64_PLT32	idr_find-0x4
+ 8f9:	48 89 c3             	mov    %rax,%rbx
+ 8fc:	48 85 c0             	test   %rax,%rax
+ 8ff:	74 08                	je     909 <find_get_pid+0x4f>
+ 901:	48 89 df             	mov    %rbx,%rdi
+ 904:	e8 00 00 00 00       	call   909 <find_get_pid+0x4f>	905: R_X86_64_PLT32	refcount_inc-0x4
+ 909:	e8 00 00 00 00       	call   90e <find_get_pid+0x54>	90a: R_X86_64_PLT32	__rcu_read_unlock-0x4
+ 90e:	48 89 d8             	mov    %rbx,%rax
+ 911:	5b                   	pop    %rbx
+ 912:	c3                   	ret
+
+0000000000000913 <find_get_task_by_vpid>:
+ 913:	f3 0f 1e fa          	endbr64
+ 917:	53                   	push   %rbx
+ 918:	65 48 ff 05 00 00 00 00 	incq   %gs:0x0(%rip)        # 920 <find_get_task_by_vpid+0xd>	91c: R_X86_64_PC32	__preempt_count-0x4
+ 920:	e8 00 00 00 00       	call   925 <find_get_task_by_vpid+0x12>	921: R_X86_64_PLT32	find_task_by_vpid-0x4
+ 925:	48 89 c3             	mov    %rax,%rbx
+ 928:	48 85 c0             	test   %rax,%rax
+ 92b:	74 0c                	je     939 <find_get_task_by_vpid+0x26>
+ 92d:	48 89 df             	mov    %rbx,%rdi
+ 930:	48 83 c7 28          	add    $0x28,%rdi
+ 934:	e8 00 00 00 00       	call   939 <find_get_task_by_vpid+0x26>	935: R_X86_64_PLT32	refcount_inc-0x4
+ 939:	e8 00 00 00 00       	call   93e <find_get_task_by_vpid+0x2b>	93a: R_X86_64_PLT32	__rcu_read_unlock-0x4
+ 93e:	48 89 d8             	mov    %rbx,%rax
+ 941:	5b                   	pop    %rbx
+ 942:	c3                   	ret
+
+0000000000000943 <find_pid_ns>:
+ 943:	f3 0f 1e fa          	endbr64
+ 947:	48 89 f0             	mov    %rsi,%rax
+ 94a:	48 63 f7             	movslq %edi,%rsi
+ 94d:	48 89 c7             	mov    %rax,%rdi
+ 950:	e9 00 00 00 00       	jmp    955 <find_task_by_pid_ns>	951: R_X86_64_PLT32	idr_find-0x4
+
+0000000000000955 <find_task_by_pid_ns>:
+ 955:	f3 0f 1e fa          	endbr64
+ 959:	50                   	push   %rax
+ 95a:	48 89 f0             	mov    %rsi,%rax
+ 95d:	48 63 f7             	movslq %edi,%rsi
+ 960:	48 89 c7             	mov    %rax,%rdi
+ 963:	e8 00 00 00 00       	call   968 <find_task_by_pid_ns+0x13>	964: R_X86_64_PLT32	idr_find-0x4
+ 968:	48 85 c0             	test   %rax,%rax
+ 96b:	74 14                	je     981 <find_task_by_pid_ns+0x2c>
+ 96d:	48 8b 48 30          	mov    0x30(%rax),%rcx
+ 971:	48 8d 81 50 fb ff ff 	lea    -0x4b0(%rcx),%rax
+ 978:	48 85 c9             	test   %rcx,%rcx
+ 97b:	48 0f 44 c1          	cmove  %rcx,%rax
+ 97f:	eb 02                	jmp    983 <find_task_by_pid_ns+0x2e>
+ 981:	31 c0                	xor    %eax,%eax
+ 983:	59                   	pop    %rcx
+ 984:	c3                   	ret
+
+0000000000000985 <find_task_by_vpid>:
+ 985:	f3 0f 1e fa          	endbr64
+ 989:	65 48 8b 05 00 00 00 00 	mov    %gs:0x0(%rip),%rax        # 991 <find_task_by_vpid+0xc>	98d: R_X86_64_PC32	const_current_task-0x4
+ 991:	48 8b 80 a8 04 00 00 	mov    0x4a8(%rax),%rax
+ 998:	48 85 c0             	test   %rax,%rax
+ 99b:	74 11                	je     9ae <find_task_by_vpid+0x29>
+ 99d:	8b 48 04             	mov    0x4(%rax),%ecx
+ 9a0:	48 c1 e1 04          	shl    $0x4,%rcx
+ 9a4:	48 8b 84 08 88 00 00 00 	mov    0x88(%rax,%rcx,1),%rax
+ 9ac:	eb 02                	jmp    9b0 <find_task_by_vpid+0x2b>
+ 9ae:	31 c0                	xor    %eax,%eax
+ 9b0:	50                   	push   %rax
+ 9b1:	48 63 f7             	movslq %edi,%rsi
+ 9b4:	48 89 c7             	mov    %rax,%rdi
+ 9b7:	e8 00 00 00 00       	call   9bc <find_task_by_vpid+0x37>	9b8: R_X86_64_PLT32	idr_find-0x4
+ 9bc:	48 85 c0             	test   %rax,%rax
+ 9bf:	74 14                	je     9d5 <find_task_by_vpid+0x50>
+ 9c1:	48 8b 48 30          	mov    0x30(%rax),%rcx
+ 9c5:	48 8d 81 50 fb ff ff 	lea    -0x4b0(%rcx),%rax
+ 9cc:	48 85 c9             	test   %rcx,%rcx
+ 9cf:	48 0f 44 c1          	cmove  %rcx,%rax
+ 9d3:	eb 02                	jmp    9d7 <find_task_by_vpid+0x52>
+ 9d5:	31 c0                	xor    %eax,%eax
+ 9d7:	59                   	pop    %rcx
+ 9d8:	c3                   	ret
+
+00000000000009d9 <find_vpid>:
+ 9d9:	f3 0f 1e fa          	endbr64
+ 9dd:	65 48 8b 05 00 00 00 00 	mov    %gs:0x0(%rip),%rax        # 9e5 <find_vpid+0xc>	9e1: R_X86_64_PC32	const_current_task-0x4
+ 9e5:	48 8b 80 a8 04 00 00 	mov    0x4a8(%rax),%rax
+ 9ec:	48 85 c0             	test   %rax,%rax
+ 9ef:	74 11                	je     a02 <find_vpid+0x29>
+ 9f1:	8b 48 04             	mov    0x4(%rax),%ecx
+ 9f4:	48 c1 e1 04          	shl    $0x4,%rcx
+ 9f8:	48 8b 84 08 88 00 00 00 	mov    0x88(%rax,%rcx,1),%rax
+ a00:	eb 02                	jmp    a04 <find_vpid+0x2b>
+ a02:	31 c0                	xor    %eax,%eax
+ a04:	48 63 f7             	movslq %edi,%rsi
+ a07:	48 89 c7             	mov    %rax,%rdi
+ a0a:	e9 00 00 00 00       	jmp    a0f <free_pid>	a0b: R_X86_64_PLT32	idr_find-0x4
+
+0000000000000a0f <free_pid>:
+ a0f:	f3 0f 1e fa          	endbr64
+ a13:	41 57                	push   %r15
+ a15:	41 56                	push   %r14
+ a17:	41 55                	push   %r13
+ a19:	41 54                	push   %r12
+ a1b:	53                   	push   %rbx
+ a1c:	48 89 fb             	mov    %rdi,%rbx
+ a1f:	44 8b 67 04          	mov    0x4(%rdi),%r12d
+ a23:	49 c1 e4 04          	shl    $0x4,%r12
+ a27:	4a 8b bc 27 88 00 00 00 	mov    0x88(%rdi,%r12,1),%rdi
+ a2f:	48 85 ff             	test   %rdi,%rdi
+ a32:	74 09                	je     a3d <free_pid+0x2e>
+ a34:	48 83 ef 80          	sub    $0xffffffffffffff80,%rdi
+ a38:	e8 00 00 00 00       	call   a3d <free_pid+0x2e>	a39: R_X86_64_PLT32	__ns_ref_active_put-0x4
+ a3d:	48 c7 c7 00 00 00 00 	mov    $0x0,%rdi	a40: R_X86_64_32S	.data..cacheline_aligned
+ a44:	e8 00 00 00 00       	call   a49 <free_pid+0x3a>	a45: R_X86_64_PLT32	_raw_spin_lock-0x4
+ a49:	49 83 c4 10          	add    $0x10,%r12
+ a4d:	45 31 ed             	xor    %r13d,%r13d
+ a50:	4e 63 b4 2b 80 00 00 00 	movslq 0x80(%rbx,%r13,1),%r14
+ a58:	4e 8b bc 2b 88 00 00 00 	mov    0x88(%rbx,%r13,1),%r15
+ a60:	41 8b 4f 28          	mov    0x28(%r15),%ecx
+ a64:	8d 41 ff             	lea    -0x1(%rcx),%eax
+ a67:	41 89 47 28          	mov    %eax,0x28(%r15)
+ a6b:	83 c1 fe             	add    $0xfffffffe,%ecx
+ a6e:	83 f9 02             	cmp    $0x2,%ecx
+ a71:	73 0b                	jae    a7e <free_pid+0x6f>
+ a73:	49 8b 7f 30          	mov    0x30(%r15),%rdi
+ a77:	e8 00 00 00 00       	call   a7c <free_pid+0x6d>	a78: R_X86_64_PLT32	wake_up_process-0x4
+ a7c:	eb 08                	jmp    a86 <free_pid+0x77>
+ a7e:	f7 d8                	neg    %eax
+ a80:	71 04                	jno    a86 <free_pid+0x77>
+ a82:	49 8b 47 30          	mov    0x30(%r15),%rax
+ a86:	4c 89 ff             	mov    %r15,%rdi
+ a89:	4c 89 f6             	mov    %r14,%rsi
+ a8c:	e8 00 00 00 00       	call   a91 <free_pid+0x82>	a8d: R_X86_64_PLT32	idr_remove-0x4
+ a91:	49 83 c5 10          	add    $0x10,%r13
+ a95:	4d 39 ec             	cmp    %r13,%r12
+ a98:	75 b6                	jne    a50 <free_pid+0x41>
+ a9a:	48 c7 c7 00 00 00 00 	mov    $0x0,%rdi	a9d: R_X86_64_32S	.data..cacheline_aligned
+ aa1:	e8 00 00 00 00       	call   aa6 <free_pid+0x97>	aa2: R_X86_64_PLT32	_raw_spin_unlock-0x4
+ aa6:	48 89 df             	mov    %rbx,%rdi
+ aa9:	e8 00 00 00 00       	call   aae <free_pid+0x9f>	aaa: R_X86_64_PLT32	pidfs_remove_pid-0x4
+ aae:	48 83 c3 70          	add    $0x70,%rbx
+ ab2:	48 89 df             	mov    %rbx,%rdi
+ ab5:	48 c7 c6 00 00 00 00 	mov    $0x0,%rsi	ab8: R_X86_64_32S	delayed_put_pid
+ abc:	5b                   	pop    %rbx
+ abd:	41 5c                	pop    %r12
+ abf:	41 5d                	pop    %r13
+ ac1:	41 5e                	pop    %r14
+ ac3:	41 5f                	pop    %r15
+ ac5:	e9 00 00 00 00       	jmp    aca <free_pids>	ac6: R_X86_64_PLT32	call_rcu-0x4
+
+0000000000000aca <free_pids>:
+ aca:	f3 0f 1e fa          	endbr64
+ ace:	41 56                	push   %r14
+ ad0:	53                   	push   %rbx
+ ad1:	50                   	push   %rax
+ ad2:	48 89 fb             	mov    %rdi,%rbx
+ ad5:	41 be 03 00 00 00    	mov    $0x3,%r14d
+ adb:	4a 8b 3c f3          	mov    (%rbx,%r14,8),%rdi
+ adf:	48 85 ff             	test   %rdi,%rdi
+ ae2:	74 05                	je     ae9 <free_pids+0x1f>
+ ae4:	e8 00 00 00 00       	call   ae9 <free_pids+0x1f>	ae5: R_X86_64_PLT32	free_pid-0x4
+ ae9:	49 83 c6 ff          	add    $0xffffffffffffffff,%r14
+ aed:	72 ec                	jb     adb <free_pids+0x11>
+ aef:	48 83 c4 08          	add    $0x8,%rsp
+ af3:	5b                   	pop    %rbx
+ af4:	41 5e                	pop    %r14
+ af6:	c3                   	ret
+
+0000000000000af7 <get_pid_task>:
+ af7:	f3 0f 1e fa          	endbr64
+ afb:	53                   	push   %rbx
+ afc:	65 48 ff 05 00 00 00 00 	incq   %gs:0x0(%rip)        # b04 <get_pid_task+0xd>	b00: R_X86_64_PC32	__preempt_count-0x4
+ b04:	48 85 ff             	test   %rdi,%rdi
+ b07:	74 28                	je     b31 <get_pid_task+0x3a>
+ b09:	89 f0                	mov    %esi,%eax
+ b0b:	48 8b 7c c7 30       	mov    0x30(%rdi,%rax,8),%rdi
+ b10:	48 85 ff             	test   %rdi,%rdi
+ b13:	74 1c                	je     b31 <get_pid_task+0x3a>
+ b15:	48 c1 e0 04          	shl    $0x4,%rax
+ b19:	48 29 c7             	sub    %rax,%rdi
+ b1c:	48 8d 9f 50 fb ff ff 	lea    -0x4b0(%rdi),%rbx
+ b23:	48 81 c7 78 fb ff ff 	add    $0xfffffffffffffb78,%rdi
+ b2a:	e8 00 00 00 00       	call   b2f <get_pid_task+0x38>	b2b: R_X86_64_PLT32	refcount_inc-0x4
+ b2f:	eb 02                	jmp    b33 <get_pid_task+0x3c>
+ b31:	31 db                	xor    %ebx,%ebx
+ b33:	e8 00 00 00 00       	call   b38 <get_pid_task+0x41>	b34: R_X86_64_PLT32	__rcu_read_unlock-0x4
+ b38:	48 89 d8             	mov    %rbx,%rax
+ b3b:	5b                   	pop    %rbx
+ b3c:	c3                   	ret
+
+0000000000000b3d <get_task_pid>:
+ b3d:	f3 0f 1e fa          	endbr64
+ b41:	65 48 ff 05 00 00 00 00 	incq   %gs:0x0(%rip)        # b49 <get_task_pid+0xc>	b45: R_X86_64_PC32	__preempt_count-0x4
+ b49:	85 f6                	test   %esi,%esi
+ b4b:	74 16                	je     b63 <get_task_pid+0x26>
+ b4d:	48 8b 87 d0 05 00 00 	mov    0x5d0(%rdi),%rax
+ b54:	89 f1                	mov    %esi,%ecx
+ b56:	48 8d 3c c8          	lea    (%rax,%rcx,8),%rdi
+ b5a:	48 81 c7 88 00 00 00 	add    $0x88,%rdi
+ b61:	eb 07                	jmp    b6a <get_task_pid+0x2d>
+ b63:	48 81 c7 a8 04 00 00 	add    $0x4a8,%rdi
+ b6a:	53                   	push   %rbx
+ b6b:	48 8b 1f             	mov    (%rdi),%rbx
+ b6e:	48 85 db             	test   %rbx,%rbx
+ b71:	74 08                	je     b7b <get_task_pid+0x3e>
+ b73:	48 89 df             	mov    %rbx,%rdi
+ b76:	e8 00 00 00 00       	call   b7b <get_task_pid+0x3e>	b77: R_X86_64_PLT32	refcount_inc-0x4
+ b7b:	e8 00 00 00 00       	call   b80 <get_task_pid+0x43>	b7c: R_X86_64_PLT32	__rcu_read_unlock-0x4
+ b80:	48 89 d8             	mov    %rbx,%rax
+ b83:	5b                   	pop    %rbx
+ b84:	c3                   	ret
+
+0000000000000b85 <idr_preload_end>:
+ b85:	f3 0f 1e fa          	endbr64
+ b89:	e9 00 00 00 00       	jmp    b8e <pid_nr_ns>	b8a: R_X86_64_PLT32	__rcu_read_unlock-0x4
+
+0000000000000b8e <pid_nr_ns>:
+ b8e:	f3 0f 1e fa          	endbr64
+ b92:	31 c0                	xor    %eax,%eax
+ b94:	48 85 ff             	test   %rdi,%rdi
+ b97:	74 1e                	je     bb7 <pid_nr_ns+0x29>
+ b99:	48 85 f6             	test   %rsi,%rsi
+ b9c:	74 19                	je     bb7 <pid_nr_ns+0x29>
+ b9e:	8b 4e 40             	mov    0x40(%rsi),%ecx
+ ba1:	3b 4f 04             	cmp    0x4(%rdi),%ecx
+ ba4:	77 11                	ja     bb7 <pid_nr_ns+0x29>
+ ba6:	48 c1 e1 04          	shl    $0x4,%rcx
+ baa:	48 8b 94 0f 88 00 00 00 	mov    0x88(%rdi,%rcx,1),%rdx
+ bb2:	48 39 f2             	cmp    %rsi,%rdx
+ bb5:	74 01                	je     bb8 <pid_nr_ns+0x2a>
+ bb7:	c3                   	ret
+ bb8:	48 8d 04 0f          	lea    (%rdi,%rcx,1),%rax
+ bbc:	48 05 80 00 00 00    	add    $0x80,%rax
+ bc2:	8b 00                	mov    (%rax),%eax
+ bc4:	c3                   	ret
+
+0000000000000bc5 <pid_task>:
+ bc5:	f3 0f 1e fa          	endbr64
+ bc9:	48 85 ff             	test   %rdi,%rdi
+ bcc:	74 1a                	je     be8 <pid_task+0x23>
+ bce:	89 f1                	mov    %esi,%ecx
+ bd0:	48 8b 44 cf 30       	mov    0x30(%rdi,%rcx,8),%rax
+ bd5:	48 85 c0             	test   %rax,%rax
+ bd8:	74 0e                	je     be8 <pid_task+0x23>
+ bda:	48 c1 e1 04          	shl    $0x4,%rcx
+ bde:	48 29 c8             	sub    %rcx,%rax
+ be1:	48 05 50 fb ff ff    	add    $0xfffffffffffffb50,%rax
+ be7:	c3                   	ret
+ be8:	31 c0                	xor    %eax,%eax
+ bea:	c3                   	ret
+
+0000000000000beb <pid_vnr>:
+ beb:	f3 0f 1e fa          	endbr64
+ bef:	65 48 8b 05 00 00 00 00 	mov    %gs:0x0(%rip),%rax        # bf7 <pid_vnr+0xc>	bf3: R_X86_64_PC32	const_current_task-0x4
+ bf7:	48 8b 88 a8 04 00 00 	mov    0x4a8(%rax),%rcx
+ bfe:	31 c0                	xor    %eax,%eax
+ c00:	48 85 c9             	test   %rcx,%rcx
+ c03:	74 32                	je     c37 <pid_vnr+0x4c>
+ c05:	8b 51 04             	mov    0x4(%rcx),%edx
+ c08:	48 c1 e2 04          	shl    $0x4,%rdx
+ c0c:	48 8b 8c 11 88 00 00 00 	mov    0x88(%rcx,%rdx,1),%rcx
+ c14:	48 85 ff             	test   %rdi,%rdi
+ c17:	74 1e                	je     c37 <pid_vnr+0x4c>
+ c19:	48 85 c9             	test   %rcx,%rcx
+ c1c:	74 19                	je     c37 <pid_vnr+0x4c>
+ c1e:	8b 51 40             	mov    0x40(%rcx),%edx
+ c21:	3b 57 04             	cmp    0x4(%rdi),%edx
+ c24:	77 11                	ja     c37 <pid_vnr+0x4c>
+ c26:	48 c1 e2 04          	shl    $0x4,%rdx
+ c2a:	48 8b b4 17 88 00 00 00 	mov    0x88(%rdi,%rdx,1),%rsi
+ c32:	48 39 ce             	cmp    %rcx,%rsi
+ c35:	74 01                	je     c38 <pid_vnr+0x4d>
+ c37:	c3                   	ret
+ c38:	48 8d 04 17          	lea    (%rdi,%rdx,1),%rax
+ c3c:	48 05 80 00 00 00    	add    $0x80,%rax
+ c42:	8b 00                	mov    (%rax),%eax
+ c44:	c3                   	ret
+
+0000000000000c45 <pidfd_get_pid>:
+ c45:	f3 0f 1e fa          	endbr64
+ c49:	41 57                	push   %r15
+ c4b:	41 56                	push   %r14
+ c4d:	41 54                	push   %r12
+ c4f:	53                   	push   %rbx
+ c50:	50                   	push   %rax
+ c51:	49 89 f6             	mov    %rsi,%r14
+ c54:	e8 00 00 00 00       	call   c59 <pidfd_get_pid+0x14>	c55: R_X86_64_PLT32	fdget-0x4
+ c59:	48 85 c0             	test   %rax,%rax
+ c5c:	74 41                	je     c9f <pidfd_get_pid+0x5a>
+ c5e:	49 89 c4             	mov    %rax,%r12
+ c61:	49 89 c7             	mov    %rax,%r15
+ c64:	49 83 e7 fc          	and    $0xfffffffffffffffc,%r15
+ c68:	4c 89 ff             	mov    %r15,%rdi
+ c6b:	e8 00 00 00 00       	call   c70 <pidfd_get_pid+0x2b>	c6c: R_X86_64_PLT32	pidfd_pid-0x4
+ c70:	48 89 c3             	mov    %rax,%rbx
+ c73:	48 3d 00 f0 ff ff    	cmp    $0xfffffffffffff000,%rax
+ c79:	77 14                	ja     c8f <pidfd_get_pid+0x4a>
+ c7b:	48 85 db             	test   %rbx,%rbx
+ c7e:	74 08                	je     c88 <pidfd_get_pid+0x43>
+ c80:	48 89 df             	mov    %rbx,%rdi
+ c83:	e8 00 00 00 00       	call   c88 <pidfd_get_pid+0x43>	c84: R_X86_64_PLT32	refcount_inc-0x4
+ c88:	41 8b 47 28          	mov    0x28(%r15),%eax
+ c8c:	41 89 06             	mov    %eax,(%r14)
+ c8f:	41 f6 c4 01          	test   $0x1,%r12b
+ c93:	74 11                	je     ca6 <pidfd_get_pid+0x61>
+ c95:	4c 89 ff             	mov    %r15,%rdi
+ c98:	e8 00 00 00 00       	call   c9d <pidfd_get_pid+0x58>	c99: R_X86_64_PLT32	fput-0x4
+ c9d:	eb 07                	jmp    ca6 <pidfd_get_pid+0x61>
+ c9f:	48 c7 c3 f7 ff ff ff 	mov    $0xfffffffffffffff7,%rbx
+ ca6:	48 89 d8             	mov    %rbx,%rax
+ ca9:	48 83 c4 08          	add    $0x8,%rsp
+ cad:	5b                   	pop    %rbx
+ cae:	41 5c                	pop    %r12
+ cb0:	41 5e                	pop    %r14
+ cb2:	41 5f                	pop    %r15
+ cb4:	c3                   	ret
+
+0000000000000cb5 <pidfd_get_task>:
+ cb5:	f3 0f 1e fa          	endbr64
+ cb9:	55                   	push   %rbp
+ cba:	41 57                	push   %r15
+ cbc:	41 56                	push   %r14
+ cbe:	53                   	push   %rbx
+ cbf:	50                   	push   %rax
+ cc0:	48 89 f3             	mov    %rsi,%rbx
+ cc3:	c7 44 24 04 00 00 00 00 	movl   $0x0,0x4(%rsp)
+ ccb:	81 ff ef d8 ff ff    	cmp    $0xffffd8ef,%edi
+ cd1:	74 14                	je     ce7 <pidfd_get_task+0x32>
+ cd3:	81 ff f0 d8 ff ff    	cmp    $0xffffd8f0,%edi
+ cd9:	75 48                	jne    d23 <pidfd_get_task+0x6e>
+ cdb:	31 ed                	xor    %ebp,%ebp
+ cdd:	65 48 8b 3d 00 00 00 00 	mov    %gs:0x0(%rip),%rdi        # ce5 <pidfd_get_task+0x30>	ce1: R_X86_64_PC32	const_current_task-0x4
+ ce5:	eb 0d                	jmp    cf4 <pidfd_get_task+0x3f>
+ ce7:	bd 01 00 00 00       	mov    $0x1,%ebp
+ cec:	65 48 8b 3d 00 00 00 00 	mov    %gs:0x0(%rip),%rdi        # cf4 <pidfd_get_task+0x3f>	cf0: R_X86_64_PC32	const_current_task-0x4
+ cf4:	89 ee                	mov    %ebp,%esi
+ cf6:	e8 00 00 00 00       	call   cfb <pidfd_get_task+0x46>	cf7: R_X86_64_PLT32	get_task_pid-0x4
+ cfb:	49 89 c6             	mov    %rax,%r14
+ cfe:	4c 89 f7             	mov    %r14,%rdi
+ d01:	89 ee                	mov    %ebp,%esi
+ d03:	e8 00 00 00 00       	call   d08 <pidfd_get_task+0x53>	d04: R_X86_64_PLT32	get_pid_task-0x4
+ d08:	49 89 c7             	mov    %rax,%r15
+ d0b:	4c 89 f7             	mov    %r14,%rdi
+ d0e:	e8 00 00 00 00       	call   d13 <pidfd_get_task+0x5e>	d0f: R_X86_64_PLT32	put_pid-0x4
+ d13:	4d 85 ff             	test   %r15,%r15
+ d16:	74 27                	je     d3f <pidfd_get_task+0x8a>
+ d18:	8b 44 24 04          	mov    0x4(%rsp),%eax
+ d1c:	89 03                	mov    %eax,(%rbx)
+ d1e:	4d 89 fe             	mov    %r15,%r14
+ d21:	eb 23                	jmp    d46 <pidfd_get_task+0x91>
+ d23:	48 8d 74 24 04       	lea    0x4(%rsp),%rsi
+ d28:	e8 00 00 00 00       	call   d2d <pidfd_get_task+0x78>	d29: R_X86_64_PLT32	pidfd_get_pid-0x4
+ d2d:	49 89 c6             	mov    %rax,%r14
+ d30:	bd 01 00 00 00       	mov    $0x1,%ebp
+ d35:	48 3d 00 f0 ff ff    	cmp    $0xfffffffffffff000,%rax
+ d3b:	76 c1                	jbe    cfe <pidfd_get_task+0x49>
+ d3d:	eb 07                	jmp    d46 <pidfd_get_task+0x91>
+ d3f:	49 c7 c6 fd ff ff ff 	mov    $0xfffffffffffffffd,%r14
+ d46:	4c 89 f0             	mov    %r14,%rax
+ d49:	48 83 c4 08          	add    $0x8,%rsp
+ d4d:	5b                   	pop    %rbx
+ d4e:	41 5e                	pop    %r14
+ d50:	41 5f                	pop    %r15
+ d52:	5d                   	pop    %rbp
+ d53:	c3                   	ret
+
+0000000000000d54 <put_pid>:
+ d54:	f3 0f 1e fa          	endbr64
+ d58:	41 56                	push   %r14
+ d5a:	53                   	push   %rbx
+ d5b:	50                   	push   %rax
+ d5c:	48 85 ff             	test   %rdi,%rdi
+ d5f:	74 36                	je     d97 <put_pid+0x43>
+ d61:	48 89 fb             	mov    %rdi,%rbx
+ d64:	8b 47 04             	mov    0x4(%rdi),%eax
+ d67:	48 c1 e0 04          	shl    $0x4,%rax
+ d6b:	4c 8b b4 07 88 00 00 00 	mov    0x88(%rdi,%rax,1),%r14
+ d73:	e8 00 00 00 00       	call   d78 <put_pid+0x24>	d74: R_X86_64_PLT32	__refcount_sub_and_test.constprop.0-0x4
+ d78:	84 c0                	test   %al,%al
+ d7a:	74 1b                	je     d97 <put_pid+0x43>
+ d7c:	48 89 df             	mov    %rbx,%rdi
+ d7f:	e8 00 00 00 00       	call   d84 <put_pid+0x30>	d80: R_X86_64_PLT32	pidfs_free_pid-0x4
+ d84:	49 8b 7e 38          	mov    0x38(%r14),%rdi
+ d88:	48 89 de             	mov    %rbx,%rsi
+ d8b:	48 83 c4 08          	add    $0x8,%rsp
+ d8f:	5b                   	pop    %rbx
+ d90:	41 5e                	pop    %r14
+ d92:	e9 00 00 00 00       	jmp    d97 <put_pid+0x43>	d93: R_X86_64_PLT32	kmem_cache_free-0x4
+ d97:	48 83 c4 08          	add    $0x8,%rsp
+ d9b:	5b                   	pop    %rbx
+ d9c:	41 5e                	pop    %r14
+ d9e:	c3                   	ret
+
+0000000000000d9f <refcount_inc>:
+ d9f:	f3 0f 1e fa          	endbr64
+ da3:	be 01 00 00 00       	mov    $0x1,%esi
+ da8:	b8 01 00 00 00       	mov    $0x1,%eax
+ dad:	f0 0f c1 07          	lock xadd %eax,(%rdi)
+ db1:	85 c0                	test   %eax,%eax
+ db3:	74 0c                	je     dc1 <refcount_inc+0x22>
+ db5:	3d ff ff ff 7f       	cmp    $0x7fffffff,%eax
+ dba:	0f 83 00 00 00 00    	jae    dc0 <refcount_inc+0x21>	dbc: R_X86_64_PLT32	refcount_warn_saturate-0x4
+ dc0:	c3                   	ret
+ dc1:	be 02 00 00 00       	mov    $0x2,%esi
+ dc6:	e9 00 00 00 00       	jmp    dcb <register_pidns_sysctls>	dc7: R_X86_64_PLT32	refcount_warn_saturate-0x4
+
+0000000000000dcb <register_pidns_sysctls>:
+ dcb:	f3 0f 1e fa          	endbr64
+ dcf:	31 c0                	xor    %eax,%eax
+ dd1:	c3                   	ret
+
+0000000000000dd2 <task_active_pid_ns>:
+ dd2:	f3 0f 1e fa          	endbr64
+ dd6:	48 8b 87 a8 04 00 00 	mov    0x4a8(%rdi),%rax
+ ddd:	48 85 c0             	test   %rax,%rax
+ de0:	74 10                	je     df2 <task_active_pid_ns+0x20>
+ de2:	8b 48 04             	mov    0x4(%rax),%ecx
+ de5:	48 c1 e1 04          	shl    $0x4,%rcx
+ de9:	48 8b 84 08 88 00 00 00 	mov    0x88(%rax,%rcx,1),%rax
+ df1:	c3                   	ret
+ df2:	31 c0                	xor    %eax,%eax
+ df4:	c3                   	ret
+
+0000000000000df5 <transfer_pid>:
+ df5:	f3 0f 1e fa          	endbr64
+ df9:	41 89 d0             	mov    %edx,%r8d
+ dfc:	49 c1 e0 04          	shl    $0x4,%r8
+ e00:	b9 b0 04 00 00       	mov    $0x4b0,%ecx
+ e05:	48 8d 04 0f          	lea    (%rdi,%rcx,1),%rax
+ e09:	4c 01 c0             	add    %r8,%rax
+ e0c:	48 01 f1             	add    %rsi,%rcx
+ e0f:	4c 01 c1             	add    %r8,%rcx
+ e12:	4a 8b 94 07 b0 04 00 00 	mov    0x4b0(%rdi,%r8,1),%rdx
+ e1a:	4a 89 94 06 b0 04 00 00 	mov    %rdx,0x4b0(%rsi,%r8,1)
+ e22:	4a 8b bc 07 b8 04 00 00 	mov    0x4b8(%rdi,%r8,1),%rdi
+ e2a:	4a 89 bc 06 b8 04 00 00 	mov    %rdi,0x4b8(%rsi,%r8,1)
+ e32:	48 89 0f             	mov    %rcx,(%rdi)
+ e35:	48 85 d2             	test   %rdx,%rdx
+ e38:	74 04                	je     e3e <transfer_pid+0x49>
+ e3a:	48 89 4a 08          	mov    %rcx,0x8(%rdx)
+ e3e:	48 b9 22 01 00 00 00 00 ad de 	movabs $0xdead000000000122,%rcx
+ e48:	48 89 48 08          	mov    %rcx,0x8(%rax)
+ e4c:	c3                   	ret
+
+0000000000000e4d <unregister_pidns_sysctls>:
+ e4d:	f3 0f 1e fa          	endbr64
+ e51:	c3                   	ret
+
+Disassembly of section .init.text:
+
+0000000000000000 <pid_idr_init>:
+   0:	f3 0f 1e fa          	endbr64
+   4:	8b 05 00 00 00 00    	mov    0x0(%rip),%eax        # a <pid_idr_init+0xa>	6: R_X86_64_PC32	__num_possible_cpus-0x4
+   a:	89 c6                	mov    %eax,%esi
+   c:	c1 e6 0a             	shl    $0xa,%esi
+   f:	8b 0d 00 00 00 00    	mov    0x0(%rip),%ecx        # 15 <pid_idr_init+0x15>	11: R_X86_64_PC32	init_pid_ns+0x40
+  15:	39 ce                	cmp    %ecx,%esi
+  17:	0f 4e f1             	cmovle %ecx,%esi
+  1a:	b9 00 00 40 00       	mov    $0x400000,%ecx
+  1f:	39 ce                	cmp    %ecx,%esi
+  21:	0f 4d f1             	cmovge %ecx,%esi
+  24:	89 35 00 00 00 00    	mov    %esi,0x0(%rip)        # 2a <pid_idr_init+0x2a>	26: R_X86_64_PC32	init_pid_ns+0x40
+  2a:	c1 e0 03             	shl    $0x3,%eax
+  2d:	3b 05 00 00 00 00    	cmp    0x0(%rip),%eax        # 33 <pid_idr_init+0x33>	2f: R_X86_64_PC32	.data+0x1fc
+  33:	7e 06                	jle    3b <pid_idr_init+0x3b>
+  35:	89 05 00 00 00 00    	mov    %eax,0x0(%rip)        # 3b <pid_idr_init+0x3b>	37: R_X86_64_PC32	.data+0x1fc
+  3b:	53                   	push   %rbx
+  3c:	48 83 ec 30          	sub    $0x30,%rsp
+  40:	8b 15 00 00 00 00    	mov    0x0(%rip),%edx        # 46 <pid_idr_init+0x46>	42: R_X86_64_PC32	.data+0x1fc
+  46:	31 db                	xor    %ebx,%ebx
+  48:	48 c7 c7 00 00 00 00 	mov    $0x0,%rdi	4b: R_X86_64_32S	.rodata.str1.1+0x11
+  4f:	31 c0                	xor    %eax,%eax
+  51:	e8 00 00 00 00       	call   56 <pid_idr_init+0x56>	52: R_X86_64_PLT32	_printk-0x4
+  56:	89 1d 00 00 00 00    	mov    %ebx,0x0(%rip)        # 5c <pid_idr_init+0x5c>	58: R_X86_64_PC32	init_pid_ns-0x4
+  5c:	c7 05 00 00 00 00 04 00 00 01 	movl   $0x1000004,0x0(%rip)        # 66 <pid_idr_init+0x66>	5e: R_X86_64_PC32	init_pid_ns-0x4
+  66:	48 89 1d 00 00 00 00 	mov    %rbx,0x0(%rip)        # 6d <pid_idr_init+0x6d>	69: R_X86_64_PC32	init_pid_ns+0x4
+  6d:	89 1d 00 00 00 00    	mov    %ebx,0x0(%rip)        # 73 <pid_idr_init+0x73>	6f: R_X86_64_PC32	init_pid_ns+0xc
+  73:	89 1d 00 00 00 00    	mov    %ebx,0x0(%rip)        # 79 <pid_idr_init+0x79>	75: R_X86_64_PC32	init_pid_ns+0x10
+  79:	48 8d 54 24 08       	lea    0x8(%rsp),%rdx
+  7e:	c7 02 08 00 00 00    	movl   $0x8,(%rdx)
+  84:	48 89 5a 18          	mov    %rbx,0x18(%rdx)
+  88:	89 5a 20             	mov    %ebx,0x20(%rdx)
+  8b:	48 89 5a 04          	mov    %rbx,0x4(%rdx)
+  8f:	48 89 5a 09          	mov    %rbx,0x9(%rdx)
+  93:	48 c7 c7 00 00 00 00 	mov    $0x0,%rdi	96: R_X86_64_32S	.rodata.str1.1+0x35
+  9a:	be 90 00 00 00       	mov    $0x90,%esi
+  9f:	b9 10 01 00 00       	mov    $0x110,%ecx
+  a4:	e8 00 00 00 00       	call   a9 <pid_idr_init+0xa9>	a5: R_X86_64_PLT32	__kmem_cache_create_args-0x4
+  a9:	48 89 05 00 00 00 00 	mov    %rax,0x0(%rip)        # b0 <pid_idr_init+0xb0>	ac: R_X86_64_PC32	init_pid_ns+0x34
+  b0:	48 83 c4 30          	add    $0x30,%rsp
+  b4:	5b                   	pop    %rbx
+  b5:	c3                   	ret
+
+00000000000000b6 <pid_namespace_sysctl_init>:
+  b6:	f3 0f 1e fa          	endbr64
+  ba:	31 c0                	xor    %eax,%eax
+  bc:	c3                   	ret

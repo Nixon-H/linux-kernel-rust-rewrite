@@ -1,0 +1,22 @@
+{
+ "kernel/pid": {
+  "verdict": "FAIL",
+  "issue_count": 4,
+  "issues": [
+   "missing:.discard.addressable",
+   "diff:.init.text(184vs189)",
+   "diff:.text(3191vs3666)",
+   "reloc:145vs160"
+  ]
+ },
+ "mm/util": {
+  "verdict": "FAIL",
+  "issue_count": 4,
+  "issues": [
+   "diff:.init.text(31vs33)",
+   "diff:.rodata.str1.1(180vs180)",
+   "diff:.text(4287vs4386)",
+   "reloc:182vs202"
+  ]
+ }
+}

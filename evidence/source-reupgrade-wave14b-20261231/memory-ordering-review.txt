@@ -1,0 +1,92 @@
+wave-14b memory-ordering and low-level ABI review
+=================================================
+
+Scope: kernel/pid and mm/util genuine Rust ports, reviewed against the Linux
+7.3.7 x86-64 oracle composition and the active configuration.  This review is
+about externally visible ordering/ABI semantics, not about requiring identical
+compiler instruction selection.
+
+kernel/pid
+----------
+
+1. Refcount ordering is explicit architecture-level assembly.  Increment uses
+   `lock xaddl +1` exactly as the x86 relaxed atomic fetch-add composition.
+   Decrement uses `lock xaddl -1`; on x86 the LOCKed read/modify/write is the
+   full machine release composition used by the oracle.  The successful
+   one-to-zero transition then executes an acquire compiler fence before the
+   caller-visible true result.  Saturation/UAF diagnostics remain extern calls
+   to `refcount_warn_saturate` and do not strengthen or weaken the atomic RMW.
+2. RCU read-side entry is the active non-debug preempt-count composition:
+   compiler barrier, `incq %gs:__preempt_count`, compiler barrier.  RCU read
+   exit and `idr_preload_end()` use the same outlined preempt-enable sequence:
+   barrier, `decq %gs:__preempt_count`, conditional call to
+   `preempt_schedule_thunk` when the result reaches the schedulable state.
+   These symbols are implementation-local after integration, matching oracle
+   binding while preserving the exact operation order.
+3. `pidmap_lock` acquisition/release is delegated to the exact
+   `_raw_spin_lock`/`_raw_spin_unlock` execution-environment primitives.  No
+   hand-rolled weaker lock is substituted.
+4. RCU hlist insertion, deletion, replacement, and list-head swapping preserve
+   the upstream rculist.h store order.  Node links are initialized before the
+   publication store, reverse links are repaired after publication exactly as
+   upstream, and deleted nodes receive the upstream LIST_POISON2 value.  The
+   controlled differential compares the resulting list bytes and event order.
+5. RCU callback publication remains the real `call_rcu` extern with the same
+   embedded rcu_head member and callback identity; it is not modeled as a
+   synchronous or unordered free.
+6. PID/task pointer reads used for lookup are volatile/dependent loads in the
+   same RCU read-side critical sections as upstream.  Namespace active refs are
+   the real `__ns_ref_active_get/put` externs rather than weakened plain
+   counters.
+
+mm/util
+-------
+
+1. mmap write locking is ordered as downstream oracle composition:
+   `down_write` first, then increment of `mm_lock_seq.sequence`, then the
+   seqcount write barrier.  Killable locking performs the sequence increment
+   only when `down_write_killable` returns success.  Unlock performs the write
+   barrier before the second sequence increment, invokes
+   `__mm_reset_vma_seqcounts` exactly when the incremented u32 wraps to zero,
+   and only then calls `up_write`.  The differential includes the
+   `0xfffffffe -> 0xffffffff -> 0` wrap case and observes the reset event.
+2. On x86-64 the upstream seqcount `smp_wmb()` is a compiler barrier rather
+   than a separate store fence instruction; the port uses explicit release
+   compiler fences at the same positions.  It does not omit the barrier merely
+   because the hardware is TSO.
+3. `vma_set_file()` preserves upstream ordering: a LOCKed `xaddq` increment of
+   the replacement file reference first, then read/swap of `vma->vm_file`,
+   then `fput` of the old file.  The differential compares reference counts and
+   call order for replace, same-file, and anonymous-input cases.
+4. `get_cmdline()` uses plain `_raw_spin_lock`/`_raw_spin_unlock` around the
+   mm argument/environment range, matching oracle disassembly.  It does not use
+   the irqsave/irqrestore variant.  `access_process_vm`, `strnlen`, and
+   `mmput` ordering is compared byte-for-byte in the transcript.
+5. The allocation `_RET_IP_` ABI is exact rather than a frame-layout guess.
+   Public allocation entries are endbr64-correct assembly trampolines that
+   read `(%rsp)` before touching the stack and tail-jump to implementation-
+   only Rust bodies.  `kstrdup_const` and `kmemdup_array` propagate the
+   original caller because the oracle tail-jumps; `strndup_user` intentionally
+   keeps the nested memdup_user callsite because the oracle calls rather than
+   tail-jumps there.  The harness records the caller token: direct cases
+   require exact equality, while the nested strndup case requires a nonzero
+   token class because independent oracle/Rust code layouts legitimately have
+   different internal addresses.
+6. `memcmp_pages` remains a weak function symbol in both standalone and
+   linked vmlinux symbol tables.  Its endbr64-correct one-jump linkage thunk
+   preserves interposition while all production comparison logic is in a
+   local Rust body.  Weak binding and behavior are exact; the ELF st_size and
+   body layout are compiler representation, not semantics.
+7. VMA mmap-action completion preserves lock ordering: hide-from-rmap VMAs
+   propagate the changed private data before the write-side sequence is
+   closed through `up_write`; failure paths unmap before applying any error
+   override; the `vm_ops->mapped` callback position matches oracle events.
+8. Direct-map/page/folio accesses are volatile typed reads/writes at pinned
+   bindgen offsets.  REP MOVSB/STOSB inline forms are used only where the x86
+   kernel header composition lowers memcpy/memset that way; synchronization
+   externs are never replaced by plain data accesses.
+
+Conclusion: no relaxed ordering was substituted for a stronger upstream
+ordering, no lock/unlock pair was dropped or reordered, allocation caller
+tokens are architecturally captured rather than zeroed, and weak/IBT-visible
+entry properties required by the active kernel are preserved.

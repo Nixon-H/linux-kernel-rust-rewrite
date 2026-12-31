@@ -1,0 +1,26 @@
+integrated objects:
+41c9e457ee998ecd15e0abe45bdeb8e25919975519f5795878a90b3cedd72416  /home/nixon/kernel-build-env/build/kernel/pid_rust.o
+bede7f27fffb7e606f92e5d901a6ccbf23025a93ecd7fd286c9cd92006d2f2d9  /home/nixon/kernel-build-env/build/mm/util_rust.o
+standalone objects:
+cfb012b65c74a1043a617dc926049cc4c513a2a671de4146798beebc3a272d2f  /tmp/wave14b-work/pid-compile-final/pid.c.o
+f321306fd14911c4ecbecb05f01cf5a145f86b668a66db7716952af53423cb3f  /tmp/wave14b-work/util-compile-final/util.c.o
+oracle objects:
+ec0d8538b327848d72af6f1c2ed8d521d702ec3585205bc22394590f3c02d1d0  /home/nixon/kernel-build-env/build/kernel/pid.o
+1b8c000d3db544bcf5d287a73ab2c230a98888335c5cc9120835a85a5cc1ab6e  /home/nixon/kernel-build-env/build/mm/util.o
+localized pid symbols:
+0000000000000000 t __change_pid
+0000000000000808 t delayed_put_pid
+0000000000000b85 t idr_preload_end
+00000000000000b6 t pid_namespace_sysctl_init
+0000000000000079 t __rcu_read_unlock
+0000000000000d9f t refcount_inc
+000000000000008d t __refcount_sub_and_test.constprop.0
+localized util symbols:
+0000000000000747 t folio_nr_pages
+0000000000000000 t init_user_buckets
+00000000000009b2 t kmap_local_page
+0000000000000a80 t mksaveddirty_shift
+0000000000000cec t set_ps_flags.isra.0
+weak memcmp integrated:
+    12: 00000000000001d1    50 FUNC    LOCAL  DEFAULT    1 _RNvCsbPf9NwpTaej_9util_rust17memcmp_pages_body
+    99: 0000000000000000     9 FUNC    WEAK   DEFAULT    1 memcmp_pages

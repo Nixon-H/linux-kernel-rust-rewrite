@@ -1,0 +1,31 @@
+wave-14b evidence index — kernel/pid.c and mm/util.c source re-upgrade (2026-12-31)
+
+upstream-pid.c / upstream-util.c — pristine Linux 7.3.7 upstream sources used for complete translation-unit analysis
+pretranscription-pid.c.rs / pretranscription-util.c.rs — pre-conversion byte-exact object-level transcriptions recovered from git HEAD
+oracle-and-pretranscription-hashes.txt — sha256 of final canonical artifacts, pretranscription artifacts, oracle objects, and final standalone Rust objects
+pid-oracle.objdump / pid-rust.objdump / util-oracle.objdump / util-rust.objdump — relocation-preserving no-raw-byte disassembly inventories used for interface/layout/composition analysis
+
+compile-pid.log/rc / compile-util.log/rc — warning-free standalone rustc compile logs (tools/compile_genuine_port.py, COMPILE CLEAN); the shared rustc/libcore/libkernel metadata skew was repaired before these canonical compiles
+interface-{pid,util}-standalone.json and interface-{pid,util}-integrated.json — standalone and final integrated oracle interface comparisons, MATCH with no missing/extra semantic undefined symbols, no binding mismatches, and zero shim contamination
+interface-detail.txt — human-readable interface detail, including the fact that util's additional defined `_RNv...` names are local Rust implementation bodies rather than exported interface
+export-metadata-compare-standalone.json / export-metadata-compare.json — exact 13-record pid and 33-record util export order/offset/type/section-byte comparison, including correct GPL/KUnit namespace marker placement and byte-identical live non-text payload comparisons
+integrated-objects.json / integrated-objects.txt — final integrated object hashes/sizes, exact undefined extern surfaces, oracle-local binding lists, weak memcmp_pages evidence, and zero rust_helper references
+link-membership-evidence.txt — kernel/mm built-in.a membership, upstream-object absence, and vmlinux export/public/weak symbol presence
+integrate-meta.txt / localize-meta.txt / runtime-meta.txt — shared-lock integration, localization regeneration/rebuild, and runtime-validation timestamps plus hashes
+image-hashes.txt — final bzImage/vmlinux sha256 values
+
+pid_differential.c / run_pid_differential.sh / differential-pid.log/rc / differential-pid.stderr.log — host oracle-co-linked exact-machine-code pid lifecycle/pidfd differential harness and final result: byte-identical 5,783-byte oracle/Rust transcripts, 72 checks, zero failures
+util_differential.c / run_util_differential.sh / util-differential.log/rc — host oracle-co-linked exact-machine-code mm utility differential harness and final result: 258 comparisons, zero failures, zero harness compile warnings, including allocation caller-token equality and seqcount-wrap coverage
+weak-and-caller-metadata.txt — exact `_RET_IP_` capture and weak memcmp_pages/IBT symbol evidence
+memory-ordering-review.txt — synchronization/memory-ordering review for pid atomics/RCU/preempt composition and mm allocation caller, mmap seqcount, file-ref, command-line lock, weak memcmp, and mmap-action ordering
+
+byteverify-input.txt / byteverify.log/json/rc / byteverify-classification.txt — strict byteverify representation classifier output and complete adjudication of compiler instruction selection, internal-call relocation spelling, inlining/layout, address materialization, duplicated extern call sites, and live/dead payload sections
+util-rodata-string-compare.txt — proof that util `.rodata.str1.1` size mismatch is byte-for-byte length equality plus compiler ordering/permutation of exactly the same NUL-separated string multiset
+audit-adjudication.txt — active-config composition, inherited/toolchain adjudication, low-level `_RET_IP_`/weak/seqcount decisions, interface and representation adjudication, runtime evidence, and scope caveats
+
+kernel-build.log/rc — final localized integrated kernel build rc 0, bzImage ready as build #193, including kernel/pid_rust.o and mm/util_rust.o rebuilt with localization
+boot-final.log / boot-final.audit / boot-final.rc / boot-driver.log — final localized population boot: both initramfs markers, 88 top-level suites, 651 pass / 0 fail / 7 skip / 658 total, zero kernel-anomaly patterns; raw qemu_rc=124 is the normal harness timeout after completion
+stress-quick.log / stress-quick.stress.log / stress-quick-runner.txt / stress-quick.rc — final localized quick SMP2 stress PASS rc 0 in 32 s, 11 tests started, 10 unique tests passed, 4 environment-dependent skips, zero failures, clean shutdown, zero kernel-anomaly lines, canonical 88/651/0/7/658 KUnit population
+
+manifest-consistency.txt — post-bookkeeping exact artifact rows/hashes, integrated-copy identity, rollup counts, matrix/log references, and evidence return-code audit
+evidence-hashes.txt — sha256 of every evidence file in this directory except itself
