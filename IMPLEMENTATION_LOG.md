@@ -8661,7 +8661,7 @@ concurrent access ran from 10 threads; 3,125 rhlist add/delete pairs and 3,125
 random rhlist operations completed; and the test ended with `Started 10
 threads, 0 failed, rhltable test returns 0`.
 
-Quick two-CPU stress validation passed rc 0 in 34 seconds
+Quick two-CPU stress validation passed rc 0 in 33 seconds
 (`stress-quick.audit`, `stress-quick.stress.log`): 11 tests started, 10 unique
 tests passed, four environment-dependent skips, zero failures, two activated
 CPUs, canonical 88/651/0/7/658 KUnit population, clean shutdown, and zero
