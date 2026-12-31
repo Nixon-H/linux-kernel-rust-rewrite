@@ -1,0 +1,42 @@
+
+/home/nixon/kernel-build-env/build/lib/rcuref.o:     file format elf64-x86-64
+
+
+Disassembly of section .text:
+
+0000000000000000 <rcuref_get_slowpath>:
+   0:	f3 0f 1e fa          	endbr64
+   4:	8b 07                	mov    (%rdi),%eax
+   6:	3d ff ff ff bf       	cmp    $0xbfffffff,%eax
+   b:	76 09                	jbe    16 <rcuref_get_slowpath+0x16>
+   d:	c7 07 00 00 00 e0    	movl   $0xe0000000,(%rdi)
+  13:	31 c0                	xor    %eax,%eax
+  15:	c3                   	ret
+  16:	85 c0                	test   %eax,%eax
+  18:	78 03                	js     1d <rcuref_get_slowpath+0x1d>
+  1a:	b0 01                	mov    $0x1,%al
+  1c:	c3                   	ret
+  1d:	c7 07 00 00 00 a0    	movl   $0xa0000000,(%rdi)
+  23:	eb f5                	jmp    1a <rcuref_get_slowpath+0x1a>
+  25:	66 66 2e 0f 1f 84 00 	data16 cs nopw 0x0(%rax,%rax,1)
+  2c:	00 00 00 00 
+
+0000000000000030 <rcuref_put_slowpath>:
+  30:	f3 0f 1e fa          	endbr64
+  34:	89 f0                	mov    %esi,%eax
+  36:	83 fe ff             	cmp    $0xffffffff,%esi
+  39:	75 0f                	jne    4a <rcuref_put_slowpath+0x1a>
+  3b:	ba 00 00 00 e0       	mov    $0xe0000000,%edx
+  40:	f0 0f b1 17          	lock cmpxchg %edx,(%rdi)
+  44:	0f 94 c0             	sete   %al
+  47:	75 0f                	jne    58 <rcuref_put_slowpath+0x28>
+  49:	c3                   	ret
+  4a:	81 fe ff ff ff bf    	cmp    $0xbfffffff,%esi
+  50:	76 09                	jbe    5b <rcuref_put_slowpath+0x2b>
+  52:	c7 07 00 00 00 e0    	movl   $0xe0000000,(%rdi)
+  58:	31 c0                	xor    %eax,%eax
+  5a:	c3                   	ret
+  5b:	85 f6                	test   %esi,%esi
+  5d:	79 f9                	jns    58 <rcuref_put_slowpath+0x28>
+  5f:	c7 07 00 00 00 a0    	movl   $0xa0000000,(%rdi)
+  65:	eb f1                	jmp    58 <rcuref_put_slowpath+0x28>

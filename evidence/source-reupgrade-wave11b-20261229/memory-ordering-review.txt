@@ -1,0 +1,180 @@
+wave-11b concurrency-unit memory-ordering review
+=================================================
+
+Scope and active composition
+----------------------------
+
+Reviewed units: Linux 7.3.7 `lib/rcuref.c`, `kernel/task_work.c`, and
+`kernel/irq_work.c` for the validated x86-64 migration kernel.  Active facts:
+`CONFIG_SMP=y`, `CONFIG_PREEMPTION=y`, `CONFIG_PREEMPT_COUNT=y`,
+`CONFIG_IRQ_WORK=y`, `CONFIG_X86_LOCAL_APIC=y`, `CONFIG_BUG` unset,
+`CONFIG_PREEMPT_RT` absent, `CONFIG_NO_HZ` unset (`tick_nohz_tick_stopped()`
+is constant false), KASAN/KCSAN/lockdep/debug-spinlock/tracing unset, and the
+LAME-architecture weak `arch_irq_work_raise` fallback is overridden by the
+strong x86 definition in `arch/x86/kernel/irq_work.o` at final link.  The
+configuration hash is recorded in `oracle-provenance.txt`.
+
+lib/rcuref: oracle composition
+------------------------------
+
+1. `atomic_read()` of the refcount dword is one volatile dword `mov` load —
+   upstream's single-copy read; no fence on x86 TSO.
+2. `atomic_set()` of the DEAD/SATURATED restoration is a plain dword `mov`
+   store.  Restoration is safe because the saturation and dead zones each
+   tolerate 2^28 racing increment/decrement operations in either direction;
+   the zone never escapes due to a plain store.
+3. `WARN_ONCE(...)` conditions are evaluated as ordinary unsigned compares in
+   the active composition; with `CONFIG_BUG` unset there is no diagnostic
+   side effect, exactly like the oracle.
+4. `rcuref_put_slowpath` performs exactly one LOCK-prefixed dword
+   `cmpxchg` for the NOREF->DEAD transition with no retry: a concurrent
+   get() elevation or an already-dead word fails the single attempt and
+   returns false, which is the documented upstream contract.
+5. The release suffix of `atomic_try_cmpxchg_release` and the acquire of
+   `smp_acquire__after_ctrl_dep()` compile to no additional instructions on
+   x86-64: the LOCKed cmpxchg is already fully ordered architecturally, and
+   the acquire-after-control-dependency is a compiler barrier only.  The
+   inline-asm memory effects in the Rust port supply exactly that compiler
+   ordering — matching the oracle instruction shape is exact rather than a
+   strengthening.
+
+lib/rcuref: Rust comparison
+---------------------------
+
+The Rust object performs the identical volatile loads/stores, the identical
+single LOCKed dword cmpxchg (in-out expected protocol in `%eax`), the same
+unsigned zone comparisons in the same order, and no additional fences,
+helper calls, or panic paths.  The host differential executed 1,681,848
+checks with zero divergence, including the full zone-boundary cross product
+and 2x20,000 exactly-one-winner race rounds in which both implementations
+produced exactly one cmpxchg winner per round with the final word exactly
+RCUREF_DEAD.
+
+kernel/task_work: oracle composition
+------------------------------------
+
+1. `task->task_works` updates are LOCK-prefixed qword `cmpxchg` retries, both
+   in `task_work_add` (head insertion), `task_work_cancel_match` (unlink),
+   and `task_work_run` (head extraction to NULL or the `work_exited`
+   sentinel).  The non-suffixed upstream `try_cmpxchg()` is fully ordered;
+   the LOCKed instruction is the exact x86 form.
+2. `work->next` publication in add is a plain store ordered before the
+   cmpxchg by x86 TSO program order — no fence in the oracle and none in the
+   Rust object.
+3. Thread-flag notification uses `lock btsq` test-and-set over the embedded
+   thread-info flags qword at task_struct+0 for the test_and_set paths
+   (TWA_RESUME/TIF bit 0, TWA_SIGNAL/TIF bit 2), and the single-byte
+   `lock orb` form for the unconditional current-task set in TWA_NMI_CURRENT.
+   Atomic bit RMWs are fully ordered on x86; no extra ordering exists or is
+   needed.
+4. The wake/kick decision composition (`wake_up_state` returning nonzero
+   suppresses `kick_process`; TWA_SIGNAL_NO_IPI never kicks) is control flow,
+   not ordering.
+5. `task_work_run` pairs with `task_work_cancel_match` through the pi_lock
+   lock/unlock irq section: the lock acquisition synchronizes with any
+   in-flight canceler before entries are executed.  pi_lock operations use
+   the exact extern spinlock entry points.
+6. `cond_resched()` compiles to nothing with `CONFIG_PREEMPTION=y`, exactly
+   like the oracle — no rescheduling call exists in either object.
+7. `work_exited` sentinel installation uses the same cmpxchg machine: only
+   when the list is observed empty and PF_EXITING (flags dword bit 2 at
+   task+0x2c) is set.  After installation, adds observe the sentinel and
+   fail with -ESRCH without further cmpxchg attempts.
+
+kernel/task_work: Rust comparison
+---------------------------------
+
+The Rust object reproduces each of these compositions instruction-class
+exactly: same LOCKed qword cmpxchg retry shapes, same bit-RMW forms (`lock
+btsq`/`lock orb`), the same sentinel state machine, the same lock/unlock
+pairing, the same `%gs:current_task` and `this_cpu_off`-based percpu access
+for the NMI-resume irq_work static, and no panic paths or helper shims.  The
+host differential executed 154 checks over 14 scenarios — LIFO ordering,
+requeue-during-run recursion, cancel positions, func-matcher cancel, exit
+sentinel transitions, notify-mode wake/kick decision matrix, NMI_CURRENT
+validation — with zero divergence, and a direct probe confirmed non-vacuous
+exact LIFO execution (6 5 4 3 2 1).
+
+kernel/irq_work: oracle composition
+-----------------------------------
+
+1. `irq_work_claim` is upstream's x86 `atomic_fetch_or` machine: volatile
+   dword read plus a LOCKed dword cmpxchg retry loop or-ing
+   IRQ_WORK_CLAIMED|CSD_TYPE_IRQ_WORK (0x23); the PENDING bit of the
+   pre-claim value decides the exactly-one-winner return.
+2. `llist_add` publishes `node->next` with a plain store and then performs
+   one LOCKed qword cmpxchg of the percpu list head per retry.  Per-CPU
+   list storage requires no cross-cpu ordering beyond the atomic RMW because
+   only the local CPU (and IRQ/NMI nesting on that CPU) plus remote
+   `__smp_call_single_queue` producers access it — all through atomics.
+3. `llist_del_all` is a single `xchg` qword with NULL — implicitly LOCKed
+   on x86, providing the upstream atomic extraction in one instruction.
+4. `irq_work_single` clears PENDING with a plain dword store (the entry is
+   exclusively owned at that point), then issues the exact x86 architectural
+   full barrier `lock addl $0,-4(%rsp)` before invoking the callback, exactly
+   as upstream's `smp_mb()` pairs with the claim-side ordering.  After the
+   callback, a single LOCKed dword cmpxchg discards its result while
+   clearing BUSY — upstream's deliberate `(void)atomic_cmpxchg` race
+   tolerance.
+5. Preempt disable/enable are the exact `%gs:__preempt_count` inc/dec forms;
+   the decrement-to-zero edge calls `preempt_schedule_thunk` exactly like
+   the oracle.  Per-CPU RMWs need no LOCK prefix on x86 because only
+   same-CPU contexts can observe the single-instruction boundary.
+6. The raise decision (non-lazy first entry only) tail-calls
+   `arch_irq_work_raise` through the oracle's exact je-overlapping-reloc
+   conditional-tail-call encoding; LLVM independently emitted the same
+   encoding in the Rust object.
+7. `irq_work_run_list` begins with upstream's `BUG_ON(!irqs_disabled())`
+   composition: pushf/pop, IF bit test, conditional branch to a bare `ud2`
+   (GENERIC_BUG absent).  The trap is machine-exact in the Rust object.
+8. `irq_work_sync` implements the no-arch-interrupt rcuwait path with a
+   plain publication store of current into the wait cell, the
+   `smp_store_mb` composition for `set_current_state(TASK_UNINTERRUPTIBLE)`
+   — one implicitly LOCKed dword xchg on current->__state at task+0x18 —
+   then the busy-bit test/schedule loop, `finish_rcuwait`, and a tail-called
+   `synchronize_rcu`.  The APIC path is the pause busy loop on the BUSY bit.
+   The store-then-test ordering is exactly upstream's wakeup-race pairing:
+   the xchg full barrier prevents the state store and the busy test from
+   reordering.
+9. The discarded `WARN_ON_ONCE` evaluations (`cpu_is_offline` volatile `btq`
+   bitstring tests over `__cpu_online_mask`, the `in_nmi()` preempt-count
+   volatile read) remain present with no diagnostic side effect, exactly
+   like the oracle.
+10. `set_current_state`'s xchg pairs with the runner side: the runner clears
+    BUSY via the LOCKed cmpxchg (fully ordered) before the conditional
+    `rcuwait_wake_up`, so a sleeping syncer cannot miss the completion —
+    upstream's documented ordering, preserved instruction-class exactly.
+
+kernel/irq_work: Rust comparison
+--------------------------------
+
+The Rust object reproduces all of the above: identical LOCKed cmpxchg retry
+machines, the xchg extraction, the exact `lock addl $0,-4(%rsp)` barrier,
+the preempt inc/dec+thunk composition, the je-reloc conditional tail call,
+the pushf/ud2 trap, the rcuwait xchg composition, the volatile bitstring
+evaluations, and no panic paths or helper shims.  The host differential
+executed 32,358 checks with zero divergence: 16 bit-for-bit scenarios across
+the queue/queue_on/needs_cpu/single/sync matrix (the run/tick entry points
+through harness copies in which the conditional jump to the ud2 was NOPed
+byte-identically in both objects because userspace cannot clear IF), 2x4,000
+exactly-one-winner claim-race rounds (4000/4000 exact for both), and a
+producer/consumer stress that conserved queued==executed exactly for both.
+A direct probe confirmed non-vacuous exact LIFO execution (4 3 2 1), exactly
+one arch raise for a first entry, and the 0x23->0x22->0x20 flag transition
+chain.
+
+Cross-cutting ordering conclusion
+---------------------------------
+
+No conversion introduces any fence upgrade, relaxed downgrade, helper shim,
+or panic path.  Every LOCKed operation in the oracle has exactly one
+corresponding LOCKed operation of the same width in the Rust object under
+the same control-flow conditions; every plain/volatile access class matches;
+and the ordering-sensitive pairings documented upstream (claim/MB,
+publish/cmpxchg, state-xchg/test, sentinel cmpxchg) are preserved at the
+machine-instruction level.  Residual differences are register allocation,
+branch-inversion representation (jne vs je), endbr64 placement on local
+functions, the duplicate dead ud2 byte in the Rust irq_work_run_list trap
+edge, and the RIP-relative-vs-register forms of the boot_cpu_data bit test —
+all representation noise with identical machine semantics, adjudicated per
+the byteverify classification in this evidence pack.

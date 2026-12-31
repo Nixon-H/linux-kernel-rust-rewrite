@@ -1,0 +1,74 @@
+wave-11b host differential methodology
+=======================================
+
+Each harness co-links the renamed GCC oracle object with the freshly compiled
+genuine Rust object and executes both through identical state-machine input
+classes, comparing bit-for-bit.  Validation-only tooling: neither the
+harnesses nor the renamed/patched object copies participate in the kernel
+build.
+
+Shared host composition facts:
+
+- x86-64 userspace has %gs base zero, so the objects' `%gs:sym(%rip)` percpu
+  accesses resolve onto the harness's ordinary extern variables.  With the
+  harness `this_cpu_off == 0` the zero-based percpu composition of the kernel
+  is reproduced exactly: object `.data..percpu` storage is the live state.
+- Harness extern stubs (spinlocks, wake_up_state, kick_process,
+  irq_work_queue, schedule, rcuwait machinery, __smp_call_single_queue,
+  preempt_schedule_thunk, arch_irq_work_raise) are validation-only counting
+  implementations.  arch_irq_work_raise is a strong harness definition
+  overriding both objects' weak fallbacks exactly like
+  arch/x86/kernel/irq_work.o does in the kernel link.
+
+lib/rcuref (rcuref_differential.c):
+
+- Zero externs; direct bit-for-bit comparison of return value and final
+  refcount word across the zone-boundary input classes (ONEREF/MAXREF/
+  SATURATED/RELEASED/DEAD/NOREF boundaries +/-1), the full 21x21 cross
+  product of put inputs, and 2x200,000 pseudorandom dword inputs per
+  operation.
+- A third independent harness model written directly from the upstream C
+  cross-checks both implementations against the specification.
+- Concurrency: 2x20,000 rounds of 8-thread exactly-one-winner racing
+  put_slowpath(NOREF) — the single-cmpxchg/no-retry contract requires
+  exactly one winner per round and a final word of exactly RCUREF_DEAD.
+
+kernel/task_work (task_work_differential.c):
+
+- Harness-controlled fake task_struct at the oracle-validated byte offsets
+  (thread-info flags qword +0, flags dword +0x2c, task_works +0x628, pi_lock
+  +0x644).  14 scenarios compared over 11 snapshot dimensions each: packed
+  return values, chain topology hash, callback execution-order hash,
+  thread-info flags, wake/kick/irq_work counts, head nullness.
+- Scenarios: every notify mode, wake-up-state return variants, kick-once
+  semantics, LIFO ordering, requeue-during-run recursion, cancel at head/
+  middle/absent, func-matcher cancel, empty cancel, PF_EXITING sentinel
+  transitions (with the upstream contract that task_work_run is never
+  invoked again after the sentinel is installed — the harness originally
+  violated this and crashed BOTH implementations identically, confirming the
+  machine-exact sentinel semantics), NMI_CURRENT self/foreign validation.
+- Non-vacuous probe: six adds execute in exact order 6 5 4 3 2 1.
+
+kernel/irq_work (irq_work_differential.c):
+
+- 16 bit-for-bit scenarios over 15+ snapshot dimensions: queue basic/lazy/
+  hard-flag compositions, run/tick ordering over mixed lists, APIC matrix
+  for needs_cpu (all 8 combinations), single-entry flag transition chains,
+  rcuwait sync path (exactly one schedule sleep), remote/local queue_on.
+- irq_work_run_list/run/tick open with upstream's BUG_ON(!irqs_disabled())
+  pushf/IF/ud2 composition; userspace cannot clear IF, so these entry points
+  execute from harness-only copies in which the two-byte conditional jump
+  (72 xx) is NOPed byte-identically in BOTH objects (patch_irqwork_trap.py),
+  preserving the differential property.  The trap itself is validated by
+  exact-disassembly comparison (machine-identical in both objects) and by
+  the in-kernel boot/soak evidence.
+- Concurrency: 2x4,000 rounds of 8-thread exactly-one-winner racing claims
+  (4000/4000 exact for both implementations) plus a 4-producer/1-consumer
+  stress verifying exact conservation (every successful queue executes its
+  callback exactly once) for both implementations.
+- Non-vacuous probe: four adds execute in exact order 4 3 2 1 with exactly
+  one arch raise and the 0x23 -> 0x22 -> 0x20 flag transition chain.
+
+Results: rcuref 1,681,848 checks / 0 failures; task_work 154 checks / 0
+failures; irq_work 32,358 checks / 0 failures.  All rc=0 in
+differential-*.rc with stderr transcripts in differential-*.stderr.

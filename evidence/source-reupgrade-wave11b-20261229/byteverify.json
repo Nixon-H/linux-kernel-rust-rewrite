@@ -1,0 +1,28 @@
+{
+ "lib/rcuref": {
+  "verdict": "FAIL",
+  "issue_count": 3,
+  "issues": [
+   "missing:.discard.addressable",
+   "diff:.text(103vs100)",
+   "reloc:4vs2"
+  ]
+ },
+ "kernel/task_work": {
+  "verdict": "FAIL",
+  "issue_count": 2,
+  "issues": [
+   "diff:.text(613vs886)",
+   "reloc:20vs22"
+  ]
+ },
+ "kernel/irq_work": {
+  "verdict": "FAIL",
+  "issue_count": 3,
+  "issues": [
+   "missing:.discard.addressable",
+   "diff:.text(768vs768)",
+   "reloc:46vs55"
+  ]
+ }
+}

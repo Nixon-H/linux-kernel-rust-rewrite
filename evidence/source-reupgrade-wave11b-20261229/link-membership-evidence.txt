@@ -1,0 +1,45 @@
+=== built-in.a membership:
+lib/rcuref_rust.o: present in built-in.a
+kernel/task_work_rust.o: present in built-in.a
+kernel/irq_work_rust.o: present in built-in.a
+/home/nixon/kernel-build-env/build/kernel/task_work_rust.o
+/home/nixon/kernel-build-env/build/kernel/irq_work_rust.o
+/home/nixon/kernel-build-env/build/lib/rcuref_rust.o
+=== rust_helper references in the three integrated objects:
+0
+(count 0 = clean)
+=== localization lists consumed by kbuild:
+--- task_work_rust.list:
+task_work_func_match
+task_work_match
+task_work_set_notify_irq
+--- irq_work_rust.list:
+__irq_work_queue_local
+irq_work_claim
+irq_work_init_threads
+irq_work_run_list
+--- rcuref_rust.list: absent (no oracle-local exact-name emissions)
+=== binding classes after localization (integrated objects):
+00000000000002d0 t task_work_func_match
+00000000000002dc t task_work_match
+0000000000000371 t task_work_set_notify_irq
+0000000000000000 r __initcall__kmod_irq_work__306_334_irq_work_init_threadsearly
+0000000000000062 t irq_work_claim
+0000000000000000 t irq_work_init_threads
+0000000000000005 t __irq_work_queue_local
+00000000000001a6 t irq_work_run_list
+=== binding classes after localization (integrated objects):
+--- task_work_rust.o:
+00000000000002d0 t task_work_func_match
+00000000000002dc t task_work_match
+0000000000000371 t task_work_set_notify_irq
+0000000000000000 d irq_work_NMI_resume
+0000000000000000 b work_exited
+--- irq_work_rust.o:
+0000000000000062 t irq_work_claim
+0000000000000000 t irq_work_init_threads
+0000000000000005 t __irq_work_queue_local
+00000000000001a6 t irq_work_run_list
+0000000000000000 d raised_list
+0000000000000008 d lazy_list
+all lowercase local classes matching the oracle binding classes exactly

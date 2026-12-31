@@ -1,0 +1,106 @@
+wave-11b byteverify/divergence adjudication
+============================================
+
+Strict byteverify remains a divergence classifier, not the correctness gate
+for genuine independently compiled Rust.  Raw output is in `byteverify.log`
+and machine-readable form in `byteverify.json`.  Correctness evidence is the
+interface match, the per-instruction memory-ordering review, the host
+differential harnesses, and the in-kernel boot/soak validation.  No observed
+divergence class is unexplained.
+
+lib/rcuref
+----------
+
+Observed classes:
+
+- `missing:.discard.addressable`
+- `diff:.text(103vs100)`
+- `reloc:4vs2`
+
+Adjudication:
+
+1. `.discard.addressable` is dead compiler-generated export-addressability
+   metadata discarded before the final link; genuine ports intentionally do
+   not reproduce it.  Its two qword records account exactly for the two
+   oracle relocations beyond the two GPL export quad relocations, which are
+   byte-exact in the Rust object (`export-metadata.txt`).
+2. `.text` differs only by independent instruction selection inside the same
+   state machine: the volatile dword reads/stores, the unsigned zone compare
+   order, and the single LOCKed dword cmpxchg are present with identical
+   operands; register allocation and branch polarity are representation.
+   Three bytes of alignment padding account for the size delta.
+
+kernel/task_work
+----------------
+
+Observed classes:
+
+- `diff:.text(613vs886)`
+- `reloc:20vs22`
+
+No `.discard.addressable` exists in either object: task_work has zero
+upstream exports, so the class is absent by construction.
+
+Adjudication:
+
+1. LLVM inlined the shared `task_work_cancel_match` body into both
+   `task_work_cancel` and `task_work_cancel_func` rather than emitting the
+   oracle's two internal call relocations; the outlined global
+   `task_work_cancel_match` itself remains present and interface-exact.
+   This duplicates the lock/unlock pairing per call site and accounts for
+   the `_raw_spin_lock_irqsave`/`_raw_spin_unlock_irqrestore` relocation
+   count increasing from 1 to 3 each and for most of the `.text` size delta.
+2. The per-cpu irq_work initializer quad relocation is spelled
+   symbol-relative (`task_work_set_notify_irq`) in the Rust object versus
+   section-relative (`.text+0x260`) in the oracle; both resolve to the same
+   final target because the function is the sole referenced occupant.
+3. `task_work_match`/`task_work_func_match` internal call relocations in the
+   Rust object are the same call edges the oracle spells section-relative
+   (`.text+0x190`/`.text+0x1c0`).  Net relocation delta +2 is fully
+   explained by the inlining/spelling classes above.
+4. The semantic composition is identical per the disassembly review: the
+   same `lock cmpxchg` qword head-update loops, the same `lock btsq`/`lock
+   orb` thread-flag forms, the same `%gs` per-cpu composition, the same
+   sentinel state machine, the same lock pairing — verified instruction by
+   instruction and behaviorally by the 154-check zero-divergence
+   differential, including exact LIFO execution probes.
+
+kernel/irq_work
+---------------
+
+Observed classes:
+
+- `missing:.discard.addressable`
+- `diff:.text(768vs768)`
+- `reloc:46vs55`
+
+Adjudication:
+
+1. `.text` sizes are equal by coincidence; content differs by independent
+   instruction selection.  The instruction-level review in
+   `memory-ordering-review.txt` walks every function: claim cmpxchg loop,
+   list selection, llist add/del_all atomics, preempt inc/dec+thunk, the
+   `lock addl $0,-4(%rsp)` full barrier, the pushf/bt/ud2 trap, the rcuwait
+   xchg composition, and the conditional-tail-call encodings all match the
+   oracle's machine composition exactly.
+2. `.discard.addressable` is intentionally not reproduced; it accounts for
+   one relocation per exported symbol plus the init function (4 total).
+3. Relocation-count delta decomposition: +1 `this_cpu_off` read (LLVM did
+   not hoist the second per-cpu base read in irq_work_needs_cpu), paired
+   +1/+1 `.data..percpu`/`+0x8` list-address materializations for the same
+   reason, +2 `current_task` re-reads in the rcuwait loop (same value, no
+   semantic effect), internal call relocations spelled symbol-relative
+   (`irq_work_claim`/`__irq_work_queue_local`/`irq_work_run_list`) where the
+   oracle folded same-section local targets without relocations, and -4 for
+   the omitted discard records.  `boot_cpu_data+0x2b` versus `+0x2c` is the
+   encoding difference between the memory-form `btl` LLVM selected and the
+   oracle's mov+register-bt; both test bit 9 of the same capability dword at
+   cpuinfo_x86+0x30, verified by the harness APIC matrix.
+4. The duplicate dead `ud2` byte after the architectural trap in the Rust
+   irq_work_run_list edge is unreachable codegen noise; the trap itself is
+   machine-exact.
+5. The weak `arch_irq_work_raise` empty fallback, `.init.text` composition
+   (`endbr64; xor eax,eax; ret` byte-exact, 7 bytes in both), the
+   section-relative `.initcallearly.init` PC32 record, the per-cpu list
+   storage layout, and the three ordered GPL export records are byte-exact
+   (`export-metadata.txt`).

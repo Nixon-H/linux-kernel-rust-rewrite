@@ -1,0 +1,35 @@
+wave-11b evidence index — lib/rcuref.c, kernel/task_work.c, kernel/irq_work.c source re-upgrade (2026-12-31, parallel concurrency lane)
+
+compile-{rcuref,task_work,irq_work}.log/.rc — warning-free standalone rustc compile logs (tools/compile_genuine_port.py, COMPILE CLEAN, rc 0)
+interface-{rcuref,task_work,irq_work}-{standalone,integrated}.json — oracle interface comparisons, VERDICT: MATCH in all six
+export-metadata.txt — .export_symbol order/length/license/padding comparison vs oracle objects; irq_work initcall/percpu sections
+integrated-objects.json — sha256 of integrated objects, undefined extern surfaces, oracle-local symbol bindings after localization, zero panic/helper externs
+link-membership-evidence.txt — built-in.a/vmlinux.a membership, zero rust_helper references, localization lists and lowercase binding classes
+text-composition-hashes.txt — standalone and integrated .text byte-identical for all three units (harness machine code == integrated machine code)
+tree-sync-sha256.txt — canonical kernel-rust artifacts byte-identical to migration-tree copies
+oracle-provenance.txt — active config hash, oracle object hashes, toolchain pinning
+oracle-objects/ — pristine copies of the three oracle objects used for all comparisons
+
+upstream-{rcuref,task_work,irq_work}.c — pristine Linux 7.3.7 upstream sources
+pretranscription-{rcuref,task_work,irq_work}.c.rs — the replaced byte-exact transcription artifacts (git HEAD versions)
+
+{rcuref,task_work,irq_work}-{oracle,rust}.objdump — full disassembly/relocations of oracle and standalone Rust objects
+memory-ordering-review.txt — per-unit memory-ordering/atomic-composition review (acceptance gate)
+byteverify.log/.json — strict byteverify raw output (divergence classifier)
+byteverify-classification.txt — adjudication of every observed divergence class into documented representation classes
+
+rcuref_differential.c / run_rcuref_differential.sh — host differential+concurrency harness (zero-extern direct machine comparison)
+task_work_differential.c / run_task_work_differential.sh — host differential harness with fake task_struct at oracle-validated offsets
+irq_work_differential.c / run_irq_work_differential.sh / patch_irqwork_trap.py — host differential+concurrency harness;
+  patch tool NOPs the conditional jump to the BUG_ON ud2 byte-identically in both harness copies (userspace cannot clear IF)
+differential-{rcuref,task_work,irq_work}.log/.stderr/.rc — harness results:
+  rcuref 1,681,848/0, task_work 154/0, irq_work 32,358/0 checks, all rc 0
+differential-methodology.txt — harness composition, host %gs/percpu model, scenario inventory, sensitivity probes
+
+final-kernel-build.log — incremental integrated kernel build rc 0, bzImage ready, zero new warnings
+boot-final.log/.audit/.rc — population boot: 88 top-level suites, 651 pass / 0 fail / 7 skip / 658 total, zero kernel-anomaly patterns
+stress-soak-final.log/.audit/.stress.log/.rc — mandatory concurrency-lane 240-second smp2 soak: PASS, elapsed 268 s,
+  battery complete 2/2, activated_cpus=2, zero anomalies including rcu_stall/hung_task/lockups, clean shutdown,
+  canonical 88/651/0/7 KUnit population inside the soak boot
+
+evidence-hashes.txt — sha256 of every evidence file in this directory

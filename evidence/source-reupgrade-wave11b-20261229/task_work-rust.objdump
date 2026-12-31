@@ -1,0 +1,334 @@
+
+/tmp/wave11b-compile/task_work.c.o:     file format elf64-x86-64
+
+
+Disassembly of section .text:
+
+0000000000000000 <task_work_add>:
+   0:	f3 0f 1e fa          	endbr64
+   4:	41 56                	push   %r14
+   6:	53                   	push   %rbx
+   7:	50                   	push   %rax
+   8:	49 89 fe             	mov    %rdi,%r14
+   b:	83 fa 04             	cmp    $0x4,%edx
+   e:	75 12                	jne    22 <task_work_add+0x22>
+  10:	65 48 8b 05 00 00 00 	mov    %gs:0x0(%rip),%rax        # 18 <task_work_add+0x18>
+  17:	00 
+			14: R_X86_64_PC32	current_task-0x4
+  18:	bb ea ff ff ff       	mov    $0xffffffea,%ebx
+  1d:	49 39 c6             	cmp    %rax,%r14
+  20:	75 5d                	jne    7f <task_work_add+0x7f>
+  22:	49 8d 8e 28 06 00 00 	lea    0x628(%r14),%rcx
+  29:	49 8b 86 28 06 00 00 	mov    0x628(%r14),%rax
+  30:	48 3d 00 00 00 00    	cmp    $0x0,%rax
+			32: R_X86_64_32S	.bss
+  36:	74 42                	je     7a <task_work_add+0x7a>
+  38:	48 89 06             	mov    %rax,(%rsi)
+  3b:	f0 48 0f b1 31       	lock cmpxchg %rsi,(%rcx)
+  40:	40 0f 94 c7          	sete   %dil
+  44:	40 84 ff             	test   %dil,%dil
+  47:	74 e7                	je     30 <task_work_add+0x30>
+  49:	31 db                	xor    %ebx,%ebx
+  4b:	83 fa 02             	cmp    $0x2,%edx
+  4e:	7f 39                	jg     89 <task_work_add+0x89>
+  50:	83 fa 01             	cmp    $0x1,%edx
+  53:	74 60                	je     b5 <task_work_add+0xb5>
+  55:	83 fa 02             	cmp    $0x2,%edx
+  58:	75 25                	jne    7f <task_work_add+0x7f>
+  5a:	f0 49 0f ba 2e 02    	lock btsq $0x2,(%r14)
+  60:	0f 92 c0             	setb   %al
+  63:	84 c0                	test   %al,%al
+  65:	75 18                	jne    7f <task_work_add+0x7f>
+  67:	4c 89 f7             	mov    %r14,%rdi
+  6a:	be 01 00 00 00       	mov    $0x1,%esi
+  6f:	e8 00 00 00 00       	call   74 <task_work_add+0x74>
+			70: R_X86_64_PLT32	wake_up_state-0x4
+  74:	85 c0                	test   %eax,%eax
+  76:	75 07                	jne    7f <task_work_add+0x7f>
+  78:	eb 48                	jmp    c2 <task_work_add+0xc2>
+  7a:	bb fd ff ff ff       	mov    $0xfffffffd,%ebx
+  7f:	89 d8                	mov    %ebx,%eax
+  81:	48 83 c4 08          	add    $0x8,%rsp
+  85:	5b                   	pop    %rbx
+  86:	41 5e                	pop    %r14
+  88:	c3                   	ret
+  89:	83 fa 03             	cmp    $0x3,%edx
+  8c:	74 3e                	je     cc <task_work_add+0xcc>
+  8e:	83 fa 04             	cmp    $0x4,%edx
+  91:	75 ec                	jne    7f <task_work_add+0x7f>
+  93:	65 48 8b 05 00 00 00 	mov    %gs:0x0(%rip),%rax        # 9b <task_work_add+0x9b>
+  9a:	00 
+			97: R_X86_64_PC32	current_task-0x4
+  9b:	f0 80 08 01          	lock orb $0x1,(%rax)
+  9f:	65 48 8b 05 00 00 00 	mov    %gs:0x0(%rip),%rax        # a7 <task_work_add+0xa7>
+  a6:	00 
+			a3: R_X86_64_PC32	this_cpu_off-0x4
+  a7:	48 8d b8 00 00 00 00 	lea    0x0(%rax),%rdi
+			aa: R_X86_64_32S	.data..percpu
+  ae:	e8 00 00 00 00       	call   b3 <task_work_add+0xb3>
+			af: R_X86_64_PLT32	irq_work_queue-0x4
+  b3:	eb ca                	jmp    7f <task_work_add+0x7f>
+  b5:	f0 49 0f ba 2e 00    	lock btsq $0x0,(%r14)
+  bb:	0f 92 c0             	setb   %al
+  be:	84 c0                	test   %al,%al
+  c0:	75 bd                	jne    7f <task_work_add+0x7f>
+  c2:	4c 89 f7             	mov    %r14,%rdi
+  c5:	e8 00 00 00 00       	call   ca <task_work_add+0xca>
+			c6: R_X86_64_PLT32	kick_process-0x4
+  ca:	eb b3                	jmp    7f <task_work_add+0x7f>
+  cc:	f0 49 0f ba 2e 02    	lock btsq $0x2,(%r14)
+  d2:	0f 92 c0             	setb   %al
+  d5:	84 c0                	test   %al,%al
+  d7:	75 a6                	jne    7f <task_work_add+0x7f>
+  d9:	4c 89 f7             	mov    %r14,%rdi
+  dc:	be 01 00 00 00       	mov    $0x1,%esi
+  e1:	e8 00 00 00 00       	call   e6 <task_work_add+0xe6>
+			e2: R_X86_64_PLT32	wake_up_state-0x4
+  e6:	eb 97                	jmp    7f <task_work_add+0x7f>
+
+00000000000000e8 <task_work_cancel>:
+  e8:	f3 0f 1e fa          	endbr64
+  ec:	55                   	push   %rbp
+  ed:	41 57                	push   %r15
+  ef:	41 56                	push   %r14
+  f1:	41 55                	push   %r13
+  f3:	41 54                	push   %r12
+  f5:	53                   	push   %rbx
+  f6:	50                   	push   %rax
+  f7:	48 89 f3             	mov    %rsi,%rbx
+  fa:	48 83 bf 28 06 00 00 	cmpq   $0x0,0x628(%rdi)
+ 101:	00 
+ 102:	74 70                	je     174 <task_work_cancel+0x8c>
+ 104:	49 89 fc             	mov    %rdi,%r12
+ 107:	4c 8d b7 44 06 00 00 	lea    0x644(%rdi),%r14
+ 10e:	4c 89 f7             	mov    %r14,%rdi
+ 111:	e8 00 00 00 00       	call   116 <task_work_cancel+0x2e>
+			112: R_X86_64_PLT32	_raw_spin_lock_irqsave-0x4
+ 116:	49 89 c7             	mov    %rax,%r15
+ 119:	49 8b ac 24 28 06 00 	mov    0x628(%r12),%rbp
+ 120:	00 
+ 121:	48 85 ed             	test   %rbp,%rbp
+ 124:	74 3e                	je     164 <task_work_cancel+0x7c>
+ 126:	49 81 c4 28 06 00 00 	add    $0x628,%r12
+ 12d:	48 89 ef             	mov    %rbp,%rdi
+ 130:	48 89 de             	mov    %rbx,%rsi
+ 133:	e8 00 00 00 00       	call   138 <task_work_cancel+0x50>
+			134: R_X86_64_PLT32	task_work_match-0x4
+ 138:	84 c0                	test   %al,%al
+ 13a:	74 19                	je     155 <task_work_cancel+0x6d>
+ 13c:	48 8b 4d 00          	mov    0x0(%rbp),%rcx
+ 140:	48 89 e8             	mov    %rbp,%rax
+ 143:	f0 49 0f b1 0c 24    	lock cmpxchg %rcx,(%r12)
+ 149:	0f 94 c2             	sete   %dl
+ 14c:	49 89 c5             	mov    %rax,%r13
+ 14f:	84 d2                	test   %dl,%dl
+ 151:	75 14                	jne    167 <task_work_cancel+0x7f>
+ 153:	eb 07                	jmp    15c <task_work_cancel+0x74>
+ 155:	4c 8b 6d 00          	mov    0x0(%rbp),%r13
+ 159:	49 89 ec             	mov    %rbp,%r12
+ 15c:	4c 89 ed             	mov    %r13,%rbp
+ 15f:	4d 85 ed             	test   %r13,%r13
+ 162:	75 c9                	jne    12d <task_work_cancel+0x45>
+ 164:	45 31 ed             	xor    %r13d,%r13d
+ 167:	4c 89 f7             	mov    %r14,%rdi
+ 16a:	4c 89 fe             	mov    %r15,%rsi
+ 16d:	e8 00 00 00 00       	call   172 <task_work_cancel+0x8a>
+			16e: R_X86_64_PLT32	_raw_spin_unlock_irqrestore-0x4
+ 172:	eb 03                	jmp    177 <task_work_cancel+0x8f>
+ 174:	45 31 ed             	xor    %r13d,%r13d
+ 177:	49 39 dd             	cmp    %rbx,%r13
+ 17a:	0f 94 c0             	sete   %al
+ 17d:	48 83 c4 08          	add    $0x8,%rsp
+ 181:	5b                   	pop    %rbx
+ 182:	41 5c                	pop    %r12
+ 184:	41 5d                	pop    %r13
+ 186:	41 5e                	pop    %r14
+ 188:	41 5f                	pop    %r15
+ 18a:	5d                   	pop    %rbp
+ 18b:	c3                   	ret
+
+000000000000018c <task_work_cancel_func>:
+ 18c:	f3 0f 1e fa          	endbr64
+ 190:	55                   	push   %rbp
+ 191:	41 57                	push   %r15
+ 193:	41 56                	push   %r14
+ 195:	41 55                	push   %r13
+ 197:	41 54                	push   %r12
+ 199:	53                   	push   %rbx
+ 19a:	50                   	push   %rax
+ 19b:	48 83 bf 28 06 00 00 	cmpq   $0x0,0x628(%rdi)
+ 1a2:	00 
+ 1a3:	74 73                	je     218 <task_work_cancel_func+0x8c>
+ 1a5:	49 89 f7             	mov    %rsi,%r15
+ 1a8:	49 89 fc             	mov    %rdi,%r12
+ 1ab:	48 8d 9f 44 06 00 00 	lea    0x644(%rdi),%rbx
+ 1b2:	48 89 df             	mov    %rbx,%rdi
+ 1b5:	e8 00 00 00 00       	call   1ba <task_work_cancel_func+0x2e>
+			1b6: R_X86_64_PLT32	_raw_spin_lock_irqsave-0x4
+ 1ba:	49 89 c6             	mov    %rax,%r14
+ 1bd:	49 8b ac 24 28 06 00 	mov    0x628(%r12),%rbp
+ 1c4:	00 
+ 1c5:	48 85 ed             	test   %rbp,%rbp
+ 1c8:	74 3e                	je     208 <task_work_cancel_func+0x7c>
+ 1ca:	49 81 c4 28 06 00 00 	add    $0x628,%r12
+ 1d1:	48 89 ef             	mov    %rbp,%rdi
+ 1d4:	4c 89 fe             	mov    %r15,%rsi
+ 1d7:	e8 00 00 00 00       	call   1dc <task_work_cancel_func+0x50>
+			1d8: R_X86_64_PLT32	task_work_func_match-0x4
+ 1dc:	84 c0                	test   %al,%al
+ 1de:	74 19                	je     1f9 <task_work_cancel_func+0x6d>
+ 1e0:	48 8b 4d 00          	mov    0x0(%rbp),%rcx
+ 1e4:	48 89 e8             	mov    %rbp,%rax
+ 1e7:	f0 49 0f b1 0c 24    	lock cmpxchg %rcx,(%r12)
+ 1ed:	0f 94 c2             	sete   %dl
+ 1f0:	49 89 c5             	mov    %rax,%r13
+ 1f3:	84 d2                	test   %dl,%dl
+ 1f5:	75 14                	jne    20b <task_work_cancel_func+0x7f>
+ 1f7:	eb 07                	jmp    200 <task_work_cancel_func+0x74>
+ 1f9:	4c 8b 6d 00          	mov    0x0(%rbp),%r13
+ 1fd:	49 89 ec             	mov    %rbp,%r12
+ 200:	4c 89 ed             	mov    %r13,%rbp
+ 203:	4d 85 ed             	test   %r13,%r13
+ 206:	75 c9                	jne    1d1 <task_work_cancel_func+0x45>
+ 208:	45 31 ed             	xor    %r13d,%r13d
+ 20b:	48 89 df             	mov    %rbx,%rdi
+ 20e:	4c 89 f6             	mov    %r14,%rsi
+ 211:	e8 00 00 00 00       	call   216 <task_work_cancel_func+0x8a>
+			212: R_X86_64_PLT32	_raw_spin_unlock_irqrestore-0x4
+ 216:	eb 03                	jmp    21b <task_work_cancel_func+0x8f>
+ 218:	45 31 ed             	xor    %r13d,%r13d
+ 21b:	4c 89 e8             	mov    %r13,%rax
+ 21e:	48 83 c4 08          	add    $0x8,%rsp
+ 222:	5b                   	pop    %rbx
+ 223:	41 5c                	pop    %r12
+ 225:	41 5d                	pop    %r13
+ 227:	41 5e                	pop    %r14
+ 229:	41 5f                	pop    %r15
+ 22b:	5d                   	pop    %rbp
+ 22c:	c3                   	ret
+
+000000000000022d <task_work_cancel_match>:
+ 22d:	f3 0f 1e fa          	endbr64
+ 231:	55                   	push   %rbp
+ 232:	41 57                	push   %r15
+ 234:	41 56                	push   %r14
+ 236:	41 55                	push   %r13
+ 238:	41 54                	push   %r12
+ 23a:	53                   	push   %rbx
+ 23b:	50                   	push   %rax
+ 23c:	48 83 bf 28 06 00 00 	cmpq   $0x0,0x628(%rdi)
+ 243:	00 
+ 244:	74 75                	je     2bb <task_work_cancel_match+0x8e>
+ 246:	49 89 d7             	mov    %rdx,%r15
+ 249:	49 89 f4             	mov    %rsi,%r12
+ 24c:	49 89 fd             	mov    %rdi,%r13
+ 24f:	48 8d 9f 44 06 00 00 	lea    0x644(%rdi),%rbx
+ 256:	48 89 df             	mov    %rbx,%rdi
+ 259:	e8 00 00 00 00       	call   25e <task_work_cancel_match+0x31>
+			25a: R_X86_64_PLT32	_raw_spin_lock_irqsave-0x4
+ 25e:	48 89 04 24          	mov    %rax,(%rsp)
+ 262:	49 8b ad 28 06 00 00 	mov    0x628(%r13),%rbp
+ 269:	48 85 ed             	test   %rbp,%rbp
+ 26c:	74 3c                	je     2aa <task_work_cancel_match+0x7d>
+ 26e:	49 81 c5 28 06 00 00 	add    $0x628,%r13
+ 275:	48 89 ef             	mov    %rbp,%rdi
+ 278:	4c 89 fe             	mov    %r15,%rsi
+ 27b:	41 ff d4             	call   *%r12
+ 27e:	84 c0                	test   %al,%al
+ 280:	74 19                	je     29b <task_work_cancel_match+0x6e>
+ 282:	48 8b 4d 00          	mov    0x0(%rbp),%rcx
+ 286:	48 89 e8             	mov    %rbp,%rax
+ 289:	f0 49 0f b1 4d 00    	lock cmpxchg %rcx,0x0(%r13)
+ 28f:	0f 94 c2             	sete   %dl
+ 292:	49 89 c6             	mov    %rax,%r14
+ 295:	84 d2                	test   %dl,%dl
+ 297:	75 14                	jne    2ad <task_work_cancel_match+0x80>
+ 299:	eb 07                	jmp    2a2 <task_work_cancel_match+0x75>
+ 29b:	4c 8b 75 00          	mov    0x0(%rbp),%r14
+ 29f:	49 89 ed             	mov    %rbp,%r13
+ 2a2:	4c 89 f5             	mov    %r14,%rbp
+ 2a5:	4d 85 f6             	test   %r14,%r14
+ 2a8:	75 cb                	jne    275 <task_work_cancel_match+0x48>
+ 2aa:	45 31 f6             	xor    %r14d,%r14d
+ 2ad:	48 89 df             	mov    %rbx,%rdi
+ 2b0:	48 8b 34 24          	mov    (%rsp),%rsi
+ 2b4:	e8 00 00 00 00       	call   2b9 <task_work_cancel_match+0x8c>
+			2b5: R_X86_64_PLT32	_raw_spin_unlock_irqrestore-0x4
+ 2b9:	eb 03                	jmp    2be <task_work_cancel_match+0x91>
+ 2bb:	45 31 f6             	xor    %r14d,%r14d
+ 2be:	4c 89 f0             	mov    %r14,%rax
+ 2c1:	48 83 c4 08          	add    $0x8,%rsp
+ 2c5:	5b                   	pop    %rbx
+ 2c6:	41 5c                	pop    %r12
+ 2c8:	41 5d                	pop    %r13
+ 2ca:	41 5e                	pop    %r14
+ 2cc:	41 5f                	pop    %r15
+ 2ce:	5d                   	pop    %rbp
+ 2cf:	c3                   	ret
+
+00000000000002d0 <task_work_func_match>:
+ 2d0:	f3 0f 1e fa          	endbr64
+ 2d4:	48 39 77 08          	cmp    %rsi,0x8(%rdi)
+ 2d8:	0f 94 c0             	sete   %al
+ 2db:	c3                   	ret
+
+00000000000002dc <task_work_match>:
+ 2dc:	f3 0f 1e fa          	endbr64
+ 2e0:	48 39 f7             	cmp    %rsi,%rdi
+ 2e3:	0f 94 c0             	sete   %al
+ 2e6:	c3                   	ret
+
+00000000000002e7 <task_work_run>:
+ 2e7:	f3 0f 1e fa          	endbr64
+ 2eb:	41 57                	push   %r15
+ 2ed:	41 56                	push   %r14
+ 2ef:	41 55                	push   %r13
+ 2f1:	41 54                	push   %r12
+ 2f3:	53                   	push   %rbx
+ 2f4:	65 48 8b 1d 00 00 00 	mov    %gs:0x0(%rip),%rbx        # 2fc <task_work_run+0x15>
+ 2fb:	00 
+			2f8: R_X86_64_PC32	current_task-0x4
+ 2fc:	49 89 df             	mov    %rbx,%r15
+ 2ff:	4c 8d a3 28 06 00 00 	lea    0x628(%rbx),%r12
+ 306:	48 81 c3 44 06 00 00 	add    $0x644,%rbx
+ 30d:	4d 8b 34 24          	mov    (%r12),%r14
+ 311:	4d 85 f6             	test   %r14,%r14
+ 314:	74 04                	je     31a <task_work_run+0x33>
+ 316:	31 c9                	xor    %ecx,%ecx
+ 318:	eb 11                	jmp    32b <task_work_run+0x44>
+ 31a:	48 c7 c1 00 00 00 00 	mov    $0x0,%rcx
+			31d: R_X86_64_32S	.bss
+ 321:	41 f7 47 2c 04 00 00 	testl  $0x4,0x2c(%r15)
+ 328:	00 
+ 329:	74 3c                	je     367 <task_work_run+0x80>
+ 32b:	4c 89 f0             	mov    %r14,%rax
+ 32e:	f0 49 0f b1 0c 24    	lock cmpxchg %rcx,(%r12)
+ 334:	0f 94 c2             	sete   %dl
+ 337:	49 89 c6             	mov    %rax,%r14
+ 33a:	84 d2                	test   %dl,%dl
+ 33c:	74 d3                	je     311 <task_work_run+0x2a>
+ 33e:	4d 85 f6             	test   %r14,%r14
+ 341:	74 24                	je     367 <task_work_run+0x80>
+ 343:	48 89 df             	mov    %rbx,%rdi
+ 346:	e8 00 00 00 00       	call   34b <task_work_run+0x64>
+			347: R_X86_64_PLT32	_raw_spin_lock_irq-0x4
+ 34b:	48 89 df             	mov    %rbx,%rdi
+ 34e:	e8 00 00 00 00       	call   353 <task_work_run+0x6c>
+			34f: R_X86_64_PLT32	_raw_spin_unlock_irq-0x4
+ 353:	4d 8b 2e             	mov    (%r14),%r13
+ 356:	4c 89 f7             	mov    %r14,%rdi
+ 359:	41 ff 56 08          	call   *0x8(%r14)
+ 35d:	4d 89 ee             	mov    %r13,%r14
+ 360:	4d 85 ed             	test   %r13,%r13
+ 363:	75 ee                	jne    353 <task_work_run+0x6c>
+ 365:	eb a6                	jmp    30d <task_work_run+0x26>
+ 367:	5b                   	pop    %rbx
+ 368:	41 5c                	pop    %r12
+ 36a:	41 5d                	pop    %r13
+ 36c:	41 5e                	pop    %r14
+ 36e:	41 5f                	pop    %r15
+ 370:	c3                   	ret
+
+0000000000000371 <task_work_set_notify_irq>:
+ 371:	f3 0f 1e fa          	endbr64
+ 375:	c3                   	ret

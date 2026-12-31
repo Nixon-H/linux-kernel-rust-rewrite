@@ -1,0 +1,29 @@
+wave-11b manifest-consistency audit (2026-12-31)
+=================================================
+
+--- artifact row hashes vs canonical files:
+kernel-rust/lib/rcuref.c.rs: row sha256 == file sha256: True paradigm=source-level-rust tier=source-level-genuine validation=interface-oracle-match+differential-functional-verified+memory-ordering-reviewed+population-boot+stress
+kernel-rust/kernel/task_work.c.rs: row sha256 == file sha256: True paradigm=source-level-rust tier=source-level-genuine validation=interface-oracle-match+differential-functional-verified+memory-ordering-reviewed+population-boot+stress
+kernel-rust/kernel/irq_work.c.rs: row sha256 == file sha256: True paradigm=source-level-rust tier=source-level-genuine validation=interface-oracle-match+differential-functional-verified+memory-ordering-reviewed+population-boot+stress
+ROW-HASH-CONSISTENCY: PASS
+
+--- migration-tree byte identity:
+kernel-rust/lib/rcuref.c.rs == /home/nixon/kernel-build-env/tree/lib/rcuref_rust.rs BYTE-IDENTICAL
+kernel-rust/kernel/task_work.c.rs == /home/nixon/kernel-build-env/tree/kernel/task_work_rust.rs BYTE-IDENTICAL
+kernel-rust/kernel/irq_work.c.rs == /home/nixon/kernel-build-env/tree/kernel/irq_work_rust.rs BYTE-IDENTICAL
+
+--- localization lists present in objtree:
+/home/nixon/kernel-build-env/build/rust-localize/irq_work_rust.list
+/home/nixon/kernel-build-env/build/rust-localize/task_work_rust.list
+rcuref_rust.list intentionally absent (no oracle-local exact-name emissions)
+
+--- boundary/deleted-source checks:
+ls: cannot access '/home/nixon/kernel-build-env/tree/lib/rcuref.c': No such file or directory
+ls: cannot access '/home/nixon/kernel-build-env/tree/kernel/task_work.c': No such file or directory
+ls: cannot access '/home/nixon/kernel-build-env/tree/kernel/irq_work.c': No such file or directory
+(C originals are deleted from the migration tree as standard for migrated units;
+ the oracle objects persist in the build tree and in oracle-objects/)
+/home/nixon/kernel-build-env/tree/lib/Makefile:0
+/home/nixon/kernel-build-env/tree/kernel/Makefile:0
+
+CONSISTENCY-VERDICT: PASS

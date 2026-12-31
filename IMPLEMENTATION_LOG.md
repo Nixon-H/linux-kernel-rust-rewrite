@@ -6760,3 +6760,170 @@ Wave-cost observations:
   padding treatment rather than struct-value semantics.
 
 Full compact evidence is in `evidence/source-reupgrade-wave11a-20261229/`.
+## 2026-12-31 — Source re-upgrade wave 11b: rcuref, task_work, irq_work (parallel concurrency lane)
+
+Converted three more explicit byte-exact transcription units to genuine
+source-level Rust: `lib/rcuref.c`, `kernel/task_work.c`, and
+`kernel/irq_work.c` — ranks 4, 7, and 8 of the wave-10 extended triage
+inventory, executed in dependency order.  This wave ran as the
+kernel/concurrency lane of a parallel program alongside the disjoint lib
+computational lane (wave 11a) sharing the same tree; a shared flock
+serialized kernel builds, QEMU boots, git operations, and shared bookkeeping
+edits, while all host-side authoring, compilation, oracle comparison, and
+differential validation ran lock-free.  The semantic integrated census is
+now **256 genuine source-level implementation artifacts** (**250**
+production-only excluding the six KUnit framework units), **449 integrated
+explicit byte-exact transcription artifacts**, and unchanged residual classes
+totaling 726 integrated artifacts exactly.  The manifest paradigm-bearing
+split is 453 object-level / 273 source-level rows; 451 rows remain labeled
+`byte-exact-transcription` because that row count includes two coverage-only
+transcriptions.  Only `lib/rcuref.c` is a historical matrix row (task_work
+and irq_work are outside that 171-row population), so the matrix-local split
+is now 71 transcription-converted / 100 source-level.  Legacy tier accounting
+is 256 `source-level-genuine` plus the separate objpool composition row.
+
+This is the first wave whose entire selection is concurrency-critical
+infrastructure: rcuref is the scalable RCU reference-count primitive,
+task_work is the per-task deferred-callback machinery underlying
+resume-user-mode execution, and irq_work is the hardirq/NMI-safe self-IPI
+work queue underneath perf, rcu, and scheduler paths.  All three units were
+converted with exact atomic-machine composition and validated by
+memory-ordering review, host differential+concurrency harnesses executing
+the oracle and Rust machine code side by side, the 651/0/7 population boot,
+and a mandatory 240-second two-CPU soak.
+
+### `lib/rcuref.c` conversion
+
+The canonical artifact implements the zone state machine exactly: unsigned
+comparisons against ONEREF/MAXREF (0x7fffffff)/SATURATED (0xa0000000)/
+RELEASED (0xc0000000)/DEAD (0xe0000000)/NOREF (0xffffffff), volatile dword
+reads and restoration stores, the get slowpath dead-zone restore-false /
+saturation restore-true decision order, and the put slowpath's exactly one
+LOCK-prefixed dword cmpxchg for the NOREF->DEAD transition with no retry.
+WARN_ONCE conditions evaluate as plain unsigned compares with no diagnostic
+side effect under `CONFIG_BUG=n`, exactly like the oracle; the
+release/acquire suffixes compile to the same x86 architectural composition
+with no additional fences.
+
+Key evidence:
+
+- compile clean, zero warnings (`compile-rcuref.log`); zero externs,
+  matching the oracle exactly;
+- standalone and integrated oracle-interface MATCH
+  (`interface-rcuref-standalone.json`, `interface-rcuref-integrated.json`),
+  exact two-GPL-record export order and license bytes
+  (`export-metadata.txt`);
+- host differential PASS: 1,681,848 checks, zero failures
+  (`differential-rcuref.stderr`), covering the zone-boundary input classes,
+  the full 21x21 put input cross product, 400,000 pseudorandom dword inputs
+  per operation, an independent third harness model written directly from
+  the upstream C, and 2x20,000 rounds of eight-thread exactly-one-winner
+  racing NOREF->DEAD cmpxchg — exactly one winner per round and a final
+  word of exactly RCUREF_DEAD for both implementations;
+- memory-ordering review (`memory-ordering-review.txt`).
+
+### `kernel/task_work.c` conversion
+
+The canonical artifact implements the LOCKed qword cmpxchg head-insertion
+retry in add, the cancel/unlink cmpxchg machine under pi_lock, the run-loop
+extraction cmpxchg with the `work_exited` sentinel state machine, the exact
+`lock btsq` test-and-set thread-flag forms for the TWA_RESUME/TWA_SIGNAL
+notify paths (TIF bits 0/2 over the embedded thread-info qword at
+task_struct+0), the single-byte `lock orb` unconditional set for
+TWA_NMI_CURRENT, the wake_up_state/kick_process decision composition, the
+PF_EXITING test on the task flags dword at +0x2c, and the per-cpu
+irq_work_NMI_resume static with IRQ_WORK_HARD_IRQ init composition in
+`.data..percpu`.  `cond_resched()` compiles to nothing under the active
+CONFIG_PREEMPTION=y exactly like the oracle, and upstream emits no exports
+for this unit.
+
+Key evidence:
+
+- compile clean, zero warnings (`compile-task_work.log`); externs exactly
+  the oracle's nine (wake_up_state, kick_process, irq_work_queue, the four
+  raw spinlock entry points, current_task, this_cpu_off);
+- standalone and integrated oracle-interface MATCH;
+- host differential PASS: 154 checks over 14 scenarios, zero failures
+  (`differential-task_work.stderr`), including exact LIFO execution-order
+  hashes, requeue-during-run recursion, cancel positions, func-matcher
+  cancel, exit-sentinel transitions, the notify wake/kick decision matrix,
+  and NMI_CURRENT validation; a direct probe confirmed non-vacuous exact
+  LIFO execution order 6 5 4 3 2 1.  The harness initially violated the
+  upstream contract by invoking task_work_run again after the sentinel was
+  installed and crashed BOTH implementations identically — direct machine
+  confirmation of the exact sentinel semantics;
+- memory-ordering review (`memory-ordering-review.txt`).
+
+### `kernel/irq_work.c` conversion
+
+The canonical artifact implements the claim fetch_or cmpxchg state machine
+or-ing IRQ_WORK_CLAIMED|CSD_TYPE_IRQ_WORK (0x23) with exactly-one-winner
+PENDING semantics; the per-cpu raised/lazy llist composition in
+`.data..percpu` (volatile reads, one LOCKed qword cmpxchg per add retry,
+single xchg extraction); the exact `%gs:__preempt_count` inc/dec preempt
+composition with the decrement-to-zero preempt_schedule_thunk edge; the
+`lock addl $0,-4(%rsp)` architectural full barrier in irq_work_single; the
+pushf/IF-test/ud2 irqs-disabled trap in irq_work_run_list (bare ud2 under
+the active no-GENERIC_BUG composition); the je-overlapping-reloc
+conditional-tail-call encodings for arch_irq_work_raise, rcuwait_wake_up,
+and synchronize_rcu; the rcuwait sleep path with the smp_store_mb dword xchg
+on current->__state; the pause busy-loop APIC path; the weak empty
+arch_irq_work_raise fallback overridden at final link; and the
+`.initcallearly.init` early-initcall record whose target compiles to the
+byte-exact 7-byte `endbr64; xor eax,eax; ret` with PREEMPT_RT absent.  The
+discarded WARN_ON_ONCE evaluations (cpu_is_offline volatile btq bitstring
+tests, the in_nmi preempt-count read) remain present with no diagnostic
+side effect, exactly like the oracle.
+
+Key evidence:
+
+- compile clean, zero warnings (`compile-irq_work.log`); externs exactly the
+  oracle's twelve with zero panic/rust_helper contamination;
+- standalone and integrated oracle-interface MATCH;
+- `.init.text` byte-exact, initcall record reloc spelling exact
+  (section-relative `.init.text+0`), three ordered GPL export records exact
+  (`export-metadata.txt`);
+- host differential PASS: 32,358 checks, zero failures
+  (`differential-irq_work.stderr`): 16 bit-for-bit scenarios across the
+  queue/queue_on/needs_cpu/single/sync matrix, 2x4,000 rounds of
+  eight-thread exactly-one-winner racing claims (4000/4000 for both), and a
+  four-producer/one-consumer stress with exact queued==executed conservation
+  for both.  Because userspace cannot clear IF, the run/run_list/tick entry
+  points execute in the harness from copies in which the conditional jump to
+  the ud2 was NOPed byte-identically in both objects
+  (`patch_irqwork_trap.py`); the trap itself is machine-exact by
+  disassembly and is exercised in-kernel by the boot/soak evidence.  A
+  direct probe confirmed non-vacuous exact LIFO order 4 3 2 1, exactly one
+  arch raise for the first entry, and the 0x23->0x22->0x20 flag transition
+  chain;
+- memory-ordering review (`memory-ordering-review.txt`).
+
+### Integrated build, population boot, and stress
+
+The incremental integrated build completed rc 0.  Warning scan contains only
+the pre-existing objtool informational line `file already has
+.ibt_endbr_seal, skipping`; there are zero new compiler/Rust warnings or
+errors.  Standalone and integrated `.text` are byte-identical for all three
+units (`text-composition-hashes.txt`), so the machine code executed by the
+host harnesses is exactly the integrated object code.
+
+Population boot: 88 top-level suites, 651 pass / 0 fail / 7 skip / 658
+total, zero anomaly patterns (`boot-final.audit`).  The mandatory
+concurrency-lane 240-second smp2 soak completed PASS
+(`stress-soak-final.audit`).
+
+### Byteverify adjudication
+
+Strict byteverify remains a divergence classifier rather than the
+correctness gate (`byteverify-classification.txt`).  rcuref/irq_work omit
+dead `.discard.addressable` metadata intentionally; task_work has no such
+section in either object because upstream exports nothing.  All `.text` and
+relocation deltas decompose into documented representation classes:
+inlining decisions (cancel_match duplication in task_work), per-cpu base
+materialization frequency, symbol-relative versus section-relative spelling
+of identical targets, register allocation and branch polarity, the
+memory-form versus register-form encoding of the same capability bit test,
+and dead unreachable trap padding.  No class is unexplained and no semantic
+composition diverges.
+
+Full compact evidence is in `evidence/source-reupgrade-wave11b-20261229/`.

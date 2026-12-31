@@ -1,0 +1,66 @@
+{
+ "lib/rcuref": {
+  "object": "/home/nixon/kernel-build-env/build/lib/rcuref_rust.o",
+  "sha256": "22045d71c98bebac01218e4ad5ff83de602d19b81ca9c943bcb5a9e19a67fdd9",
+  "undefined": [],
+  "local_symbols": [
+   "__export_symbol_rcuref_get_slowpath",
+   "__export_symbol_rcuref_put_slowpath"
+  ],
+  "panic_or_helper_externs": []
+ },
+ "kernel/task_work": {
+  "object": "/home/nixon/kernel-build-env/build/kernel/task_work_rust.o",
+  "sha256": "f8b58ee0f182e729112447ac60197507264dccc8ac902aa52063858415736752",
+  "undefined": [
+   "_raw_spin_lock_irq",
+   "_raw_spin_lock_irqsave",
+   "_raw_spin_unlock_irq",
+   "_raw_spin_unlock_irqrestore",
+   "current_task",
+   "irq_work_queue",
+   "kick_process",
+   "this_cpu_off",
+   "wake_up_state"
+  ],
+  "local_symbols": [
+   "irq_work_NMI_resume",
+   "task_work_func_match",
+   "task_work_match",
+   "task_work_set_notify_irq",
+   "work_exited"
+  ],
+  "panic_or_helper_externs": []
+ },
+ "kernel/irq_work": {
+  "object": "/home/nixon/kernel-build-env/build/kernel/irq_work_rust.o",
+  "sha256": "27563d4e1123ad7ed85b5b62dbb12aebad63aec3b4aeb28d714b5581e07fc74e",
+  "undefined": [
+   "__cpu_online_mask",
+   "__preempt_count",
+   "__smp_call_single_queue",
+   "boot_cpu_data",
+   "cpu_number",
+   "current_task",
+   "finish_rcuwait",
+   "preempt_schedule_thunk",
+   "rcuwait_wake_up",
+   "schedule",
+   "synchronize_rcu",
+   "this_cpu_off"
+  ],
+  "local_symbols": [
+   "__export_symbol_irq_work_queue",
+   "__export_symbol_irq_work_run",
+   "__export_symbol_irq_work_sync",
+   "__initcall__kmod_irq_work__306_334_irq_work_init_threadsearly",
+   "__irq_work_queue_local",
+   "irq_work_claim",
+   "irq_work_init_threads",
+   "irq_work_run_list",
+   "lazy_list",
+   "raised_list"
+  ],
+  "panic_or_helper_externs": []
+ }
+}

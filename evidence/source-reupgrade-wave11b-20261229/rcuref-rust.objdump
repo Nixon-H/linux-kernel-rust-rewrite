@@ -1,0 +1,41 @@
+
+/tmp/wave11b-rcuref/rcuref.c.o:     file format elf64-x86-64
+
+
+Disassembly of section .text:
+
+0000000000000000 <rcuref_get_slowpath>:
+   0:	f3 0f 1e fa          	endbr64
+   4:	8b 07                	mov    (%rdi),%eax
+   6:	b9 00 00 00 e0       	mov    $0xe0000000,%ecx
+   b:	3d ff ff ff bf       	cmp    $0xbfffffff,%eax
+  10:	77 09                	ja     1b <rcuref_get_slowpath+0x1b>
+  12:	85 c0                	test   %eax,%eax
+  14:	79 07                	jns    1d <rcuref_get_slowpath+0x1d>
+  16:	b9 00 00 00 a0       	mov    $0xa0000000,%ecx
+  1b:	89 0f                	mov    %ecx,(%rdi)
+  1d:	3d 00 00 00 c0       	cmp    $0xc0000000,%eax
+  22:	0f 92 c0             	setb   %al
+  25:	c3                   	ret
+
+0000000000000026 <rcuref_put_slowpath>:
+  26:	f3 0f 1e fa          	endbr64
+  2a:	83 fe ff             	cmp    $0xffffffff,%esi
+  2d:	74 10                	je     3f <rcuref_put_slowpath+0x19>
+  2f:	81 fe ff ff ff bf    	cmp    $0xbfffffff,%esi
+  35:	76 20                	jbe    57 <rcuref_put_slowpath+0x31>
+  37:	c7 07 00 00 00 e0    	movl   $0xe0000000,(%rdi)
+  3d:	eb 22                	jmp    61 <rcuref_put_slowpath+0x3b>
+  3f:	b9 00 00 00 e0       	mov    $0xe0000000,%ecx
+  44:	b8 ff ff ff ff       	mov    $0xffffffff,%eax
+  49:	f0 0f b1 0f          	lock cmpxchg %ecx,(%rdi)
+  4d:	0f 94 c2             	sete   %dl
+  50:	84 d2                	test   %dl,%dl
+  52:	74 0d                	je     61 <rcuref_put_slowpath+0x3b>
+  54:	b0 01                	mov    $0x1,%al
+  56:	c3                   	ret
+  57:	85 f6                	test   %esi,%esi
+  59:	79 06                	jns    61 <rcuref_put_slowpath+0x3b>
+  5b:	c7 07 00 00 00 a0    	movl   $0xa0000000,(%rdi)
+  61:	31 c0                	xor    %eax,%eax
+  63:	c3                   	ret

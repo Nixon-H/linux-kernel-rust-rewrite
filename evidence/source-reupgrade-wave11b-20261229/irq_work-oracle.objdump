@@ -1,0 +1,307 @@
+
+/home/nixon/kernel-build-env/build/kernel/irq_work.o:     file format elf64-x86-64
+
+
+Disassembly of section .text:
+
+0000000000000000 <arch_irq_work_raise>:
+   0:	f3 0f 1e fa          	endbr64
+   4:	c3                   	ret
+   5:	66 66 2e 0f 1f 84 00 	data16 cs nopw 0x0(%rax,%rax,1)
+   c:	00 00 00 00 
+
+0000000000000010 <irq_work_queue>:
+  10:	f3 0f 1e fa          	endbr64
+  14:	41 56                	push   %r14
+  16:	53                   	push   %rbx
+  17:	49 89 fe             	mov    %rdi,%r14
+  1a:	e8 31 00 00 00       	call   50 <irq_work_claim>
+  1f:	89 c3                	mov    %eax,%ebx
+  21:	84 c0                	test   %al,%al
+  23:	74 1a                	je     3f <irq_work_queue+0x2f>
+  25:	65 48 ff 05 00 00 00 	incq   %gs:0x0(%rip)        # 2d <irq_work_queue+0x1d>
+  2c:	00 
+			29: R_X86_64_PC32	__preempt_count-0x4
+  2d:	4c 89 f7             	mov    %r14,%rdi
+  30:	e8 4b 00 00 00       	call   80 <__irq_work_queue_local>
+  35:	65 48 ff 0d 00 00 00 	decq   %gs:0x0(%rip)        # 3d <irq_work_queue+0x2d>
+  3c:	00 
+			39: R_X86_64_PC32	__preempt_count-0x4
+  3d:	74 06                	je     45 <irq_work_queue+0x35>
+  3f:	89 d8                	mov    %ebx,%eax
+  41:	5b                   	pop    %rbx
+  42:	41 5e                	pop    %r14
+  44:	c3                   	ret
+  45:	e8 00 00 00 00       	call   4a <irq_work_queue+0x3a>
+			46: R_X86_64_PLT32	preempt_schedule_thunk-0x4
+  4a:	eb f3                	jmp    3f <irq_work_queue+0x2f>
+  4c:	0f 1f 40 00          	nopl   0x0(%rax)
+
+0000000000000050 <irq_work_claim>:
+  50:	8b 4f 08             	mov    0x8(%rdi),%ecx
+  53:	89 ca                	mov    %ecx,%edx
+  55:	83 ca 23             	or     $0x23,%edx
+  58:	89 c8                	mov    %ecx,%eax
+  5a:	f0 0f b1 57 08       	lock cmpxchg %edx,0x8(%rdi)
+  5f:	75 07                	jne    68 <irq_work_claim+0x18>
+  61:	f6 c1 01             	test   $0x1,%cl
+  64:	0f 94 c0             	sete   %al
+  67:	c3                   	ret
+  68:	89 c2                	mov    %eax,%edx
+  6a:	89 d1                	mov    %edx,%ecx
+  6c:	83 ca 23             	or     $0x23,%edx
+  6f:	89 c8                	mov    %ecx,%eax
+  71:	f0 0f b1 57 08       	lock cmpxchg %edx,0x8(%rdi)
+  76:	89 c2                	mov    %eax,%edx
+  78:	75 f0                	jne    6a <irq_work_claim+0x1a>
+  7a:	eb e5                	jmp    61 <irq_work_claim+0x11>
+  7c:	0f 1f 40 00          	nopl   0x0(%rax)
+
+0000000000000080 <__irq_work_queue_local>:
+  80:	8b 57 08             	mov    0x8(%rdi),%edx
+  83:	65 48 8b 35 00 00 00 	mov    %gs:0x0(%rip),%rsi        # 8b <__irq_work_queue_local+0xb>
+  8a:	00 
+			87: R_X86_64_PC32	this_cpu_off-0x4
+  8b:	48 c7 c0 00 00 00 00 	mov    $0x0,%rax
+			8e: R_X86_64_32S	.data..percpu+0x8
+  92:	49 c7 c0 00 00 00 00 	mov    $0x0,%r8
+			95: R_X86_64_32S	.data..percpu
+  99:	f6 c2 04             	test   $0x4,%dl
+  9c:	4c 0f 45 c0          	cmovne %rax,%r8
+  a0:	4a 8b 0c 06          	mov    (%rsi,%r8,1),%rcx
+  a4:	48 89 0f             	mov    %rcx,(%rdi)
+  a7:	48 89 c8             	mov    %rcx,%rax
+  aa:	f0 4a 0f b1 3c 06    	lock cmpxchg %rdi,(%rsi,%r8,1)
+  b0:	75 0f                	jne    c1 <__irq_work_queue_local+0x41>
+  b2:	f6 c2 04             	test   $0x4,%dl
+  b5:	75 09                	jne    c0 <__irq_work_queue_local+0x40>
+  b7:	48 85 c9             	test   %rcx,%rcx
+  ba:	0f 84 00 00 00 00    	je     c0 <__irq_work_queue_local+0x40>
+			bc: R_X86_64_PLT32	arch_irq_work_raise-0x4
+  c0:	c3                   	ret
+  c1:	48 89 c1             	mov    %rax,%rcx
+  c4:	48 89 07             	mov    %rax,(%rdi)
+  c7:	f0 4a 0f b1 3c 06    	lock cmpxchg %rdi,(%rsi,%r8,1)
+  cd:	75 f2                	jne    c1 <__irq_work_queue_local+0x41>
+  cf:	eb e1                	jmp    b2 <__irq_work_queue_local+0x32>
+  d1:	66 66 66 66 66 66 2e 	data16 data16 data16 data16 data16 cs nopw 0x0(%rax,%rax,1)
+  d8:	0f 1f 84 00 00 00 00 
+  df:	00 
+
+00000000000000e0 <irq_work_queue_on>:
+  e0:	f3 0f 1e fa          	endbr64
+  e4:	55                   	push   %rbp
+  e5:	41 56                	push   %r14
+  e7:	53                   	push   %rbx
+  e8:	89 f5                	mov    %esi,%ebp
+  ea:	49 89 fe             	mov    %rdi,%r14
+  ed:	89 f0                	mov    %esi,%eax
+  ef:	48 0f a3 05 00 00 00 	bt     %rax,0x0(%rip)        # f7 <irq_work_queue_on+0x17>
+  f6:	00 
+			f3: R_X86_64_PC32	__cpu_online_mask-0x4
+  f7:	e8 54 ff ff ff       	call   50 <irq_work_claim>
+  fc:	89 c3                	mov    %eax,%ebx
+  fe:	84 c0                	test   %al,%al
+ 100:	74 39                	je     13b <irq_work_queue_on+0x5b>
+ 102:	65 48 ff 05 00 00 00 	incq   %gs:0x0(%rip)        # 10a <irq_work_queue_on+0x2a>
+ 109:	00 
+			106: R_X86_64_PC32	__preempt_count-0x4
+ 10a:	65 8b 05 00 00 00 00 	mov    %gs:0x0(%rip),%eax        # 111 <irq_work_queue_on+0x31>
+			10d: R_X86_64_PC32	cpu_number-0x4
+ 111:	39 c5                	cmp    %eax,%ebp
+ 113:	75 0a                	jne    11f <irq_work_queue_on+0x3f>
+ 115:	4c 89 f7             	mov    %r14,%rdi
+ 118:	e8 63 ff ff ff       	call   80 <__irq_work_queue_local>
+ 11d:	eb 12                	jmp    131 <irq_work_queue_on+0x51>
+ 11f:	65 48 8b 05 00 00 00 	mov    %gs:0x0(%rip),%rax        # 127 <irq_work_queue_on+0x47>
+ 126:	00 
+			123: R_X86_64_PC32	__preempt_count-0x4
+ 127:	89 ef                	mov    %ebp,%edi
+ 129:	4c 89 f6             	mov    %r14,%rsi
+ 12c:	e8 00 00 00 00       	call   131 <irq_work_queue_on+0x51>
+			12d: R_X86_64_PLT32	__smp_call_single_queue-0x4
+ 131:	65 48 ff 0d 00 00 00 	decq   %gs:0x0(%rip)        # 139 <irq_work_queue_on+0x59>
+ 138:	00 
+			135: R_X86_64_PC32	__preempt_count-0x4
+ 139:	74 07                	je     142 <irq_work_queue_on+0x62>
+ 13b:	89 d8                	mov    %ebx,%eax
+ 13d:	5b                   	pop    %rbx
+ 13e:	41 5e                	pop    %r14
+ 140:	5d                   	pop    %rbp
+ 141:	c3                   	ret
+ 142:	e8 00 00 00 00       	call   147 <irq_work_queue_on+0x67>
+			143: R_X86_64_PLT32	preempt_schedule_thunk-0x4
+ 147:	eb f2                	jmp    13b <irq_work_queue_on+0x5b>
+ 149:	0f 1f 80 00 00 00 00 	nopl   0x0(%rax)
+
+0000000000000150 <irq_work_needs_cpu>:
+ 150:	f3 0f 1e fa          	endbr64
+ 154:	65 48 8b 05 00 00 00 	mov    %gs:0x0(%rip),%rax        # 15c <irq_work_needs_cpu+0xc>
+ 15b:	00 
+			158: R_X86_64_PC32	this_cpu_off-0x4
+ 15c:	48 83 b8 00 00 00 00 	cmpq   $0x0,0x0(%rax)
+ 163:	00 
+			15f: R_X86_64_32S	.data..percpu
+ 164:	74 0d                	je     173 <irq_work_needs_cpu+0x23>
+ 166:	48 8b 0d 00 00 00 00 	mov    0x0(%rip),%rcx        # 16d <irq_work_needs_cpu+0x1d>
+			169: R_X86_64_PC32	boot_cpu_data+0x2c
+ 16d:	0f ba e1 09          	bt     $0x9,%ecx
+ 171:	73 0a                	jae    17d <irq_work_needs_cpu+0x2d>
+ 173:	48 83 b8 00 00 00 00 	cmpq   $0x0,0x0(%rax)
+ 17a:	00 
+			176: R_X86_64_32S	.data..percpu+0x8
+ 17b:	74 14                	je     191 <irq_work_needs_cpu+0x41>
+ 17d:	65 8b 05 00 00 00 00 	mov    %gs:0x0(%rip),%eax        # 184 <irq_work_needs_cpu+0x34>
+			180: R_X86_64_PC32	cpu_number-0x4
+ 184:	89 c0                	mov    %eax,%eax
+ 186:	48 0f a3 05 00 00 00 	bt     %rax,0x0(%rip)        # 18e <irq_work_needs_cpu+0x3e>
+ 18d:	00 
+			18a: R_X86_64_PC32	__cpu_online_mask-0x4
+ 18e:	b0 01                	mov    $0x1,%al
+ 190:	c3                   	ret
+ 191:	31 c0                	xor    %eax,%eax
+ 193:	c3                   	ret
+ 194:	66 66 66 2e 0f 1f 84 	data16 data16 cs nopw 0x0(%rax,%rax,1)
+ 19b:	00 00 00 00 00 
+
+00000000000001a0 <irq_work_single>:
+ 1a0:	f3 0f 1e fa          	endbr64
+ 1a4:	55                   	push   %rbp
+ 1a5:	41 56                	push   %r14
+ 1a7:	53                   	push   %rbx
+ 1a8:	48 89 fb             	mov    %rdi,%rbx
+ 1ab:	44 8b 77 08          	mov    0x8(%rdi),%r14d
+ 1af:	44 89 f5             	mov    %r14d,%ebp
+ 1b2:	83 e5 fe             	and    $0xfffffffe,%ebp
+ 1b5:	89 6f 08             	mov    %ebp,0x8(%rdi)
+ 1b8:	f0 83 44 24 fc 00    	lock addl $0x0,-0x4(%rsp)
+ 1be:	ff 57 10             	call   *0x10(%rdi)
+ 1c1:	41 83 e6 fc          	and    $0xfffffffc,%r14d
+ 1c5:	89 e8                	mov    %ebp,%eax
+ 1c7:	f0 44 0f b1 73 08    	lock cmpxchg %r14d,0x8(%rbx)
+ 1cd:	48 8b 05 00 00 00 00 	mov    0x0(%rip),%rax        # 1d4 <irq_work_single+0x34>
+			1d0: R_X86_64_PC32	boot_cpu_data+0x2c
+ 1d4:	0f ba e0 09          	bt     $0x9,%eax
+ 1d8:	72 10                	jb     1ea <irq_work_single+0x4a>
+ 1da:	48 83 c3 18          	add    $0x18,%rbx
+ 1de:	48 89 df             	mov    %rbx,%rdi
+ 1e1:	5b                   	pop    %rbx
+ 1e2:	41 5e                	pop    %r14
+ 1e4:	5d                   	pop    %rbp
+ 1e5:	e9 00 00 00 00       	jmp    1ea <irq_work_single+0x4a>
+			1e6: R_X86_64_PLT32	rcuwait_wake_up-0x4
+ 1ea:	5b                   	pop    %rbx
+ 1eb:	41 5e                	pop    %r14
+ 1ed:	5d                   	pop    %rbp
+ 1ee:	c3                   	ret
+ 1ef:	90                   	nop
+
+00000000000001f0 <irq_work_run>:
+ 1f0:	f3 0f 1e fa          	endbr64
+ 1f4:	65 48 8b 05 00 00 00 	mov    %gs:0x0(%rip),%rax        # 1fc <irq_work_run+0xc>
+ 1fb:	00 
+			1f8: R_X86_64_PC32	this_cpu_off-0x4
+ 1fc:	48 8d b8 00 00 00 00 	lea    0x0(%rax),%rdi
+			1ff: R_X86_64_32S	.data..percpu
+ 203:	e8 18 00 00 00       	call   220 <irq_work_run_list>
+ 208:	65 48 8b 05 00 00 00 	mov    %gs:0x0(%rip),%rax        # 210 <irq_work_run+0x20>
+ 20f:	00 
+			20c: R_X86_64_PC32	this_cpu_off-0x4
+ 210:	48 8d b8 00 00 00 00 	lea    0x0(%rax),%rdi
+			213: R_X86_64_32S	.data..percpu+0x8
+ 217:	eb 07                	jmp    220 <irq_work_run_list>
+ 219:	0f 1f 80 00 00 00 00 	nopl   0x0(%rax)
+
+0000000000000220 <irq_work_run_list>:
+ 220:	9c                   	pushf
+ 221:	59                   	pop    %rcx
+ 222:	0f ba e1 09          	bt     $0x9,%ecx
+ 226:	72 26                	jb     24e <irq_work_run_list+0x2e>
+ 228:	53                   	push   %rbx
+ 229:	48 89 f8             	mov    %rdi,%rax
+ 22c:	48 83 3f 00          	cmpq   $0x0,(%rdi)
+ 230:	74 1a                	je     24c <irq_work_run_list+0x2c>
+ 232:	31 ff                	xor    %edi,%edi
+ 234:	48 87 38             	xchg   %rdi,(%rax)
+ 237:	48 85 ff             	test   %rdi,%rdi
+ 23a:	74 10                	je     24c <irq_work_run_list+0x2c>
+ 23c:	48 8b 1f             	mov    (%rdi),%rbx
+ 23f:	e8 00 00 00 00       	call   244 <irq_work_run_list+0x24>
+			240: R_X86_64_PLT32	irq_work_single-0x4
+ 244:	48 89 df             	mov    %rbx,%rdi
+ 247:	48 85 db             	test   %rbx,%rbx
+ 24a:	75 f0                	jne    23c <irq_work_run_list+0x1c>
+ 24c:	5b                   	pop    %rbx
+ 24d:	c3                   	ret
+ 24e:	0f 0b                	ud2
+
+0000000000000250 <irq_work_tick>:
+ 250:	f3 0f 1e fa          	endbr64
+ 254:	65 48 8b 05 00 00 00 	mov    %gs:0x0(%rip),%rax        # 25c <irq_work_tick+0xc>
+ 25b:	00 
+			258: R_X86_64_PC32	this_cpu_off-0x4
+ 25c:	48 83 b8 00 00 00 00 	cmpq   $0x0,0x0(%rax)
+ 263:	00 
+			25f: R_X86_64_32S	.data..percpu
+ 264:	74 19                	je     27f <irq_work_tick+0x2f>
+ 266:	48 8b 0d 00 00 00 00 	mov    0x0(%rip),%rcx        # 26d <irq_work_tick+0x1d>
+			269: R_X86_64_PC32	boot_cpu_data+0x2c
+ 26d:	0f ba e1 09          	bt     $0x9,%ecx
+ 271:	72 0c                	jb     27f <irq_work_tick+0x2f>
+ 273:	48 8d b8 00 00 00 00 	lea    0x0(%rax),%rdi
+			276: R_X86_64_32S	.data..percpu
+ 27a:	e8 a1 ff ff ff       	call   220 <irq_work_run_list>
+ 27f:	65 48 8b 05 00 00 00 	mov    %gs:0x0(%rip),%rax        # 287 <irq_work_tick+0x37>
+ 286:	00 
+			283: R_X86_64_PC32	this_cpu_off-0x4
+ 287:	48 8d b8 00 00 00 00 	lea    0x0(%rax),%rdi
+			28a: R_X86_64_32S	.data..percpu+0x8
+ 28e:	eb 90                	jmp    220 <irq_work_run_list>
+
+0000000000000290 <irq_work_sync>:
+ 290:	f3 0f 1e fa          	endbr64
+ 294:	41 57                	push   %r15
+ 296:	41 56                	push   %r14
+ 298:	53                   	push   %rbx
+ 299:	48 89 fb             	mov    %rdi,%rbx
+ 29c:	48 8b 05 00 00 00 00 	mov    0x0(%rip),%rax        # 2a3 <irq_work_sync+0x13>
+			29f: R_X86_64_PC32	boot_cpu_data+0x2c
+ 2a3:	0f ba e0 09          	bt     $0x9,%eax
+ 2a7:	72 32                	jb     2db <irq_work_sync+0x4b>
+ 2a9:	4c 8d 73 18          	lea    0x18(%rbx),%r14
+ 2ad:	65 4c 8b 3d 00 00 00 	mov    %gs:0x0(%rip),%r15        # 2b5 <irq_work_sync+0x25>
+ 2b4:	00 
+			2b1: R_X86_64_PC32	current_task-0x4
+ 2b5:	4c 89 7b 18          	mov    %r15,0x18(%rbx)
+ 2b9:	b8 02 00 00 00       	mov    $0x2,%eax
+ 2be:	41 87 47 18          	xchg   %eax,0x18(%r15)
+ 2c2:	f7 43 08 02 00 00 00 	testl  $0x2,0x8(%rbx)
+ 2c9:	74 1d                	je     2e8 <irq_work_sync+0x58>
+ 2cb:	e8 00 00 00 00       	call   2d0 <irq_work_sync+0x40>
+			2cc: R_X86_64_PLT32	schedule-0x4
+ 2d0:	b8 02 00 00 00       	mov    $0x2,%eax
+ 2d5:	41 87 47 18          	xchg   %eax,0x18(%r15)
+ 2d9:	eb e7                	jmp    2c2 <irq_work_sync+0x32>
+ 2db:	f7 43 08 02 00 00 00 	testl  $0x2,0x8(%rbx)
+ 2e2:	74 16                	je     2fa <irq_work_sync+0x6a>
+ 2e4:	f3 90                	pause
+ 2e6:	eb f3                	jmp    2db <irq_work_sync+0x4b>
+ 2e8:	4c 89 f7             	mov    %r14,%rdi
+ 2eb:	e8 00 00 00 00       	call   2f0 <irq_work_sync+0x60>
+			2ec: R_X86_64_PLT32	finish_rcuwait-0x4
+ 2f0:	5b                   	pop    %rbx
+ 2f1:	41 5e                	pop    %r14
+ 2f3:	41 5f                	pop    %r15
+ 2f5:	e9 00 00 00 00       	jmp    2fa <irq_work_sync+0x6a>
+			2f6: R_X86_64_PLT32	synchronize_rcu-0x4
+ 2fa:	5b                   	pop    %rbx
+ 2fb:	41 5e                	pop    %r14
+ 2fd:	41 5f                	pop    %r15
+ 2ff:	c3                   	ret
+
+Disassembly of section .init.text:
+
+0000000000000000 <irq_work_init_threads>:
+   0:	f3 0f 1e fa          	endbr64
+   4:	31 c0                	xor    %eax,%eax
+   6:	c3                   	ret
