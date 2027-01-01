@@ -41,4 +41,4 @@ build command and dependency facts:
   config dependency SHMEM: True
   localization list=/home/nixon/kernel-build-env/build/rust-localize/vma_rust.list lines=43 sha256=d18f11c807237a4979f8a8935934761c9a7b975308fd9b9bfed93b243e98e754
   archive membership entries matching vma_rust.o=['/home/nixon/kernel-build-env/build/mm/vma_rust.o']
-  raw nm undefined count=64 exact versus oracle; relocation-referenced undefined surface=62 exact in verify_artifact (vm_committed_as and vma_dummy_vm_ops are raw undefined data symbols not relocation-code references)
+  raw nm undefined count=64 exact versus oracle; verify_artifact PC32/PLT32/GOTPCREL undefined surface=62 exact (vm_committed_as and vma_dummy_vm_ops are genuine undefined data symbols with absolute R_X86_64_32S references outside that extraction filter)

@@ -9167,9 +9167,12 @@ shim contamination (`interface-vma-standalone.json`,
 because six Rust-mangled crate-internal/compiler artifacts are accepted.  The
 43 oracle-local exact-name symbols are localized lowercase by
 `rust-localize/vma_rust.list`.  The raw undefined surface is 64 symbols in
-both objects, while the relocation-referenced semantic undefined surface is
-62 in both (`vm_committed_as` and `vma_dummy_vm_ops` are raw undefined data
-symbols rather than code relocation references).  `vma_mmu_pagesize` remains
+both objects, while the PC32/PLT32/GOTPCREL relocation-extraction undefined
+surface verified by `verify_artifact` is 62 in both.  The two-symbol difference
+is `vm_committed_as` and `vma_dummy_vm_ops`: both are genuine undefined data
+symbols with absolute `R_X86_64_32S` references, but 32S references are outside
+that verifier extraction filter.  Oracle/Rust surfaces match exactly under
+either counting method.  `vma_mmu_pagesize` remains
 the single weak symbol and is implemented as a deliberate weak trampoline to
 the Rust body.  Standalone and integrated `verify_artifact` gates pass:
 exact undefineds, exact seven nonempty-section inventory, clean panic gate,

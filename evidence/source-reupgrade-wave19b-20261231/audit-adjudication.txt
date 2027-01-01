@@ -48,9 +48,12 @@ mismatches, and no shim contamination.  Oracle defines 73 symbols; Rust defines
 vms_clear_ptes, acct_stack_growth, vms_abort_munmap_vmas, __mmap_complete,
 vma_mmu_pagesize_body, and one core::array Default body.  The 43 oracle-local
 exact-name symbols are localized by the consumed vma_rust list.  The raw
-undefined set is 64 symbols in both objects; the relocation-referenced semantic
-undefined set verified by verify_artifact is 62 in both, with vm_committed_as
-and vma_dummy_vm_ops accounting for the raw/relocation-only counting difference.
+undefined set is 64 symbols in both objects.  The PC32/PLT32/GOTPCREL
+relocation-extraction undefined surface verified by verify_artifact is 62 in
+both.  The two-symbol difference is vm_committed_as and vma_dummy_vm_ops: both
+are genuine undefined data symbols with absolute R_X86_64_32S references, but
+32S references are outside that verifier extraction filter.  Oracle/Rust
+surfaces match exactly under either counting method.
 vma_mmu_pagesize is the single weak symbol in both surfaces, implemented as a
 deliberate weak trampoline to the Rust body.
 

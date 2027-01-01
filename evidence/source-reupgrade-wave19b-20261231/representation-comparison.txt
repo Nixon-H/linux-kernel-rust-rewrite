@@ -38,8 +38,11 @@ CLASSIFICATION
    representation: explicit non-inlined internal helpers, PLT32 references to
    oracle-local exact-name functions, and different instruction scheduling.
    It is not an expanded external interface.  Both objects have the exact same
-   64 raw undefined symbol set and the exact same 62 relocation-referenced
-   semantic undefined set; oracle-interface comparison is MATCH.
+   64 raw undefined symbol set and the exact same 62-symbol
+   PC32/PLT32/GOTPCREL extraction undefined set used by verify_artifact.  The
+   64/62 difference is the two absolute R_X86_64_32S data references to
+   vm_committed_as and vma_dummy_vm_ops, not missing or divergent externs;
+   oracle-interface comparison is MATCH.
 
 LINEAR CALL/RELOCATION SEQUENCE CAVEAT
 

@@ -233,7 +233,7 @@ check('rust_helper: absent' in zero and 'panic=0 unwrap=0 expect=0' in zero
 provenance = open(f'{ED}/integrated-object-provenance.txt').read()
 check('standalone/integrated .text byte-identical=True' in provenance
       and 'raw nm undefined count=64 exact versus oracle' in provenance
-      and 'relocation-referenced undefined surface=62 exact' in provenance,
+      and 'verify_artifact PC32/PLT32/GOTPCREL undefined surface=62 exact' in provenance,
       'integrated provenance records text/interface identity')
 link = open(f'{ED}/link-membership-evidence.txt').read()
 for needle in ('mm/vma_rust.o', 'objcopy --localize-symbols=./rust-localize/vma_rust.list',

@@ -9,7 +9,7 @@ objdump/vma-oracle.objdump / vma-rust-standalone.objdump / vma-rust-integrated.o
 compile-vma.log/rc — clean standalone rustc compile result; final standalone objects are preserved in oracle-objects/
 interface-vma-standalone.json/.stderr/.rc — standalone oracle-interface comparison, MATCH with zero contamination
 interface-vma-integrated.json/.rc — final integrated oracle-interface comparison, exact semantic undefined surface MATCH
-verify-artifact-standalone.log/rc and verify-artifact-integrated.log/rc — exact 62-symbol relocation-referenced undefined surface, exact seven-section inventory, text-size tolerance, clean panic/rodata gates, and exact weak-symbol count
+verify-artifact-standalone.log/rc and verify-artifact-integrated.log/rc — exact 62-symbol PC32/PLT32/GOTPCREL verifier undefined surface, exact seven-section inventory, text-size tolerance, clean panic/rodata gates, and exact weak-symbol count
 synthetic-nm-initial.json — initial synthetic-tree symbol inventory used while constructing the modular compile/input composition
 undefined-symbols.txt — raw/semantic undefined-symbol comparison evidence
 integrate-meta.txt / integrated-object-provenance.txt / integrated-object-and-image-hashes.txt / link-membership-evidence.txt / localize.list — canonical-to-migration-tree byte identity, final object/image hashes, exact rustc command, dependency/config edges, 43-symbol localization, archive membership, and standalone/integrated .text identity
