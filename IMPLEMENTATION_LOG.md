@@ -9629,3 +9629,98 @@ The evidence is strong but intentionally scoped.  It does not claim:
   ownership rather than demanding byte-identical independent compiler output.
 
 Full compact evidence is in `evidence/source-reupgrade-mmap-20270101/`.
+
+---
+
+## 2027-01-01 — kernel/workqueue.c source-level regrade: audit, integration, boot+soak validation
+
+`kernel/workqueue.c` (8,644 lines upstream — the largest core-kernel singleton
+migrated to date) completed the source-level regrade pipeline: the modular
+handwritten Rust port replaced the earlier byte-exact object transcription in
+the integrated kernel, and the full validation battery passed.
+
+### Artifact shape
+
+- crate root `kernel-rust/kernel/workqueue.c.rs` plus six implementation
+  modules (`workqueue_abi` 2,924 lines, `workqueue_alloc` 1,181,
+  `workqueue_api` 1,215, `workqueue_init` 867, `workqueue_pool` 1,370,
+  `workqueue_pwq` 1,279), integrated as `kernel/workqueue_rust.rs` + sibling
+  module files; sha256 set recorded in
+  `evidence/source-reupgrade-workqueue-20270101/final-source-hashes.txt`;
+- no C fallback, no C export shim, no `rust_helper_*` references — the
+  interface gate reports zero shim contamination;
+- integrated object 86,040 bytes vs oracle 81,656; data/bss sizes exact
+  (3,827/938 both), text +241 bytes; 115 oracle-local symbols localized
+  through `rust-localize/workqueue_rust.list` exactly matching oracle binding
+  classes.
+
+### Validation evidence
+
+- warning-free standalone compile under the replicated kbuild rustc
+  invocation and warning-free in-tree kbuild compile;
+- oracle-interface MATCH both standalone and integrated: identical
+  defined/undefined surface modulo the documented noise classes, exact
+  binding classes after localization, export surface identical;
+- object-level artifact scan: per-function extern-reference set comparison
+  over 162 common functions (`relcmp3.py` methodology — extern references
+  cannot be manufactured or erased by intra-unit inlining choices, so they
+  are the high-value semantic signal). Exactly seven functions carried any
+  extern-set difference; every one was manually resolved against the C
+  source and both disassemblies to a compiler-representation class
+  (inlining boundaries, dead compiled-out WARN condition evaluation,
+  constant-size allocation fast-path direction, loop rotation/unrolling,
+  NR_CPUS=2 width folding, cold outlining, retpoline/scheduling). Zero
+  semantic divergences found. Full classification in
+  `evidence/source-reupgrade-workqueue-20270101/AUDIT_REPORT.md`;
+- targeted composition reviews beyond the scan: worker_thread/rescuer_thread
+  locking sites exact (including the manage_workers relock), percpu
+  `__per_cpu_offset` composition exact, WARN/BUG lowering exact
+  (`ud2` boundary at -4095; WARN evaluates-only under CONFIG_BUG=n),
+  cpu-intensive threshold arithmetic exact including the range-guarded
+  magic division boundary at lpj == 8,000,000, jhash mixing rounds exact
+  (rotate sequence 4/6/8/16/19/4), apply_wqattrs two-stage commit ordering
+  exact, wq_update_node_max_active DIV_ROUND_UP arithmetic exact,
+  unbound_effective_cpumask indirection exact, cpumask width rules exact
+  (for_each_cpu compile width 2 vs runtime nr_cpu_ids uses), module
+  parameter records/perms exact, completion/swait init composition exact;
+- population boot: KUnit 88 top-level suites, 651 pass / 0 fail / 7 skip /
+  658 total — identical population result to the pre-regrade kernel;
+- quick stress battery PASS: 10 unique tests, zero failures, zero kernel
+  anomaly lines (panic/bug/warning/oops/stall/lockup/corruption all zero),
+  2 CPUs, clean shutdown;
+- mandatory 240-second two-CPU mixed soak PASS rc 0: clean shutdown, zero
+  audited kernel anomalies, same 88/651/0/7/658 KUnit result;
+- final canonical-config mixedsoak machine line:
+  `duration_s=240 mmap_ops=8180933 file_ops=914559 syscall_ops=3838464
+  sched_ops=2235075138 forks=57397 pipes=2869 elapsed_ms=240007` —
+  approximately 8.2 million mmap-oriented operations and 57 thousand forks
+  on two CPUs with zero failures.
+
+### Scope limits
+
+Evidence is scoped to the fixed x86-64 migration configuration
+(SMP=y, NR_CPUS=2, HZ=250, PREEMPTION=y without PREEMPT_DYNAMIC,
+HOTPLUG_CPU=y, CPU_ISOLATION=y, SYSFS off, WQ_WATCHDOG off,
+WQ_CPU_INTENSIVE_REPORT off, DEBUG_OBJECTS off, LOCKDEP off,
+CPUMASK_OFFSTACK off, MAX_NUMNODES=1). Not claimed: live CPU-hotplug
+offline/online transition testing (no hotplug events occur in the validation
+VM — those paths are source+object reviewed only), NUMA/multi-pod topology
+behavior beyond MAX_NUMNODES=1, more-than-two-CPU concurrency, performance
+parity, CONFIG_SYSFS workqueue attribute surface, WQ_WATCHDOG, formal race
+freedom, and alternate-config correctness.
+
+### Methodological notes carried forward
+
+- Extern-reference set comparison is the efficient object-level semantic
+  scan for large units: it is immune to intra-unit inlining noise and
+  reduced 162 common functions to 7 review targets, all of which resolved
+  to documented representation classes.
+- GCC retains volatile-asm percpu loads for compiled-out WARN conditions;
+  LLVM eliminates them. This dead-warn-eval class is unobservable and is
+  the single most frequent object-level divergence in this unit.
+- The byte-exact transcription served as a safe intermediate integration
+  state: the modular source-level port was swapped in only after passing
+  the standalone gates, and the swap was validated end-to-end by the
+  population boot and soak.
+
+Full compact evidence is in `evidence/source-reupgrade-workqueue-20270101/`.

@@ -4707,12 +4707,45 @@
   {
    "artifact_path": "kernel-rust/kernel/workqueue.c.rs",
    "integrated_path": "kernel/workqueue_rust.rs",
-   "kind": "bulk-transcription",
-   "sha256": "60241b7c8a5f42ab745e7f4b975fb61e1d15eb1da9c9bcf760c69d79fd764817",
+   "kind": "c_source",
+   "sha256": "1e6469b6739efad4a7080b4923aa7cbb16a95ed3e97d886185c0a3910f5c2375",
    "source_path": "kernel/workqueue.c",
-   "paradigm": "object-level-transcription",
-   "reclassified": "content-audit-2026-12-28",
-   "validation_level": "byte-exact-transcription"
+   "paradigm": "source-level-rust",
+   "validation_level": "interface-oracle-match+population-boot+stress",
+   "component_files": [
+    {
+     "artifact_path": "kernel-rust/kernel/workqueue_abi.rs",
+     "integrated_path": "kernel/workqueue_abi.rs",
+     "sha256": "8ef470c7ddc3b1457d7013a9f3275cabea05cb5d720cd610f9521930835e2d56"
+    },
+    {
+     "artifact_path": "kernel-rust/kernel/workqueue_alloc.rs",
+     "integrated_path": "kernel/workqueue_alloc.rs",
+     "sha256": "ff3d1f853939a46c879e0d7a56aa7a8026461689b48741a236c6ebfabe1e6e1c"
+    },
+    {
+     "artifact_path": "kernel-rust/kernel/workqueue_api.rs",
+     "integrated_path": "kernel/workqueue_api.rs",
+     "sha256": "b97d5b8ce70e8b3d542478f6b37b863786580bbcd3dd5af82001ad1707c730ed"
+    },
+    {
+     "artifact_path": "kernel-rust/kernel/workqueue_init.rs",
+     "integrated_path": "kernel/workqueue_init.rs",
+     "sha256": "77db1c38656ad95dfa8a958157c1bcfea086a1460d797e7e2f621ab0c5397033"
+    },
+    {
+     "artifact_path": "kernel-rust/kernel/workqueue_pool.rs",
+     "integrated_path": "kernel/workqueue_pool.rs",
+     "sha256": "d57de09d5114f6847fba97da3b56fe9765b3a47bc5b7c24cac93b5464b77e23f"
+    },
+    {
+     "artifact_path": "kernel-rust/kernel/workqueue_pwq.rs",
+     "integrated_path": "kernel/workqueue_pwq.rs",
+     "sha256": "7ab3f1c3193bf3227a1a9ca9e90301d4e9d9b43358c5d50fe0943ca88af3e64d"
+    }
+   ],
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-01"
   },
   {
    "artifact_path": "kernel-rust/lib/crc/tests/crc_kunit.c.rs",

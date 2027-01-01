@@ -1,0 +1,24 @@
+extern universe: 101 symbols; common functions: 162
+
+### __flush_workqueue
+  oracle-only extern refs: {'__init_swait_queue_head': 1}
+
+### __queue_delayed_work
+  oracle-only extern refs: {'__cpu_online_mask': 1}
+
+### alloc_pwq
+  oracle-only extern refs: {'nr_cpu_ids': 1}
+
+### alloc_workqueue_attrs_noprof
+  rust-only   extern refs: {'kmalloc_caches': 1, '__kmalloc_cache_node_noprof': 1}
+
+### apply_wqattrs_prepare
+  rust-only   extern refs: {'kfree': 1}
+
+### process_scheduled_works
+  oracle-only extern refs: {'cpu_number': 1}
+
+### workqueue_set_max_active
+  rust-only   extern refs: {'_printk': 1}
+
+TOTAL functions with extern-ref diffs: 7
