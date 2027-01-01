@@ -76,3 +76,29 @@ grouping recommended: net (36), drivers (27), fs (25), lib (22), kernel (15), cr
 Convert in dependency order within each subsystem cluster (leaf-ward: helpers before their consumers)
 to maximize genuine-composition chains. Detailed medium-tier wave planning should follow completion
 of Tier-A — premature now since dependency edges shift as conversions land.
+
+## 4. Net-core cluster decomposition (added by mainline analysis)
+
+Unlike the scheduler, net/core has ZERO textual inclusion — every unit is an independent
+compilation unit. Structure is hub-and-satellite rather than concatenated:
+
+**Twin hubs**: skbuff (48 sibling-imported exports) and dev (66) — the fundamental data structure
+and the device core. rtnetlink is nearly a dev satellite (47 of its 51 internal imports come from dev).
+Leaves: neighbour (0 export fanout — pure consumer), datagram (5 internal imports), flow_dissector (1).
+
+Cycles exist (dev ↔ skbuff: 20/4; sock ↔ filter) but per established doctrine cyclic coupling does
+not block conversion — ABI boundaries are extern-frozen and oracle-validated per unit.
+
+**Sizes**: dev 52,474b / skbuff 37,493b / filter 48,659b / rtnetlink 34,440b / sock 18,987b /
+neighbour 19,970b — each is giant-scale alone; the cluster is ~172KB+ for the big four.
+
+**Recommended conversion order**: warmup leaves first to establish net-composition conventions
+(datagram → flow_dissector → neighbour), then skbuff (the data-structure heart — deepest layout
+exactness requirements: struct sk_buff shared across the entire stack), then dev, then filter/sock,
+rtnetlink last (heaviest consumer benefits from all-genuine composition context).
+
+**Open validation question**: how much does the stress battery actually exercise the net stack?
+Loopback-only traffic exercises skbuff/dev/filter partially; rtnetlink needs netlink operations.
+Measure before converting — if coverage is thin, the net waves need harness extension (e.g. a
+netlink-operation workload in the stress battery) BEFORE conversion starts, since differential+boot
+evidence alone is thin for a subsystem this concurrent. Documented as a wave prerequisite.
