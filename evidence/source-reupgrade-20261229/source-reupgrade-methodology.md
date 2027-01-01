@@ -481,3 +481,40 @@ Before updating a manifest row to a genuine tier, require all of the following:
 - [ ] manifest artifact sha256 is the source-file hash, `kind`/`paradigm`/tier
       metadata are consistent, and the validation label does not claim byte
       exactness.
+
+## Addendum 2026-01-01: fixed-stride linker-table emission (wave-21b boot-hang forensics)
+
+A pre-console boot hang in the first integrated build_utility kernel was root-caused (KVM gdbstub +
+hardware breakpoints; GP fault in `parameqn` walking the `__setup` table) to a NEW defect class:
+
+**Mixing Rust `#[link_section]` statics with `global_asm` pushsection/popsection emission for the same
+named section creates incompatible same-named section variants the linker cannot merge.** The result
+silently corrupts fixed-stride linker-gathered tables — in the observed case `.init.setup` entries no
+longer occupied exact 24-byte `obs_kernel_param` strides (and string data landed inside the table
+itself), so early-param walking dereferenced garbage before console init.
+
+MANDATORY PATTERN for all fixed-stride linker tables — `.init.setup` (early params), `.initcall*`
+levels, `__param`, `.exitcall`, security/late/console initcall variants:
+1. Emit ALL records of a given table in ONE unified `global_asm` block per compilation unit —
+   never mix emission mechanisms for the same section name.
+2. Verify post-link byte structure: record count x stride == section size, alignment exact, relocs exact.
+   wave-21b evidence: post-fix object is byte-identical to oracle for `.init.setup` (size 0x60, align 2**3).
+3. Scale note: 48 wired units carry `.init.setup` (scan of 663 rust objects, 2026-01-01) — every
+   conversion of an init-record-carrying unit hits this. Affected upcoming conversions include
+   workqueue, fair, core, cgroup, printk, signal, cpufreq.
+
+Forensic pattern for pre-console hangs: gdbstub + hardware breakpoint on first exception vector;
+table-walking code faults (parameqn/initcall iterators/exeption-table bsearch) are the prime suspects;
+verify fixed-stride table integrity before investigating logic. The 2025 bsearch-jmp-self episode and
+this episode share the meta-lesson: boot-critical fixed-format data corruption defeats logic-level review;
+verify FORMAT first.
+
+Reference evidence: evidence/wave21b-build-utility-20270101/ (boot regression section),
+kernel-rust/kernel/sched/build_utility_isolation.rs (the unified-emission reference implementation).
+
+## Addendum 2026-01-01: toolchain-pin verification (wave-20a contamination episode)
+
+A rustc-1.95 contamination in wave-20a produced objects requiring expunging. MANDATORY for every lane:
+verify `rustc +1.100.1` (or RUSTUP_TOOLCHAIN=1.100.1) before every kernel build, and scan the objtree
+post-build when any doubt exists — method in evidence/source-reupgrade-mmap-20270101/rust-toolchain-scan.txt
+(672/673 objects verified in the reference scan; the remainder is the C-generated rust/exports.o).
