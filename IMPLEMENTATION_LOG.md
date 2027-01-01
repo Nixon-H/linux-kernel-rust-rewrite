@@ -9101,3 +9101,208 @@ Wave-cost observations:
   construct it.
 
 Full compact evidence is in `evidence/source-reupgrade-wave17a-20261231/`.
+
+## 2026-12-31 — Wave-19b source-level re-upgrade: `mm/vma` (VMA merge/mmap/munmap core lane)
+
+### Scope, inheritance assessment, and census result
+
+`kernel-rust/mm/vma.c.rs` has been converted from the inherited object-level
+byte-exact transcription into a genuine modular source-level Rust
+implementation of the complete active Linux 7.3.7 x86-64 `mm/vma.c`
+translation unit.  The inherited artifact was not trusted: it is preserved as
+`pretranscription-vma.c.rs` with sha256
+`f4d05f54e388bd228896d4122eeff1dd4b5e4729ca8873a46aabe37228939f89`, and the
+pristine upstream source is archived as `upstream-vma.c`.  The finished
+implementation is 5,260 lines organized as a seven-line crate root plus
+`vma_abi` (1,995 lines), `vma_merge` (1,484), `vma_munmap` (669), and
+`vma_mmap` (1,105) components.  It implements VMA flag/bitset and layout
+composition, mergeability and anon-vma reuse, multi-VMA prepare/commit,
+split/expand/modify operations, unlink batching, mmap setup/file callbacks,
+error unwinding, munmap gather/detach/abort/completion, brk expansion,
+unmapped-area search, special mappings, and all-locks traversal.  It contains
+no `rust_helper_*` edge, kernel-C fallback, compatibility wrapper, dummy
+implementation, bytecode/ELF/machine-code payload, panic path, or object-level
+transcription blob.
+
+The semantic integrated census is now **274 genuine source-level
+implementation artifacts** (**268** production-only excluding the six KUnit
+framework units), **431 integrated explicit byte-exact transcription
+artifacts**, and unchanged residual classes totaling 726 integrated artifacts
+exactly.  The manifest has **433** remaining `byte-exact-transcription` rows;
+the paradigm-bearing split is **435 object-level / 291 source-level**.  Legacy
+tier accounting is 274 `source-level-genuine` plus the separate objpool
+composition row.  The historical matrix's 171-row split remains **63
+transcription-converted / 108 source-level** because `mm/vma.c` is outside
+that historical row population.
+
+The canonical crate-root sha256 is
+`ced241386adbc3107e9c8314706be07d8d18ae032dc72aa0a8fdc555e0ec7d5a`; the four
+sibling component hashes are recorded in `integrated-object-provenance.txt`
+and the manifest `component_files` schema.  All five migration-tree files are
+byte-identical to the canonical artifacts.
+
+### Implementation and interface closure
+
+The ABI component implements the active x86-64 kernel contracts that stable
+Rust cannot express as ordinary safe abstractions: exact `vma_flags` and split
+anon-pgoff representation, maple-tree state layout, task/thread-info bit
+tests, current-task access, x86 LA57 `task_size_max` alternatives, volatile
+single-copy accesses, LOCKed xadd/cmpxchg and bit operations, rwsem/mm field
+access, sequence-count compiler fences, refcount saturation behavior, file
+refcount layout, mapping writable accounting, writeback capability inspection,
+and config-folded VM constants.  Merge, mmap, and munmap policy/state machines
+remain Rust in the sibling components.
+
+Three concrete review defects were corrected before final validation:
+`mapping_can_writeback` no longer adds an impossible-null guard around
+`inode_to_bdi`; `READ_IMPLIES_EXEC` is the correct `0x400000` bit-22 value;
+and `VM_STACK_INCOMPLETE_SETUP` uses upstream's `VM_RAND_READ | VM_SEQ_READ |
+VM_STACK_EARLY` composition.  `VM_STACK_EARLY` folds to zero in this
+stack-grows-down configuration, but the source-level composition is correct.
+
+Standalone and integrated oracle-interface comparisons are exact MATCHes with
+no missing/extra semantic undefined symbols, no binding mismatches, and no
+shim contamination (`interface-vma-standalone.json`,
+`interface-vma-integrated.json`).  Oracle defines 73 symbols; Rust defines 79
+because six Rust-mangled crate-internal/compiler artifacts are accepted.  The
+43 oracle-local exact-name symbols are localized lowercase by
+`rust-localize/vma_rust.list`.  The raw undefined surface is 64 symbols in
+both objects, while the relocation-referenced semantic undefined surface is
+62 in both (`vm_committed_as` and `vma_dummy_vm_ops` are raw undefined data
+symbols rather than code relocation references).  `vma_mmu_pagesize` remains
+the single weak symbol and is implemented as a deliberate weak trampoline to
+the Rust body.  Standalone and integrated `verify_artifact` gates pass:
+exact undefineds, exact seven nonempty-section inventory, clean panic gate,
+clean rodata strings, and exact weak count.  Standalone and integrated Rust
+`.text` are byte-identical (16,485 bytes, sha256
+`c8d7df2ee4e30203d9de8063562665136becd7dbe867d34cf592777019d19d4b`).  The
+final integrated object is `mm/vma_rust.o` sha256
+`e7c7b04f21c73e9d3f826e04632157880cb72cc848163962d171b4147868bc04`.
+Panic/rust-helper scans are empty.
+
+### Layout, differential, and memory-ordering evidence
+
+Independent C, bindgen-Rust, and module-private Rust probes validate sizes,
+alignment, offsets, bitfield byte positions, constants, and config folds.
+Notable exact layouts are `vma_iterator`/`ma_state` 88 bytes,
+`vma_merge_struct` 144, `vma_munmap_struct` 128, `vma_prepare` 72,
+`mmap_state` 360, `unmap_desc` 72, `vm_area_desc` 128, and one-word
+`vma_flags`/`vm_flags` size 8.  The probes independently confirm
+`MT_FLAGS_LOCK_MASK=0x300`, sticky/atomic VMA flag mask 0x800,
+`VM_FLAGS_CLEAR=0xf00000000`, task/mm/file/mapping offsets, and the correct
+`READ_IMPLIES_EXEC` constant.
+
+The host differential harness (`vma_targeted_differential.c`,
+`run_vma_targeted_differential.sh`) links the GCC oracle and genuine Rust
+object separately with controlled extern scaffolding.  Oracle publics are
+renamed only in disposable validation copies, and selected oracle-local
+helpers are exposed only in those copies so the harness invokes the same
+production machine instructions.  Final standalone and integrated results are
+both **72 checks / 0 failures / rc 0**.  Detailed oracle and Rust transcripts
+are byte-identical 482-line/9,871-byte traces with sha256
+`5b65a005626d4db5f7f7d511163107938faa22dc4225d6284390f161baccb07d` and an
+empty diff.  Coverage includes unlink batching/flushing, dirty-tracking and
+writenotify decisions, split anon-pgoff reconstruction/wraparound, fork-child
+list shapes, shared writable/maywrite bit packing, writeback null/capability
+paths, thread-flag positions including high bits, signal/notify suppression,
+security capability propagation, committed-memory unaccounting arguments,
+sequence-count increment/wrap/reset, VMA write-start fast/slow edges, and
+detached refcount transitions including invalid/saturated input states.
+
+`memory-ordering-review.txt` adjudicates refcount detach/attach ordering,
+sequence-count fence placement, atomic/sticky VMA flag preservation,
+anon-vma publication acquire pairing, all-locks bit atomicity, maple lock-mask
+handling, rmap/i_mmap locking, TLB/unmap ordering, mmap/munmap error
+unwinding, and uprobe config folding.  In particular, `vma_mark_detached`
+uses the upstream LOCKed fetch-subcomposition with the correct old-value
+matrix; seqcount begin/end fence placement matches upstream; merge sticky
+flags preserve `VM_MAYBE_GUARD` under the VMA write lock; `vma_modify_flags`
+writes merged flags back only on `VMA_MERGE_SUCCESS`; `mt_on_stack` is a
+LOCKDEP-only no-op in this configuration; uprobe hooks are no-ops because
+UPROBES is disabled; and mmap/munmap error paths preserve upstream
+unaccount/fput/reattach/unlock ordering exactly.
+
+### Representation and byteverify adjudication
+
+Strict byteverify was run as a representation classifier rather than the
+correctness gate.  It FAILs for the expected independently compiled
+representation classes: `.altinstr_replacement` differs while remaining 20
+bytes, `.text` is 16,350 versus 16,485 bytes, and relocation count is 183
+versus 350.  `representation-comparison.txt` accounts for all three as x86
+inline-asm register allocation, compiler inlining/helper boundaries, and
+relocation representation.  The first difference is a %rax/%rcx allocation
+choice in paired LA57 alternative blocks, not an alternatives semantic
+difference.
+
+A strict linear relocation/call comparison reports 45 of 74 common functions
+exact and 29 differing.  That result is explicitly not represented as strict
+sequence equality: the metric is linear rather than control-flow-aware and is
+sensitive to compiler helper boundaries.  The main differences are Rust's
+out-of-line `vms_abort_munmap_vmas`, `__mmap_complete`, `vms_clear_ptes`, and
+`acct_stack_growth` helpers where GCC inlines, oracle-local helper
+inlining/call-boundary variation, and cold-branch layout order.  The positive
+semantic gates are exact interface/undefined surfaces, control-flow-aware
+review, direct exact-machine-code matrices, and in-kernel runtime execution.
+
+### Integrated build, boot, and stress validation
+
+The full localized kernel build completed rc 0 and produced bzImage sha256
+`0e8bd784c15d45209ceffd97b67a2199a7e7f91cc769169ed3ac3f40441b1b59` (build
+#193).  The only visible integrated-build diagnostic is the known unrelated
+objtool `.ibt_endbr_seal` message.  Link-membership evidence proves that the
+normal kbuild rustc command consumes `mm/vma_rust.rs` plus all four sibling
+modules, applies the 43-symbol objcopy localization list, and links
+`mm/vma_rust.o` into `mm/built-in.a`.
+
+Final population boot validation passed with both initramfs markers, 88
+top-level KUnit suites, **651 pass / 0 fail / 7 skip / 658 total**, and zero
+panic, BUG, WARNING, Oops, not-ok, Call Trace, RIP, or general-protection
+patterns (`runtime/wave19b-boot-final.audit`).  The simple boot `qemu_rc=124`
+is the normal baseline-harness timeout after completion.
+
+Quick two-CPU stress validation passed rc 0 in 33 seconds: 11 tests started,
+10 unique tests passed, four baseline environment-dependent skips, zero
+failures, two activated CPUs, canonical 88/651/0/7/658 KUnit population,
+clean shutdown, and zero kernel-anomaly lines.
+
+The mandatory unshortened 240-second two-CPU soak passed rc 0 in 269 seconds
+end-to-end: two tests started and passed, zero failures, canonical KUnit
+population, clean shutdown, zero kernel-anomaly lines, `duration_s=240`,
+`elapsed_ms=240005`, errors=0, **15,093,580 mmap operations**, 1,708,324 file
+operations, 3,839,680 syscall operations, 6,171,870 scheduler increments,
+57,864 forks, and 2,893 pipe rounds.  This is direct integrated runtime
+coverage of the mmap/munmap/memory-map machinery rather than mere object
+linkage.
+
+### Scope caveats and cost observations
+
+Validation is x86-64 active-config plus oracle-co-linked exact-machine-code
+host evidence, population boot, quick SMP2 stress, and the mandatory SMP2
+soak.  No claim is made for alternate architectures, stack-grows-up,
+UPROBES, KSM, SHMEM, hugetlb, MEM_SOFT_DIRTY, LOCKDEP/PROVE_LOCKING
+diagnostic paths, DEBUG_VM validation, more than two CPUs, formal weak-memory
+proof, broad production workload diversity, or performance parity.  Host
+tests intentionally do not reimplement the full maple-tree/page-table/TLB/mm
+environment; those paths are validated by line review, exact interface proof,
+and the real in-kernel boot/stress workload.
+
+Wave-cost observations:
+
+- `mm/vma.c` is a central memory-management state-machine unit whose private
+  structures are not exported through bindgen.  Faithful conversion required
+  independently probed mirror layouts rather than guessing padding/bitfield
+  placement;
+- the new vma_flags bitset representation is semantically subtle even when it
+  folds to one word on x86-64: sticky/atomic bits, split anon-pgoff halves,
+  pkey high bits, and writeback decisions all depend on exact bit positions;
+- GCC and LLVM make different inlining choices around large mmap/munmap error
+  paths.  A genuine source-level port must therefore use control-flow-aware
+  review and direct behavior evidence rather than demanding linear relocation
+  sequence equality;
+- the impossible-null writeback guard and READ_IMPLIES_EXEC bit-position
+  defects demonstrate why byte-level inheritance alone was insufficient;
+  upstream semantic review and independent probes were necessary even where
+  the old object happened to be byte-exact to its own transcription payload.
+
+Full compact evidence is in `evidence/source-reupgrade-wave19b-20261231/`.
+

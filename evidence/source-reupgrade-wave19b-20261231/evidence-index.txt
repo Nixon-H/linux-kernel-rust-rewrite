@@ -1,0 +1,41 @@
+wave-19b evidence index — mm/vma.c source re-upgrade (2026-12-31)
+
+README.txt — reading order and scope of the compact proof package
+upstream-vma.c — pristine Linux 7.3.7 upstream source used for complete translation-unit analysis; byte-identical to the pristine tree copy
+pretranscription-vma.c.rs — pre-conversion byte-exact object-level transcription preserved before replacement
+oracle-and-pretranscription-hashes.txt — sha256 inventory for upstream source, pretranscription artifact, oracle object, and final canonical artifact
+objdump/vma-oracle.objdump / vma-rust-standalone.objdump / vma-rust-integrated.objdump — relocation-preserving disassembly inventories used for interface/layout/machine-composition analysis
+
+compile-vma.log/rc — clean standalone rustc compile result; final standalone objects are preserved in oracle-objects/
+interface-vma-standalone.json/.stderr/.rc — standalone oracle-interface comparison, MATCH with zero contamination
+interface-vma-integrated.json/.rc — final integrated oracle-interface comparison, exact semantic undefined surface MATCH
+verify-artifact-standalone.log/rc and verify-artifact-integrated.log/rc — exact 62-symbol relocation-referenced undefined surface, exact seven-section inventory, text-size tolerance, clean panic/rodata gates, and exact weak-symbol count
+synthetic-nm-initial.json — initial synthetic-tree symbol inventory used while constructing the modular compile/input composition
+undefined-symbols.txt — raw/semantic undefined-symbol comparison evidence
+integrate-meta.txt / integrated-object-provenance.txt / integrated-object-and-image-hashes.txt / link-membership-evidence.txt / localize.list — canonical-to-migration-tree byte identity, final object/image hashes, exact rustc command, dependency/config edges, 43-symbol localization, archive membership, and standalone/integrated .text identity
+oracle-objects/ — preserved GCC oracle object, standalone unlocalized Rust object, standalone localized Rust object, and final integrated Rust object used by interface/host validation
+
+layout/probe.c / rust_probe.rs / c-layout-values.txt / rust-layout-values.txt / private-layout-values.txt — independent C, bindgen-Rust, and private-mirror layout probes
+layout-comparison.txt — adjudicated size/alignment/offset/bitfield-byte/constants/config-fold comparison, including active x86-64 VM flag and pkey folds
+
+vma_targeted_differential.c / run_vma_targeted_differential.sh — oracle-co-linked exact-machine-code differential harness; disposable validation copies rename oracle publics and expose selected oracle-local helpers without feeding changes back into production objects
+host-coverage.txt — explicit host coverage matrix and non-claims for full maple/page-table/mm state machines
+host-differential/README.txt / targeted-differential-standalone.log/.rc/.stderr / targeted-differential-integrated.log/.rc/.stderr — final standalone and integrated 72-check zero-failure results
+host-differential/differential-oracle.trace.gz / differential-oracle.trace.sha256 / differential-rust.trace.sha256 / differential.diff — compressed byte-identical 482-line/9,871-byte oracle trace, uncompressed oracle/Rust hashes, and empty diff
+
+memory-ordering-review.txt — synchronization/memory-ordering adjudication for detach/attach refcounting, sequence-count fences, atomic/sticky VMA flags, anon-vma publication, all-locks bit operations, maple lock masks, rmap/i_mmap locking, TLB/unmap ordering, mmap/munmap error unwinding, and uprobe config folding
+representation-comparison.txt — strict byteverify and normalized linear relocation/call-sequence representation adjudication, including x86 alternatives register allocation and helper-boundary/inlining differences
+zero-contamination.txt — no rust_helper/panic/payload contamination; exact justification for the limited x86 alternative, atomic, BUG, weak-trampoline, and deliberately non-LOCKed bit-operation assembly compositions
+audit-adjudication.txt — compact active-config/inheritance/interface/layout/semantic/representation/runtime/non-claim adjudication
+
+byteverify-input.txt / byteverify.log/json/rc — strict byteverify representation classifier output; expected FAIL classes are .altinstr_replacement bytes, .text bytes, and relocation tuple count for independently compiled GCC/LLVM output
+callseq-oracle-rust.txt / callseq-pretranscription-rust.txt / compare_callseq.py — normalized linear relocation/call-sequence comparisons; used as representation evidence, not as a strict semantic equality gate
+kernel-build.log/rc — final integrated kernel build rc 0 and runtime image hash 0e8bd784c15d45209ceffd97b67a2199a7e7f91cc769169ed3ac3f40441b1b59 (#193)
+
+runtime/wave19b-runtime-meta.txt — shared-lock runtime validation timestamps, final image hash, and rc summary
+runtime/wave19b-boot-final.log/.audit/.rc / wave19b-boot-driver.log — final population boot: both initramfs markers, 88 top-level KUnit suites, 651 pass / 0 fail / 7 skip / 658 total, zero kernel failure patterns; qemu_rc=124 is normal baseline harness timeout after completion
+runtime/wave19b-stress-quick.log/.stress.log/-runner.txt/.rc / wave19b-stress-driver.log — quick SMP2 stress PASS rc 0 in 33 seconds, two activated CPUs, 10 unique passes / 0 failures / 4 baseline skips, canonical 88/651/0/7/658 KUnit population, clean shutdown, zero anomalies
+runtime/wave19b-stress-soak240.log/.stress.log/-runner.txt/.rc / wave19b-soak-driver.log — mandatory unshortened 240-second SMP2 soak PASS rc 0 in 269 seconds end-to-end, zero failures, clean shutdown, zero kernel anomalies, canonical KUnit population, mixedsoak duration_s=240 elapsed_ms=240005 errors=0 with 15,093,580 mmap / 1,708,324 file / 3,839,680 syscall operations, 6,171,870 scheduler increments, 57,864 forks, and 2,893 pipe rounds
+
+audit_wave19b_consistency.py / manifest-consistency.txt — reproducible post-bookkeeping audit of manifest counts/row/component hashes, migration-tree identity, localization/interface/artifact gates, layout/host/runtime evidence, matrix/log updates, and evidence presence
+evidence-hashes.txt — sha256 inventory of the final compact evidence files (excluding itself)

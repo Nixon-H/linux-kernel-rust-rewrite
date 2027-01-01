@@ -1,0 +1,56 @@
+Host-side validation coverage for mm/vma wave19b
+================================================
+
+Covered by the co-linked oracle/Rust machine-code differential harness
+(`vma_targeted_differential.c`, driven by `run_vma_targeted_differential.sh`):
+
+* `unlink_file_vma_batch_init/add/final`: empty-final behavior, anonymous
+  VMA rejection, same-file batching, different-file flush ordering,
+  eight-entry capacity flush plus final flush, and anonymous interleaving.
+  Compared transcript elements are lock-write event ordering, rmap removal
+  ordering, batch count/array state, mapping writable-count mutations, and a
+  semantic memory hash.
+* `vma_needs_dirty_tracking`: private/nonwritable short-circuit, shared
+  writable writeback-capable and writeback-incapable mappings, and both
+  writenotify vm_operations fields.
+* `vma_wants_writenotify`: private short-circuit, writenotify
+  short-circuits, pgprot transformation mismatch/match, and writeback
+  capability fallthrough.
+
+Standalone and integrated Rust objects both pass all 72 checks
+against the renamed GCC oracle object.  In addition to the exported helpers
+above, host-only objcopy renaming/globalization exposes the following
+oracle-local exact-name machine-code helpers for direct differential edge
+matrixes: `__linear_anon_page_index`, `vma_is_fork_child`,
+`is_shared_maywrite`, `vma_is_shared_writable`, `vma_fs_can_writeback`,
+`test_ti_thread_flag`, `signal_pending`,
+`security_vm_enough_memory_mm`, `vm_unacct_memory`, `vma_end_write_all`,
+`vma_start_write`, and `vma_mark_detached`.  Those matrixes cover split
+anon-pgoff reconstruction and wraparound, list empty/singular/multi shape,
+shared writable/maywrite bit packing, writeback null/capability paths,
+thread-flag bit positions including high bits, signal/notify suppression,
+security-capability propagation, committed-memory unaccounting arguments,
+sequence-count increment/wrap/reset behavior, per-VMA write-start fast/slow
+edges, and detached refcount transitions including saturated/invalid input
+states.  The harness executes exact machine-code object
+instructions.  Externs outside the directly tested behavior are relocation
+closure scaffolding only; they are validation tooling and are not part of the
+production kernel composition.
+
+Deliberately not claimed host-side:
+
+* Full VMA merge, mmap, munmap, expand, copy, split, and all-locks state
+  machines.  Faithfully driving those paths requires the real maple-tree,
+  page-table/TLB gather, anon-vma/rmap, file/refcount, security, memcg, and
+  task/mm execution environment.  A small hand-written fake would mostly test
+  the fake rather than Linux behavior, so those paths are covered by the
+  line-by-line semantic review, relocation/call-sequence comparison,
+  integrated interface verification, population boot, and smp2 stress soak.
+* The impossible-null `inode_to_bdi()` result.  Upstream dereferences it
+  unconditionally; the Rust implementation now matches that exactly.  Both
+  implementations therefore fault if the kernel invariant is violated, and a
+  host test cannot usefully execute the normal return path for that case.
+* Non-active configurations (KSM, THP, NUMA, hugetlb, userfaultfd write
+  protect, MEM_SOFT_DIRTY, LOCKDEP, DEBUG_VM, PROC_FS, non-x86, and stack
+  grows-up).  Constants and config folds are validated for the active x86-64
+  configuration only.

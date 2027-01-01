@@ -1,0 +1,160 @@
+wave-19b memory-ordering and synchronization review — mm/vma.c
+
+SCOPE AND METHOD
+
+This review compares the final modular Rust implementation with Linux 7.3.7
+mm/vma.c at source and x86-64 machine-composition level.  It covers ordering
+and atomicity inside this translation unit; externally owned lock, maple-tree,
+rmap, TLB, refcount, and memory-allocator implementations remain in their own
+objects and are deliberately not reimplemented.  x86-64 provides strong store
+ordering, so the decisive questions are compiler ordering, LOCKed read-modify
+write operations, sequence-counter placement, and exact lock ownership.  Host
+execution is deterministic and is not a formal weak-memory proof.
+
+VMA DETACH/ATTACH REFCOUNTING
+
+vma_mark_detached_impl (kernel-rust/mm/vma_abi.rs:1770) preserves the oracle's
+volatile pre-read used by the assertion, performs a LOCK-prefixed xaddl of -1
+through atomic_xadd32 (vma_abi.rs:554), and uses the fetched old value rather
+than a second non-atomic sample.  On old==1 it returns after an Acquire
+compiler fence; on old>1 it calls __vma_exclude_readers_for_detach; on old<=0
+it first reports refcount_warn_saturate type 3 and then excludes readers.  This
+matches upstream refcount_dec_and_test plus smp_acquire__after_ctrl_dep
+composition and the observed GCC control flow.  The host machine-code matrix
+covers old refcounts 1, 2, 0, and 0xffffffff and passes identically for oracle
+and Rust.
+
+vma_mark_attached_impl uses a release compiler fence before the volatile store
+of refcount 1 (vma_abi.rs:1744-1767), matching refcount_set_release.  Detach
+trees are destroyed only after all entries have been marked attached in the
+abort path, preserving upstream reattach_vmas ordering.
+
+MM/VMA SEQUENCE COUNTS
+
+mm_lock_seqcount_begin (vma_abi.rs:1280) increments mm_lock_seq and then places
+a compiler fence; mm_lock_seqcount_end (vma_abi.rs:1289) places the fence
+before the increment.  This is exactly do_raw_write_seqcount_begin/end in
+include/linux/seqlock.h: sequence++ then smp_wmb() at begin, smp_wmb() then
+sequence++ at end.  On x86 the hardware fence is a compiler barrier, but its
+placement is still semantically required and is preserved.
+
+vma_start_write compares the VMA lock sequence with mm_lock_seq and falls back
+to __vma_start_write(state 2) only on mismatch.  vma_end_write_all increments
+the mm sequence and invokes __mm_reset_vma_seqcounts when the post-increment
+value wraps to zero.  Direct host differential cases cover equal/mismatched
+per-VMA sequence values and mm sequence initial values 0, 1, and 0xffffffff;
+oracle and Rust transcripts and resulting sequence memory match exactly.
+
+ATOMIC VMA FLAGS AND STICKY FLAGS
+
+The active vma_flags representation is one 64-bit word.  Atomic-set-allowed
+and sticky flags both reduce to VM_MAYBE_GUARD (bit 11, mask 0x800) because
+MEM_SOFT_DIRTY is disabled.  propagate_sticky_flags reads sticky bits while the
+ VMA write lock is held and ORs them into the merge request; commit_sticky_flags
+(kernel-rust/mm/vma_merge.rs:660) sets those bits on the target before range
+publication/vma_complete, matching upstream's comment that the bits must be
+visible before rmap walkers.  The operation is a write-lock-serialized OR, not
+an unsynchronized replacement, so concurrent atomic flag bits are preserved.
+This is the correct active-config equivalent of the vma_overwrite_flags
+atomic-preservation concern: no atomic bit is cleared by the merge commit.
+vma_modify_flags (vma_merge.rs:1068) copies the complete single-word flags of
+the returned merge target back through vma_flags_ptr only when vmg.state is
+VMA_MERGE_SUCCESS, exactly matching upstream's sticky-flag propagation.
+
+ANON_VMA PUBLICATION AND REUSE
+
+reusable_anon_vma_exact (vma_merge.rs:1392) performs a volatile single-copy
+load of old->anon_vma and then an Acquire compiler fence before inspecting
+anon_vma_chain singularity.  This pairs with the release publication in
+__anon_vma_prepare and prevents compiler reordering of the dependent chain
+inspection ahead of the published pointer load.  Hardware ordering on x86 is
+strong, but the compiler fence is semantically necessary and present.
+
+MM_TAKE_ALL_LOCKS / MM_DROP_ALL_LOCKS
+
+The deliberate split in upstream atomicity is preserved
+(kernel-rust/mm/vma_mmap.rs:53-143):
+
+* bit 0 of anon_vma->root->rb_root.rb_root.rb_node uses non-LOCKed bts/btr.
+  Upstream explicitly relies on the anon_vma root rwsem and mm_all_locks_mutex
+  for serialization here; making it LOCKed would be stronger than upstream.
+* AS_MM_ALL_LOCKS (bit 2) in address_space->flags uses LOCK-prefixed
+  test_and_set_bit/test_and_clear_bit because other CPUs may touch mapping
+  flags concurrently.
+* failure unwinding calls mm_drop_all_locks and returns -EINTR in the same
+  nested VMA traversal structure as upstream.  signal_pending uses
+  TIF_NOTIFY_SIGNAL with PF_NO_NOTIFY_SIGNAL suppression and then
+  TIF_SIGPENDING; direct host matrices cover those bit combinations.
+
+Mapping writable accounting uses atomic increment, decrement, and a cmpxchg
+loop for atomic_inc_unless_negative (vma_abi.rs:1378-1414).  These are the
+same atomic counter primitives used by upstream mapping_allow_writable,
+mapping_unmap_writable, and mapping_map_writable; no plain integer RMW is
+substituted.
+
+MAPLE TREE, I_MMAP, AND RMAP LOCKS
+
+Maple-tree manipulation remains in the kernel maple-tree implementation.  The
+translation preserves MT_FLAGS_LOCK_MASK=0x300 when constructing detach trees
+and uses the same vma_iter/mas operations as upstream.  mt_on_stack is a
+LOCKDEP-only operation in include/linux/maple_tree.h; CONFIG_LOCKDEP is not
+enabled in the migration build, so it folds to a no-op and its absence is not
+a semantic defect.  The rustc dependency file records the LOCKDEP config edge
+so a config change would rebuild the unit.
+
+File-backed VMA insertion/removal takes i_mmap_rwsem with down_write/up_write
+in the same ordering as upstream: mapping writable accounting before the rmap
+tree operation, flush_dcache_mmap lock/unlock around the tree mutation, then
+unlock.  Batch unlinking flushes when the file changes or the 8-entry batch is
+full.  These event orders are directly differentially tested host-side.
+
+TLB/PAGE-TABLE UNMAP ORDERING
+
+vms_gather_munmap_vmas first performs needed splits and detaches VMA metadata,
+then the point-of-no-return path clears PTEs while the VMAs are still in the
+tree, removes the VMA range from the maple tree, completes munmap accounting,
+and frees/detaches VMAs in upstream order.  If gathering or userfaultfd
+preparation fails, reattach_vmas runs before returning the error.  If clearing
+the maple range fails in do_vmi_align_munmap, reattach_vmas runs and the error
+is returned; validate_mm is compile-time empty because CONFIG_DEBUG_VM and
+CONFIG_DEBUG_VM_MAPLE_TREE are disabled.  No error path drops mmap_lock unless
+upstream does so: __vm_munmap unlocks exactly when ret != 0 or unlock == false.
+
+MMAP ERROR-PATH ORDERING
+
+__mmap_setup charges only the uncharged replacement delta, transfers ownership
+of the charge to the new mapping, and clears old PTEs before the file mmap
+hook.  On __mmap_setup failure the abort path does not unaccount because no
+new charge exists.  On mmap_prepare or new-VMA failure the Rust implementation
+unaccounts map.charged exactly once, fputs a replacement file when
+file_doesnt_need_get is set, and invokes vms_abort_munmap_vmas, matching the
+upstream unacct_error/abort_munmap label fallthrough.  A legacy file mmap
+failure fputs the file reference acquired for the VMA, clears vma->vm_file,
+positions the iterator at vma->vm_end, unmaps any partial driver mapping, and
+then unwinds the preallocation/VMA allocation.  mmap_file installs
+vma_dummy_vm_ops on error so no inconsistent close hook can run, exactly as
+mm/internal.h requires.  vms_abort_munmap_vmas either reattaches detached VMAs
+when PTEs were not cleared or writes the required null gap and completes the
+munmap after PTE clearing; it never attempts asymmetric open() reconstruction.
+
+UPROBES
+
+CONFIG_UPROBES is not enabled.  Upstream uprobe_mmap/uprobe_munmap are static
+inline no-ops in this configuration; the uprobe hooks are no-ops, and the Rust
+implementation uses identical no-op helpers while retaining skip_vma_uprobe state propagation in the private
+merge/prepare structures.  No uprobe undefined symbols exist in either object;
+raw undefined sets are exact.  The config dependency is recorded so enabling
+UPROBES would force a rebuild and re-review rather than silently keeping the
+no-op fold.
+
+COMPILER/CPU INTERPRETATION
+
+LOCK-prefixed instructions are used only where upstream requires atomic RMWs:
+atomic xadd/cmpxchg, mapping counters, and mapping flags.  They are not used
+for the deliberately non-atomic anon-vma rb_root bit0 manipulation.  Volatile
+single-copy reads/writes implement READ_ONCE/WRITE_ONCE.  compiler_fence is
+used for kernel barriers whose x86 machine instruction is empty; this is not
+an omission.  The host differential matrix validates machine-visible arguments
+and state transitions but cannot prove absence of all weak-memory reordering;
+confidence comes from exact instruction/fence composition plus integrated SMP2
+execution.

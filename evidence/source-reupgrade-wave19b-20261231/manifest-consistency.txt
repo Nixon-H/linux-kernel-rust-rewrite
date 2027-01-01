@@ -1,0 +1,258 @@
+wave-19b manifest/consistency audit — mm/vma
+
+PASS manifest paradigm object-level count is 435
+PASS manifest paradigm source-level count is 291
+PASS manifest byte-exact validation rows are 433
+PASS manifest source-level-genuine tier rows are 274
+PASS vma exactly one integrated manifest row
+PASS vma manifest kind c_source
+PASS vma manifest paradigm source-level-rust
+PASS vma manifest tier source-level-genuine
+PASS vma tier upgrade date
+PASS vma validation level exact
+PASS vma manifest hash matches canonical crate root
+PASS vma manifest has four component file rows
+PASS vma manifest component hash exact: vma_abi.rs
+PASS vma component integrated path exact: vma_abi.rs
+PASS vma migration-tree component byte identity: vma_abi.rs
+PASS vma manifest component hash exact: vma_merge.rs
+PASS vma component integrated path exact: vma_merge.rs
+PASS vma migration-tree component byte identity: vma_merge.rs
+PASS vma manifest component hash exact: vma_munmap.rs
+PASS vma component integrated path exact: vma_munmap.rs
+PASS vma migration-tree component byte identity: vma_munmap.rs
+PASS vma manifest component hash exact: vma_mmap.rs
+PASS vma component integrated path exact: vma_mmap.rs
+PASS vma migration-tree component byte identity: vma_mmap.rs
+PASS vma migration-tree crate-root byte identity
+PASS vma pristine source deleted from migration tree
+PASS pretranscription artifact hash preserved
+PASS archived upstream copy matches pristine source
+PASS vma integrated object exists
+PASS integrated object hash exact and archived
+PASS standalone localized object hash exact
+PASS standalone unlocalized object hash exact
+PASS oracle object hash exact
+PASS vma.c.rs canonical source zero rust_helper references
+PASS vma.c.rs canonical source zero embedded binary/source payload macros
+PASS vma.c.rs canonical source zero panic/unwrap/expect lexical edges
+PASS vma_abi.rs canonical source zero rust_helper references
+PASS vma_abi.rs canonical source zero embedded binary/source payload macros
+PASS vma_abi.rs canonical source zero panic/unwrap/expect lexical edges
+PASS vma_merge.rs canonical source zero rust_helper references
+PASS vma_merge.rs canonical source zero embedded binary/source payload macros
+PASS vma_merge.rs canonical source zero panic/unwrap/expect lexical edges
+PASS vma_munmap.rs canonical source zero rust_helper references
+PASS vma_munmap.rs canonical source zero embedded binary/source payload macros
+PASS vma_munmap.rs canonical source zero panic/unwrap/expect lexical edges
+PASS vma_mmap.rs canonical source zero rust_helper references
+PASS vma_mmap.rs canonical source zero embedded binary/source payload macros
+PASS vma_mmap.rs canonical source zero panic/unwrap/expect lexical edges
+PASS vma integrated object zero rust_helper references
+PASS vma integrated object zero panic helper references
+PASS vma oracle-local binding lowercase: __linear_anon_page_index
+PASS vma oracle-local binding lowercase: __mmap_region
+PASS vma oracle-local binding lowercase: __remove_shared_vm_struct
+PASS vma oracle-local binding lowercase: __split_vma
+PASS vma oracle-local binding lowercase: anon_rmap_tree_post_update_vma
+PASS vma oracle-local binding lowercase: anon_rmap_tree_pre_update_vma
+PASS vma oracle-local binding lowercase: can_vma_merge_left
+PASS vma oracle-local binding lowercase: can_vma_merge_right
+PASS vma oracle-local binding lowercase: check_split
+PASS vma oracle-local binding lowercase: commit_merge
+PASS vma oracle-local binding lowercase: dup_anon_vma
+PASS vma oracle-local binding lowercase: is_mergeable_anon_vma
+PASS vma oracle-local binding lowercase: is_mergeable_vma
+PASS vma oracle-local binding lowercase: is_shared_maywrite
+PASS vma oracle-local binding lowercase: mm_all_locks_mutex
+PASS vma oracle-local binding lowercase: needs_adjacent_anon_pgoff
+PASS vma oracle-local binding lowercase: propagate_sticky_flags
+PASS vma oracle-local binding lowercase: reattach_vmas
+PASS vma oracle-local binding lowercase: reusable_anon_vma
+PASS vma oracle-local binding lowercase: security_vm_enough_memory_mm
+PASS vma oracle-local binding lowercase: signal_pending
+PASS vma oracle-local binding lowercase: test_ti_thread_flag
+PASS vma oracle-local binding lowercase: unlink_file_vma_batch_process
+PASS vma oracle-local binding lowercase: vm_unacct_memory
+PASS vma oracle-local binding lowercase: vma_add_pgoff
+PASS vma oracle-local binding lowercase: vma_close
+PASS vma oracle-local binding lowercase: vma_complete
+PASS vma oracle-local binding lowercase: vma_end_write_all
+PASS vma oracle-local binding lowercase: vma_fs_can_writeback
+PASS vma oracle-local binding lowercase: vma_is_fork_child
+PASS vma oracle-local binding lowercase: vma_is_shared_writable
+PASS vma oracle-local binding lowercase: vma_iter_next_rewind
+PASS vma oracle-local binding lowercase: vma_iter_store_overwrite
+PASS vma oracle-local binding lowercase: vma_link
+PASS vma oracle-local binding lowercase: vma_link_file
+PASS vma oracle-local binding lowercase: vma_mark_detached
+PASS vma oracle-local binding lowercase: vma_modify
+PASS vma oracle-local binding lowercase: vma_next
+PASS vma oracle-local binding lowercase: vma_prepare
+PASS vma oracle-local binding lowercase: vma_prev
+PASS vma oracle-local binding lowercase: vma_start_write
+PASS vma oracle-local binding lowercase: vms_complete_munmap_vmas
+PASS vma oracle-local binding lowercase: vms_gather_munmap_vmas
+PASS vma build localization list exists
+PASS vma localization list covers exact 43 locals
+PASS vma localization list hash exact and archived
+PASS interface-vma-integrated.json exact interface MATCH
+PASS interface-vma-standalone.json exact interface MATCH
+PASS verify-artifact-standalone.log verify artifact PASS
+PASS verify-artifact-integrated.log verify artifact PASS
+PASS standalone compile rc0 clean
+PASS integrated kernel build rc0 image #193
+PASS compressed oracle trace decompresses to recorded hash
+PASS differential trace is 482 lines and 9871 bytes
+PASS differential diff is empty
+PASS targeted-differential-standalone.log 72-check zero-failure result
+PASS targeted-differential-integrated.log 72-check zero-failure result
+PASS targeted-differential-standalone.rc is zero
+PASS targeted-differential-integrated.rc is zero
+PASS harness discloses disposable object-copy symbol exposure
+PASS host coverage states 72 checks
+PASS host coverage states not claimed host-side
+PASS host coverage states exact machine-code
+PASS C layout probe records c_bit_vmg_just_expand=1088
+PASS C layout probe records c_bit_vp_skip_vma_uprobe=512
+PASS C layout probe records c_bit_map_check_ksm_early=2816
+PASS C layout probe records c_const_read_implies_exec=4194304
+PASS C layout probe records c_const_vm_flags_clear=64424509440
+PASS private layout probe records p_size_vmg=144
+PASS private layout probe records p_size_vms=128
+PASS private layout probe records p_size_vp=72
+PASS private layout probe records p_size_map=360
+PASS private layout probe records p_off_map_bool_bits=352
+PASS private layout probe records p_off_vmg_bool_bits=136
+PASS layout comparison covers ma_state/vma_iterator size 88
+PASS layout comparison covers READ_IMPLIES_EXEC=0x400000
+PASS layout comparison covers VM_FLAGS_CLEAR=0xf00000000
+PASS layout comparison covers byte 136 bits 0..6
+PASS memory-ordering review covers LOCK-prefixed xaddl
+PASS memory-ordering review covers do_raw_write_seqcount_begin/end
+PASS memory-ordering review covers VM_MAYBE_GUARD
+PASS memory-ordering review covers reusable_anon_vma_exact
+PASS memory-ordering review covers non-LOCKed bts/btr
+PASS memory-ordering review covers MT_FLAGS_LOCK_MASK=0x300
+PASS memory-ordering review covers uprobe hooks are no-ops
+PASS memory-ordering review covers mt_on_stack
+PASS strict byteverify expected representation-only failure classes
+PASS representation comparison covers %rax
+PASS representation comparison covers %rcx
+PASS representation comparison covers 45 of 74
+PASS representation comparison covers 29 differing
+PASS representation comparison covers not control-flow-aware
+PASS representation comparison covers vms_abort_munmap_vmas
+PASS zero-contamination report complete
+PASS integrated provenance records text/interface identity
+PASS link membership evidence records mm/vma_rust.o
+PASS link membership evidence records objcopy --localize-symbols=./rust-localize/vma_rust.list
+PASS link membership evidence records mm/vma_abi.rs
+PASS link membership evidence records mm/vma_merge.rs
+PASS link membership evidence records mm/vma_munmap.rs
+PASS link membership evidence records mm/vma_mmap.rs
+PASS population boot canonical zero-failure KUnit population
+PASS population boot driver rc0
+PASS quick stress PASS with two activated cpus
+PASS quick ten stress passes zero failures
+PASS quick canonical KUnit population
+PASS quick zero kernel anomaly lines
+PASS soak stress PASS with two activated cpus
+PASS soak two tests passed zero failed
+PASS soak canonical KUnit population
+PASS soak zero kernel anomaly lines
+PASS unshortened 240-second soak present
+PASS mixedsoak zero errors exact elapsed PASS
+PASS soak workload counter mmap_ops=15093580
+PASS soak workload counter file_ops=1708324
+PASS soak workload counter syscall_ops=3839680
+PASS soak workload counter forks=57864
+PASS soak workload counter pipes=2893
+PASS completion matrix integrated count 274
+PASS completion matrix transcription count 431
+PASS completion matrix paradigm split updated
+PASS completion matrix legacy tier total updated
+PASS completion matrix wave19b evidence sentence
+PASS completion matrix historical row split correctly unchanged
+PASS completion matrix wave19b soak mmap count
+PASS implementation log wave19b section
+PASS implementation log differential result
+PASS implementation log soak result
+PASS evidence file present: README.txt
+PASS evidence file present: audit-adjudication.txt
+PASS evidence file present: audit_wave19b_consistency.py
+PASS evidence file present: byteverify-input.txt
+PASS evidence file present: byteverify.json
+PASS evidence file present: byteverify.log
+PASS evidence file present: byteverify.rc
+PASS evidence file present: callseq-oracle-rust.txt
+PASS evidence file present: callseq-pretranscription-rust.txt
+PASS evidence file present: compare_callseq.py
+PASS evidence file present: compile-vma.log
+PASS evidence file present: compile-vma.rc
+PASS evidence file present: evidence-index.txt
+PASS evidence file present: evidence-hashes.txt
+PASS evidence file present: host-coverage.txt
+PASS evidence file present: host-differential/README.txt
+PASS evidence file present: host-differential/differential-oracle.trace.gz
+PASS evidence file present: host-differential/differential-oracle.trace.sha256
+PASS evidence file present: host-differential/differential-rust.trace.sha256
+PASS evidence file present: host-differential/differential.diff
+PASS evidence file present: host-differential/targeted-differential-integrated.log
+PASS evidence file present: host-differential/targeted-differential-integrated.rc
+PASS evidence file present: host-differential/targeted-differential-standalone.log
+PASS evidence file present: host-differential/targeted-differential-standalone.rc
+PASS evidence file present: integrate-meta.txt
+PASS evidence file present: integrated-object-and-image-hashes.txt
+PASS evidence file present: integrated-object-provenance.txt
+PASS evidence file present: interface-vma-integrated.json
+PASS evidence file present: interface-vma-integrated.rc
+PASS evidence file present: interface-vma-standalone.json
+PASS evidence file present: interface-vma-standalone.rc
+PASS evidence file present: kernel-build.log
+PASS evidence file present: kernel-build.rc
+PASS evidence file present: layout-comparison.txt
+PASS evidence file present: layout/c-layout-values.txt
+PASS evidence file present: layout/private-layout-values.txt
+PASS evidence file present: layout/probe.c
+PASS evidence file present: layout/rust-layout-values.txt
+PASS evidence file present: layout/rust_probe.rs
+PASS evidence file present: link-membership-evidence.txt
+PASS evidence file present: localize.list
+PASS evidence file present: memory-ordering-review.txt
+PASS evidence file present: objdump/vma-oracle.objdump
+PASS evidence file present: objdump/vma-rust-integrated.objdump
+PASS evidence file present: objdump/vma-rust-standalone.objdump
+PASS evidence file present: oracle-and-pretranscription-hashes.txt
+PASS evidence file present: oracle-objects/vma-oracle.o
+PASS evidence file present: oracle-objects/vma-rust-integrated.o
+PASS evidence file present: oracle-objects/vma-rust-standalone-unlocalized.o
+PASS evidence file present: oracle-objects/vma-rust-standalone.o
+PASS evidence file present: pretranscription-vma.c.rs
+PASS evidence file present: representation-comparison.txt
+PASS evidence file present: run_vma_targeted_differential.sh
+PASS evidence file present: vma_targeted_differential.c
+PASS evidence file present: runtime/wave19b-boot-driver.log
+PASS evidence file present: runtime/wave19b-boot-final.audit
+PASS evidence file present: runtime/wave19b-boot-final.log
+PASS evidence file present: runtime/wave19b-boot-final.rc
+PASS evidence file present: runtime/wave19b-runtime-meta.txt
+PASS evidence file present: runtime/wave19b-soak-driver.log
+PASS evidence file present: runtime/wave19b-stress-driver.log
+PASS evidence file present: runtime/wave19b-stress-quick-runner.txt
+PASS evidence file present: runtime/wave19b-stress-quick.log
+PASS evidence file present: runtime/wave19b-stress-quick.rc
+PASS evidence file present: runtime/wave19b-stress-quick.stress.log
+PASS evidence file present: runtime/wave19b-stress-soak240-runner.txt
+PASS evidence file present: runtime/wave19b-stress-soak240.log
+PASS evidence file present: runtime/wave19b-stress-soak240.rc
+PASS evidence file present: runtime/wave19b-stress-soak240.stress.log
+PASS evidence file present: undefined-symbols.txt
+PASS evidence file present: upstream-vma.c
+PASS evidence file present: verify-artifact-integrated.log
+PASS evidence file present: verify-artifact-integrated.rc
+PASS evidence file present: verify-artifact-standalone.log
+PASS evidence file present: verify-artifact-standalone.rc
+PASS evidence file present: zero-contamination.txt
+
+wave19b_consistency checks=254 failures=0

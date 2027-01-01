@@ -1,0 +1,392 @@
+common functions 74; exact relocation/call sequences 45; differing 29
+only-left []
+only-right ['_RNvNtCs12gA8s6l4e6_5vma_c10vma_munmap14vms_clear_ptes', '_RNvNtCs12gA8s6l4e6_5vma_c10vma_munmap17acct_stack_growth', '_RNvNtCs12gA8s6l4e6_5vma_c10vma_munmap21vms_abort_munmap_vmas', '_RNvNtCs12gA8s6l4e6_5vma_c8vma_mmap15___mmap_complete', '_RNvNtCs12gA8s6l4e6_5vma_c8vma_mmap21vma_mmu_pagesize_body', '_RNvXs14_NtCs5dnbVkmSfSX_4core5arrayAhj1_NtNtB8_7default7Default7defaultCs12gA8s6l4e6_5vma_c']
+## __mmap_region: left 39 right 34
+--- left
++++ right
+@@ -6,34 +6,29 @@
+ call:vma_iter_next_rewind
+ call:may_expand_vm
+ call:security_vm_enough_memory_mm
++call:rust-internal:vms_abort_munmap_vmas
+ call:unmap_region
+ call:mas_find
+ call:vma_close
+ call:INDIRECT
+ call:mmap_action_prepare
+ call:vma_merge_new_range
++call:rust-internal:__mmap_complete
+ call:vm_area_alloc
+ call:mas_preallocate
++call:vm_area_free
++call:vm_unacct_memory
++call:fput
+ call:compat_vma_mmap
++call:shmem_zero_setup
+ call:INDIRECT
+ ref:vma_dummy_vm_ops
+ call:fput
+ call:unmap_region
+-call:shmem_zero_setup
+ call:mas_destroy
+ call:vma_start_write
+-call:vma_iter_store_overwrite
++call:mas_pause
++call:mas_store_prealloc
+ call:vma_link_file
+-call:vm_area_free
+-call:perf_event_mmap
+-call:vms_complete_munmap_vmas
+-call:vm_stat_account
+-ref:const_current_task
+-call:get_gate_vma
+-call:vma_set_page_prot
++call:rust-internal:__mmap_complete
+ call:mmap_action_complete
+-call:vm_unacct_memory
+-call:fput
+-call:reattach_vmas
+-call:mas_store_gfp
+-call:vms_complete_munmap_vmas
+## __remove_shared_vm_struct: left 2 right 2
+--- left
++++ right
+@@ -1,2 +1,2 @@
+-call:is_shared_maywrite
+ ref:mapping_rmap_tree_remove
++ref:mapping_rmap_tree_remove
+## __split_vma: left 15 right 16
+--- left
++++ right
+@@ -5,11 +5,12 @@
+ call:mas_preallocate
+ call:anon_vma_clone
+ call:mas_destroy
++call:vm_area_free
+ call:INDIRECT
+ call:vma_start_write
+ call:vma_prepare
+ call:vma_add_pgoff
+ call:vma_complete
+ call:vma_next
++call:vma_complete
+ call:vma_prev
+-call:vm_area_free
+## __vm_munmap: left 5 right 5
+--- left
++++ right
+@@ -1,5 +1,5 @@
+ ref:const_current_task
+ call:down_write_killable
+ call:do_vmi_munmap
+-call:vma_end_write_all
++call:__mm_reset_vma_seqcounts
+ call:up_write
+## do_brk_flags: left 14 right 17
+--- left
++++ right
+@@ -1,8 +1,11 @@
++ref:const_current_task
+ ref:const_current_task
+ call:may_expand_vm
+ ref:sysctl_max_map_count
+ call:security_vm_enough_memory_mm
+ call:vma_merge_new_range
++call:perf_event_mmap
++call:vm_unacct_memory
+ call:mas_next_range
+ call:vm_area_alloc
+ call:vm_get_page_prot
+@@ -10,5 +13,5 @@
+ call:mas_pause
+ call:mas_store_gfp
+ call:vm_area_free
++call:vm_unacct_memory
+ call:perf_event_mmap
+-call:vm_unacct_memory
+## do_vmi_align_munmap: left 4 right 4
+--- left
++++ right
+@@ -1,4 +1,4 @@
+ call:vms_gather_munmap_vmas
+ call:mas_store_gfp
++call:reattach_vmas
+ call:vms_complete_munmap_vmas
+-call:reattach_vmas
+## do_vmi_munmap: left 7 right 6
+--- left
++++ right
+@@ -1,7 +1,6 @@
+ ref:const_current_task
+-call:test_ti_thread_flag
+-call:test_ti_thread_flag
++ref:const_current_task
+ call:mas_find
+-call:vma_end_write_all
++call:do_vmi_align_munmap
++call:__mm_reset_vma_seqcounts
+ call:up_write
+-call:do_vmi_align_munmap
+## expand_downwards: left 20 right 16
+--- left
++++ right
+@@ -3,18 +3,14 @@
+ ref:stack_guard_gap
+ call:mas_next_range
+ call:mas_preallocate
+-call:__anon_vma_prepare
+-call:mas_destroy
+ call:vma_start_write
+ call:down_write
+-call:may_expand_vm
+-ref:const_current_task
+-call:mlock_future_ok
+-call:security_vm_enough_memory_mm
++call:rust-internal:acct_stack_growth
+ call:vm_stat_account
+ call:anon_rmap_tree_pre_update_vma
+ call:vma_iter_store_overwrite
+ call:anon_rmap_tree_post_update_vma
+ call:perf_event_mmap
+ call:up_write
++call:__anon_vma_prepare
+ call:mas_destroy
+## find_mergeable_anon_vma: left 5 right 5
+--- left
++++ right
+@@ -1,5 +1,5 @@
+ call:mas_walk
++call:reusable_anon_vma
+ call:vma_prev
+ call:vma_prev
+ call:reusable_anon_vma
+-call:reusable_anon_vma
+## mm_drop_all_locks: left 7 right 8
+--- left
++++ right
+@@ -3,5 +3,6 @@
+ call:vma_next
+ call:up_write
+ call:up_write
++call:vma_next
+ ref:mm_all_locks_mutex
+ call:mutex_unlock
+## mm_take_all_locks: left 18 right 21
+--- left
++++ right
+@@ -5,14 +5,17 @@
+ call:signal_pending
+ call:vma_start_write
+ call:vma_next
++call:vma_next
+ ref:const_current_task
+ call:signal_pending
++call:mm_drop_all_locks
+ call:vma_next
+ ref:const_current_task
+ call:signal_pending
+ call:down_write
+ call:vma_next
++call:vma_next
+ ref:const_current_task
+ call:signal_pending
+ call:down_write
+-call:mm_drop_all_locks
++call:vma_next
+## mmap_region: left 3 right 5
+--- left
++++ right
+@@ -1,3 +1,5 @@
++ref:const_current_task
+ ref:const_current_task
+ call:is_shared_maywrite
+ call:__mmap_region
++ref:__mmap_region
+## signal_pending: left 1 right 0
+--- left
++++ right
+@@ -1 +0,0 @@
+-call:test_ti_thread_flag
+## split_vma: left 1 right 2
+--- left
++++ right
+@@ -1 +1,2 @@
+ ref:sysctl_max_map_count
++ref:__split_vma
+## unlink_file_vma_batch_final: left 0 right 1
+--- left
++++ right
+@@ -0,0 +1 @@
++ref:unlink_file_vma_batch_process
+## unmapped_area: left 6 right 8
+--- left
++++ right
+@@ -1,6 +1,8 @@
++ref:mmap_min_addr
++ref:mmap_min_addr
+ ref:const_current_task
+-ref:mmap_min_addr
+ call:mas_empty_area
+ call:vma_next
++call:vma_prev
+ ref:stack_guard_gap
+-call:vma_prev
++call:mas_empty_area
+## unmapped_area_topdown: left 6 right 9
+--- left
++++ right
+@@ -1,6 +1,9 @@
++ref:mmap_min_addr
++ref:mmap_min_addr
+ ref:const_current_task
+-ref:mmap_min_addr
+ call:mas_empty_area_rev
+ call:vma_next
++call:vma_prev
++call:mas_empty_area_rev
+ ref:stack_guard_gap
+-call:vma_prev
++ref:stack_guard_gap
+## vma_complete: left 13 right 14
+--- left
++++ right
+@@ -2,7 +2,8 @@
+ call:mapping_rmap_tree_insert
+ call:__remove_shared_vm_struct
+ call:__remove_shared_vm_struct
+-call:vma_iter_store_overwrite
++call:mas_pause
++call:mas_store_prealloc
+ call:anon_rmap_tree_post_update_vma
+ call:anon_rmap_tree_post_update_vma
+ call:up_write
+## vma_expand: left 8 right 10
+--- left
++++ right
+@@ -1,8 +1,10 @@
+ call:vma_start_write
+ call:propagate_sticky_flags
+ call:dup_anon_vma
+-call:unlink_anon_vmas
+ call:dup_anon_vma
+ call:vma_start_write
+ call:propagate_sticky_flags
++call:propagate_sticky_flags
++call:dup_anon_vma
+ call:commit_merge
++call:unlink_anon_vmas
+## vma_link: left 4 right 5
+--- left
++++ right
+@@ -1,4 +1,5 @@
+ call:mas_preallocate
+ call:vma_start_write
+-call:vma_iter_store_overwrite
++call:mas_pause
++call:mas_store_prealloc
+ call:vma_link_file
+## vma_link_file: left 4 right 3
+--- left
++++ right
+@@ -1,4 +1,3 @@
+ call:down_write
+-call:is_shared_maywrite
+ call:mapping_rmap_tree_insert
+ ref:up_write
+## vma_merge_extend: left 5 right 5
+--- left
++++ right
+@@ -1,5 +1,5 @@
+ call:__linear_anon_page_index
++call:vma_prev
++call:vma_expand
+ call:vma_iter_next_rewind
+ call:vma_merge_new_range
+-call:vma_prev
+-call:vma_expand
+## vma_merge_new_range: left 5 right 6
+--- left
++++ right
+@@ -3,3 +3,4 @@
+ call:vma_prev
+ call:vma_expand
+ call:mas_next_range
++call:vma_expand
+## vma_modify: left 18 right 21
+--- left
++++ right
+@@ -5,14 +5,17 @@
+ call:vma_prev
+ call:check_split
+ call:vma_start_write
++call:vma_start_write
+ call:propagate_sticky_flags
+ call:vma_start_write
+ call:propagate_sticky_flags
+ call:vma_start_write
+ call:propagate_sticky_flags
+ call:dup_anon_vma
++call:commit_merge
+ call:mas_walk
+ call:unlink_anon_vmas
+-call:commit_merge
+-call:split_vma
+-call:split_vma
++ref:sysctl_max_map_count
++call:__split_vma
++ref:sysctl_max_map_count
++call:__split_vma
+## vma_needs_dirty_tracking: left 1 right 2
+--- left
++++ right
+@@ -1 +1,2 @@
+ call:vma_is_shared_writable
++ref:vma_fs_can_writeback
+## vma_prepare: left 8 right 7
+--- left
++++ right
+@@ -1,5 +1,4 @@
+ call:down_write
+-call:is_shared_maywrite
+ call:mapping_rmap_tree_insert
+ call:down_write
+ call:anon_rmap_tree_pre_update_vma
+## vma_wants_writenotify: left 2 right 3
+--- left
++++ right
+@@ -1,2 +1,3 @@
+ call:vma_is_shared_writable
+ call:vm_get_page_prot
++ref:vma_fs_can_writeback
+## vms_complete_munmap_vmas: left 9 right 9
+--- left
++++ right
+@@ -1,7 +1,7 @@
+ ref:const_current_task
+-call:vma_end_write_all
++call:__mm_reset_vma_seqcounts
+ call:downgrade_write
+-call:unmap_region
++call:rust-internal:vms_clear_ptes
+ call:mas_find
+ call:remove_vma
+ call:vm_unacct_memory
+## vms_gather_munmap_vmas: left 11 right 13
+--- left
++++ right
+@@ -1,11 +1,13 @@
++ref:sysctl_max_map_count
++call:__split_vma
+ call:vma_prev
+-ref:sysctl_max_map_count
++call:mas_find
+ call:__split_vma
+ call:vma_start_write
+ call:mas_store_gfp
+ call:vma_mark_detached
+ call:mas_find
+-call:__split_vma
+ call:vma_next
+ call:mas_prev_range
+ call:reattach_vmas
++call:reattach_vmas

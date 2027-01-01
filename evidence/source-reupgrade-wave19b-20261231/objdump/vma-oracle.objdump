@@ -1,0 +1,4477 @@
+
+/home/nixon/kernel-build-env/build/mm/vma.o:     file format elf64-x86-64
+
+
+Disassembly of section .text:
+
+0000000000000000 <__linear_anon_page_index>:
+       0:	mov    0x84(%rdi),%edx
+       6:	mov    %rsi,%rax
+       9:	sub    (%rdi),%rax
+       c:	shr    $0xc,%rax
+      10:	shl    $0x20,%rdx
+      14:	add    %rdx,%rax
+      17:	mov    0x2c(%rdi),%edx
+      1a:	add    %rdx,%rax
+      1d:	ret
+      1e:	xchg   %ax,%ax
+
+0000000000000020 <vma_add_pgoff>:
+      20:	mov    0x80(%rdi),%eax
+      26:	mov    0x2c(%rdi),%edx
+      29:	mov    0x80(%rdi),%eax
+      2f:	mov    0x84(%rdi),%eax
+      35:	add    %rsi,%rdx
+      38:	add    %rsi,0x50(%rdi)
+      3c:	shl    $0x20,%rax
+      40:	lea    (%rax,%rdx,1),%rsi
+      44:	mov    0x80(%rdi),%eax
+      4a:	mov    %rsi,%rax
+      4d:	mov    %esi,0x2c(%rdi)
+      50:	shr    $0x20,%rax
+      54:	mov    %eax,0x84(%rdi)
+      5a:	ret
+      5b:	nopl   0x0(%rax,%rax,1)
+
+0000000000000060 <vma_close>:
+      60:	mov    0x48(%rdi),%rax
+      64:	test   %rax,%rax
+      67:	je     82 <vma_close+0x22>
+      69:	mov    0x8(%rax),%rax
+      6d:	test   %rax,%rax
+      70:	je     82 <vma_close+0x22>
+      72:	push   %rbx
+      73:	mov    %rdi,%rbx
+      76:	call   *%rax
+      78:	movq   $0x0,0x48(%rbx)
+			7c: R_X86_64_32S	vma_dummy_vm_ops
+      80:	pop    %rbx
+      81:	ret
+      82:	ret
+      83:	data16 cs nopw 0x0(%rax,%rax,1)
+      8e:	xchg   %ax,%ax
+
+0000000000000090 <vma_is_fork_child>:
+      90:	xor    %eax,%eax
+      92:	test   %rdi,%rdi
+      95:	je     be <vma_is_fork_child+0x2e>
+      97:	cmpq   $0x0,0x40(%rdi)
+      9c:	je     be <vma_is_fork_child+0x2e>
+      9e:	mov    0x30(%rdi),%rcx
+      a2:	lea    0x30(%rdi),%rdx
+      a6:	mov    $0x1,%eax
+      ab:	cmp    %rdx,%rcx
+      ae:	je     be <vma_is_fork_child+0x2e>
+      b0:	mov    0x38(%rdi),%rax
+      b4:	cmp    %rax,0x30(%rdi)
+      b8:	setne  %al
+      bb:	movzbl %al,%eax
+      be:	and    $0x1,%eax
+      c1:	ret
+      c2:	data16 cs nopw 0x0(%rax,%rax,1)
+      cd:	nopl   (%rax)
+
+00000000000000d0 <is_mergeable_anon_vma>:
+      d0:	test   %sil,%sil
+      d3:	je     db <is_mergeable_anon_vma+0xb>
+      d5:	mov    0x20(%rdi),%rcx
+      d9:	jmp    df <is_mergeable_anon_vma+0xf>
+      db:	mov    0x10(%rdi),%rcx
+      df:	mov    0x40(%rcx),%rdx
+      e3:	mov    0x60(%rdi),%rax
+      e7:	test   %rdx,%rdx
+      ea:	jne    113 <is_mergeable_anon_vma+0x43>
+      ec:	test   %rax,%rax
+      ef:	je     10e <is_mergeable_anon_vma+0x3e>
+      f1:	mov    0x80(%rdi),%rsi
+      f8:	mov    0x18(%rdi),%rdi
+      fc:	call   90 <vma_is_fork_child>
+     101:	mov    %rsi,%rdi
+     104:	mov    %eax,%edx
+     106:	xor    %eax,%eax
+     108:	test   %dl,%dl
+     10a:	jne    12a <is_mergeable_anon_vma+0x5a>
+     10c:	jmp    11b <is_mergeable_anon_vma+0x4b>
+     10e:	test   %rdx,%rdx
+     111:	je     124 <is_mergeable_anon_vma+0x54>
+     113:	test   %rax,%rax
+     116:	jne    124 <is_mergeable_anon_vma+0x54>
+     118:	mov    %rcx,%rdi
+     11b:	call   90 <vma_is_fork_child>
+     120:	xor    $0x1,%eax
+     123:	ret
+     124:	cmp    %rax,%rdx
+     127:	sete   %al
+     12a:	ret
+     12b:	nopl   0x0(%rax,%rax,1)
+
+0000000000000130 <check_split>:
+     130:	mov    0x48(%rdi),%rax
+     134:	test   %rax,%rax
+     137:	je     144 <check_split+0x14>
+     139:	mov    0x18(%rax),%rax
+     13d:	test   %rax,%rax
+     140:	je     144 <check_split+0x14>
+     142:	jmp    *%rax
+     144:	xor    %eax,%eax
+     146:	ret
+     147:	nopw   0x0(%rax,%rax,1)
+
+0000000000000150 <dup_anon_vma>:
+     150:	push   %rbp
+     151:	mov    %rdx,%rbp
+     154:	mov    0x40(%rsi),%rdx
+     158:	xor    %eax,%eax
+     15a:	push   %rbx
+     15b:	test   %rdx,%rdx
+     15e:	je     180 <dup_anon_vma+0x30>
+     160:	cmpq   $0x0,0x40(%rdi)
+     165:	mov    %rdi,%rbx
+     168:	jne    180 <dup_anon_vma+0x30>
+     16a:	mov    %rdx,0x40(%rdi)
+     16e:	mov    $0x1,%edx
+     173:	call   178 <dup_anon_vma+0x28>
+			174: R_X86_64_PLT32	anon_vma_clone-0x4
+     178:	test   %eax,%eax
+     17a:	jne    180 <dup_anon_vma+0x30>
+     17c:	mov    %rbx,0x0(%rbp)
+     180:	pop    %rbx
+     181:	pop    %rbp
+     182:	ret
+     183:	data16 cs nopw 0x0(%rax,%rax,1)
+     18e:	xchg   %ax,%ax
+
+0000000000000190 <needs_adjacent_anon_pgoff>:
+     190:	xor    %eax,%eax
+     192:	cmpq   $0x0,0x58(%rdi)
+     197:	je     1b3 <needs_adjacent_anon_pgoff+0x23>
+     199:	mov    0x50(%rdi),%rdx
+     19d:	and    $0x20,%dl
+     1a0:	je     1b3 <needs_adjacent_anon_pgoff+0x23>
+     1a2:	mov    0x50(%rdi),%rax
+     1a6:	shr    $0x3,%rax
+     1aa:	and    $0x1,%eax
+     1ad:	xor    $0x1,%eax
+     1b0:	movzbl %al,%eax
+     1b3:	and    $0x1,%eax
+     1b6:	ret
+     1b7:	nopw   0x0(%rax,%rax,1)
+
+00000000000001c0 <test_ti_thread_flag>:
+     1c0:	movslq %esi,%rsi
+     1c3:	xor    %eax,%eax
+     1c5:	bt     %rsi,(%rdi)
+     1c9:	setb   %al
+     1cc:	ret
+     1cd:	nopl   (%rax)
+
+00000000000001d0 <signal_pending>:
+     1d0:	mov    $0x2,%esi
+     1d5:	call   1c0 <test_ti_thread_flag>
+     1da:	test   %eax,%eax
+     1dc:	je     1e7 <signal_pending+0x17>
+     1de:	mov    0x2c(%rdi),%edx
+     1e1:	bt     $0x17,%edx
+     1e5:	jae    1ee <signal_pending+0x1e>
+     1e7:	mov    $0x1,%esi
+     1ec:	jmp    1c0 <test_ti_thread_flag>
+     1ee:	ret
+     1ef:	nop
+
+00000000000001f0 <is_shared_maywrite>:
+     1f0:	sub    $0x10,%rsp
+     1f4:	xor    %edx,%edx
+     1f6:	movl   $0x5,0xc(%rsp)
+     1fe:	mov    %rdx,(%rsp)
+     202:	btsq   $0x3,(%rsp)
+     208:	movslq 0xc(%rsp),%rax
+     20d:	bts    %rax,(%rsp)
+     212:	mov    (%rdi),%rax
+     215:	not    %rax
+     218:	and    (%rsp),%rax
+     21c:	sete   %al
+     21f:	add    $0x10,%rsp
+     223:	ret
+     224:	data16 cs nopw 0x0(%rax,%rax,1)
+     22f:	nop
+
+0000000000000230 <__remove_shared_vm_struct>:
+     230:	mov    %rdi,%rcx
+     233:	lea    0x20(%rdi),%rdi
+     237:	call   1f0 <is_shared_maywrite>
+     23c:	test   %al,%al
+     23e:	je     244 <__remove_shared_vm_struct+0x14>
+     240:	lock decl 0x3c(%rsi)
+     244:	mov    %rcx,%rdi
+     247:	jmp    24c <__remove_shared_vm_struct+0x1c>
+			248: R_X86_64_PLT32	mapping_rmap_tree_remove-0x4
+     24c:	nopl   0x0(%rax)
+
+0000000000000250 <vma_is_shared_writable>:
+     250:	sub    $0x10,%rsp
+     254:	xor    %edx,%edx
+     256:	movl   $0x3,0xc(%rsp)
+     25e:	mov    %rdx,(%rsp)
+     262:	btsq   $0x1,(%rsp)
+     268:	movslq 0xc(%rsp),%rax
+     26d:	bts    %rax,(%rsp)
+     272:	mov    0x20(%rdi),%rax
+     276:	not    %rax
+     279:	and    (%rsp),%rax
+     27d:	sete   %al
+     280:	add    $0x10,%rsp
+     284:	ret
+     285:	data16 cs nopw 0x0(%rax,%rax,1)
+
+0000000000000290 <is_mergeable_vma>:
+     290:	push   %r8
+     292:	test   %sil,%sil
+     295:	je     29d <is_mergeable_vma+0xd>
+     297:	mov    0x20(%rdi),%rax
+     29b:	jmp    2a1 <is_mergeable_vma+0x11>
+     29d:	mov    0x10(%rdi),%rax
+     2a1:	xor    %ecx,%ecx
+     2a3:	mov    0x20(%rax),%rdx
+     2a7:	xor    0x50(%rdi),%rdx
+     2ab:	mov    %rcx,(%rsp)
+     2af:	btsq   $0xb,(%rsp)
+     2b5:	mov    (%rsp),%rcx
+     2b9:	xor    %esi,%esi
+     2bb:	not    %rcx
+     2be:	test   %rdx,%rcx
+     2c1:	jne    2cf <is_mergeable_vma+0x3f>
+     2c3:	mov    0x58(%rdi),%rdx
+     2c7:	cmp    %rdx,0x58(%rax)
+     2cb:	sete   %sil
+     2cf:	mov    %esi,%eax
+     2d1:	pop    %rdx
+     2d2:	ret
+     2d3:	data16 cs nopw 0x0(%rax,%rax,1)
+     2de:	xchg   %ax,%ax
+
+00000000000002e0 <can_vma_merge_right>:
+     2e0:	push   %rbx
+     2e1:	mov    0x20(%rdi),%rbx
+     2e5:	test   %rbx,%rbx
+     2e8:	jne    2f1 <can_vma_merge_right+0x11>
+     2ea:	xor    %esi,%esi
+     2ec:	jmp    38e <can_vma_merge_right+0xae>
+     2f1:	mov    (%rbx),%rax
+     2f4:	mov    %rdi,%r9
+     2f7:	cmp    %rax,0x38(%rdi)
+     2fb:	jne    2ea <can_vma_merge_right+0xa>
+     2fd:	mov    %esi,%r11d
+     300:	mov    %esi,%r10d
+     303:	mov    $0x1,%esi
+     308:	call   290 <is_mergeable_vma>
+     30d:	test   %al,%al
+     30f:	je     2ea <can_vma_merge_right+0xa>
+     311:	mov    $0x1,%esi
+     316:	call   d0 <is_mergeable_anon_vma>
+     31b:	mov    %eax,%esi
+     31d:	test   %al,%al
+     31f:	je     2ea <can_vma_merge_right+0xa>
+     321:	mov    0x38(%r9),%rcx
+     325:	mov    0x40(%r9),%rax
+     329:	sub    0x30(%r9),%rcx
+     32d:	mov    0x20(%r9),%r8
+     331:	shr    $0xc,%rcx
+     335:	add    %rcx,%rax
+     338:	cmp    %rax,0x50(%r8)
+     33c:	jne    2ea <can_vma_merge_right+0xa>
+     33e:	mov    %r9,%rdi
+     341:	call   190 <needs_adjacent_anon_pgoff>
+     346:	test   %al,%al
+     348:	je     365 <can_vma_merge_right+0x85>
+     34a:	mov    0x84(%r8),%edx
+     351:	mov    0x2c(%r8),%eax
+     355:	add    0x48(%r9),%rcx
+     359:	shl    $0x20,%rdx
+     35d:	add    %rdx,%rax
+     360:	cmp    %rcx,%rax
+     363:	jne    2ea <can_vma_merge_right+0xa>
+     365:	test   %r11b,%r11b
+     368:	je     38e <can_vma_merge_right+0xae>
+     36a:	mov    0x10(%r9),%rax
+     36e:	mov    0x40(%rax),%rdx
+     372:	test   %rdx,%rdx
+     375:	je     38b <can_vma_merge_right+0xab>
+     377:	mov    0x40(%rbx),%rax
+     37b:	test   %rax,%rax
+     37e:	sete   %r10b
+     382:	cmp    %rax,%rdx
+     385:	sete   %al
+     388:	or     %eax,%r10d
+     38b:	mov    %r10d,%esi
+     38e:	mov    %esi,%eax
+     390:	pop    %rbx
+     391:	ret
+     392:	data16 cs nopw 0x0(%rax,%rax,1)
+     39d:	nopl   (%rax)
+
+00000000000003a0 <propagate_sticky_flags>:
+     3a0:	push   %rax
+     3a1:	xor    %edx,%edx
+     3a3:	mov    %rdx,(%rsp)
+     3a7:	btsq   $0xb,(%rsp)
+     3ad:	mov    (%rsp),%rax
+     3b1:	and    0x20(%rsi),%rax
+     3b5:	or     %rax,0x50(%rdi)
+     3b9:	pop    %rcx
+     3ba:	ret
+     3bb:	nopl   0x0(%rax,%rax,1)
+
+00000000000003c0 <anon_rmap_tree_pre_update_vma>:
+     3c0:	push   %rbp
+     3c1:	lea    0x30(%rdi),%rbp
+     3c5:	push   %rbx
+     3c6:	mov    0x30(%rdi),%rax
+     3ca:	lea    -0x10(%rax),%rbx
+     3ce:	lea    0x10(%rbx),%rax
+     3d2:	cmp    %rax,%rbp
+     3d5:	je     3ed <anon_rmap_tree_pre_update_vma+0x2d>
+     3d7:	mov    0x8(%rbx),%rsi
+     3db:	mov    %rbx,%rdi
+     3de:	call   3e3 <anon_rmap_tree_pre_update_vma+0x23>
+			3df: R_X86_64_PLT32	anon_rmap_tree_remove-0x4
+     3e3:	mov    0x10(%rbx),%rbx
+     3e7:	sub    $0x10,%rbx
+     3eb:	jmp    3ce <anon_rmap_tree_pre_update_vma+0xe>
+     3ed:	pop    %rbx
+     3ee:	pop    %rbp
+     3ef:	ret
+
+00000000000003f0 <vma_iter_store_overwrite>:
+     3f0:	sub    $0x10,%rsp
+     3f4:	cmpl   $0x1,0x48(%rdi)
+     3f8:	mov    0x80(%rsi),%eax
+     3fe:	je     426 <vma_iter_store_overwrite+0x36>
+     400:	mov    (%rsi),%rax
+     403:	cmp    0x8(%rdi),%rax
+     407:	jb     40f <vma_iter_store_overwrite+0x1f>
+     409:	cmp    %rax,0x10(%rdi)
+     40d:	jae    426 <vma_iter_store_overwrite+0x36>
+     40f:	mov    %rsi,0x8(%rsp)
+     414:	mov    %rdi,(%rsp)
+     418:	call   41d <vma_iter_store_overwrite+0x2d>
+			419: R_X86_64_PLT32	mas_pause-0x4
+     41d:	mov    0x8(%rsp),%rsi
+     422:	mov    (%rsp),%rdi
+     426:	mov    0x8(%rsi),%rax
+     42a:	mov    (%rsi),%rdx
+     42d:	dec    %rax
+     430:	mov    %rdx,0x8(%rdi)
+     434:	mov    %rax,0x10(%rdi)
+     438:	add    $0x10,%rsp
+     43c:	jmp    441 <vma_iter_store_overwrite+0x51>
+			43d: R_X86_64_PLT32	mas_store_prealloc-0x4
+     441:	data16 cs nopw 0x0(%rax,%rax,1)
+     44c:	nopl   0x0(%rax)
+
+0000000000000450 <anon_rmap_tree_post_update_vma>:
+     450:	push   %rbp
+     451:	lea    0x30(%rdi),%rbp
+     455:	push   %rbx
+     456:	mov    0x30(%rdi),%rax
+     45a:	lea    -0x10(%rax),%rbx
+     45e:	lea    0x10(%rbx),%rax
+     462:	cmp    %rax,%rbp
+     465:	je     47d <anon_rmap_tree_post_update_vma+0x2d>
+     467:	mov    0x8(%rbx),%rsi
+     46b:	mov    %rbx,%rdi
+     46e:	call   473 <anon_rmap_tree_post_update_vma+0x23>
+			46f: R_X86_64_PLT32	anon_rmap_tree_insert-0x4
+     473:	mov    0x10(%rbx),%rbx
+     477:	sub    $0x10,%rbx
+     47b:	jmp    45e <anon_rmap_tree_post_update_vma+0xe>
+     47d:	pop    %rbx
+     47e:	pop    %rbp
+     47f:	ret
+
+0000000000000480 <unlink_file_vma_batch_process>:
+     480:	push   %r13
+     482:	push   %r12
+     484:	push   %rbp
+     485:	xor    %ebp,%ebp
+     487:	push   %rbx
+     488:	mov    0x8(%rdi),%rax
+     48c:	mov    %rdi,%rbx
+     48f:	mov    0x58(%rax),%rax
+     493:	mov    0x10(%rax),%r13
+     497:	lea    0x78(%r13),%r12
+     49b:	mov    %r12,%rdi
+     49e:	call   4a3 <unlink_file_vma_batch_process+0x23>
+			49f: R_X86_64_PLT32	down_write-0x4
+     4a3:	cmp    %ebp,(%rbx)
+     4a5:	jle    4bb <unlink_file_vma_batch_process+0x3b>
+     4a7:	movslq %ebp,%rax
+     4aa:	mov    %r13,%rsi
+     4ad:	inc    %ebp
+     4af:	mov    0x8(%rbx,%rax,8),%rdi
+     4b4:	call   230 <__remove_shared_vm_struct>
+     4b9:	jmp    4a3 <unlink_file_vma_batch_process+0x23>
+     4bb:	mov    %r12,%rdi
+     4be:	call   4c3 <unlink_file_vma_batch_process+0x43>
+			4bf: R_X86_64_PLT32	up_write-0x4
+     4c3:	xor    %eax,%eax
+     4c5:	mov    %eax,(%rbx)
+     4c7:	pop    %rbx
+     4c8:	pop    %rbp
+     4c9:	pop    %r12
+     4cb:	pop    %r13
+     4cd:	ret
+     4ce:	xchg   %ax,%ax
+
+00000000000004d0 <vma_next>:
+     4d0:	or     $0xffffffffffffffff,%rsi
+     4d4:	jmp    4d9 <vma_next+0x9>
+			4d5: R_X86_64_PLT32	mas_find-0x4
+     4d9:	nopl   0x0(%rax)
+
+00000000000004e0 <vma_prev>:
+     4e0:	xor    %esi,%esi
+     4e2:	jmp    4e7 <vma_prev+0x7>
+			4e3: R_X86_64_PLT32	mas_prev-0x4
+     4e7:	nopw   0x0(%rax,%rax,1)
+
+00000000000004f0 <vma_iter_next_rewind>:
+     4f0:	push   %r13
+     4f2:	push   %r12
+     4f4:	push   %rbp
+     4f5:	mov    %rsi,%rbp
+     4f8:	push   %rbx
+     4f9:	mov    %rdi,%rbx
+     4fc:	call   4d0 <vma_next>
+     501:	mov    %rbx,%rdi
+     504:	mov    %rax,%r13
+     507:	call   4e0 <vma_prev>
+     50c:	mov    %rax,%r12
+     50f:	test   %rax,%rax
+     512:	je     520 <vma_iter_next_rewind+0x30>
+     514:	or     $0xffffffffffffffff,%rsi
+     518:	mov    %rbx,%rdi
+     51b:	call   520 <vma_iter_next_rewind+0x30>
+			51c: R_X86_64_PLT32	mas_next_range-0x4
+     520:	test   %rbp,%rbp
+     523:	je     529 <vma_iter_next_rewind+0x39>
+     525:	mov    %r12,0x0(%rbp)
+     529:	pop    %rbx
+     52a:	mov    %r13,%rax
+     52d:	pop    %rbp
+     52e:	pop    %r12
+     530:	pop    %r13
+     532:	ret
+     533:	data16 cs nopw 0x0(%rax,%rax,1)
+     53e:	xchg   %ax,%ax
+
+0000000000000540 <reattach_vmas>:
+     540:	xor    %eax,%eax
+     542:	push   %rbx
+     543:	mov    %rdi,%rbx
+     546:	movl   $0x1,0x48(%rdi)
+     54d:	mov    %rax,0x18(%rdi)
+     551:	mov    %rax,0x8(%rdi)
+     555:	mov    %rax,0x10(%rdi)
+     559:	or     $0xffffffffffffffff,%rsi
+     55d:	mov    %rbx,%rdi
+     560:	call   565 <reattach_vmas+0x25>
+			561: R_X86_64_PLT32	mas_find-0x4
+     565:	test   %rax,%rax
+     568:	je     57c <reattach_vmas+0x3c>
+     56a:	mov    0x80(%rax),%edx
+     570:	movl   $0x1,0x80(%rax)
+     57a:	jmp    559 <reattach_vmas+0x19>
+     57c:	mov    (%rbx),%rdi
+     57f:	pop    %rbx
+     580:	jmp    585 <reattach_vmas+0x45>
+			581: R_X86_64_PLT32	__mt_destroy-0x4
+     585:	data16 cs nopw 0x0(%rax,%rax,1)
+
+0000000000000590 <vma_end_write_all>:
+     590:	mov    0x90(%rdi),%rax
+     597:	incl   0xc8(%rdi)
+     59d:	jne    5a4 <vma_end_write_all+0x14>
+     59f:	jmp    5a4 <vma_end_write_all+0x14>
+			5a0: R_X86_64_PLT32	__mm_reset_vma_seqcounts-0x4
+     5a4:	ret
+     5a5:	data16 cs nopw 0x0(%rax,%rax,1)
+
+00000000000005b0 <vm_unacct_memory>:
+     5b0:	mov    %rdi,%rsi
+     5b3:	mov    0x0(%rip),%edx        # 5b9 <vm_unacct_memory+0x9>
+			5b5: R_X86_64_PC32	vm_committed_as_batch-0x4
+     5b9:	mov    $0x0,%rdi
+			5bc: R_X86_64_32S	vm_committed_as
+     5c0:	neg    %rsi
+     5c3:	jmp    5c8 <vm_unacct_memory+0x18>
+			5c4: R_X86_64_PLT32	percpu_counter_add_batch-0x4
+     5c8:	nopl   0x0(%rax,%rax,1)
+
+00000000000005d0 <security_vm_enough_memory_mm>:
+     5d0:	sub    $0x10,%rsp
+     5d4:	mov    %rsi,0x8(%rsp)
+     5d9:	mov    %rdi,(%rsp)
+     5dd:	call   5e2 <security_vm_enough_memory_mm+0x12>
+			5de: R_X86_64_PLT32	cap_vm_enough_memory-0x4
+     5e2:	xor    %edx,%edx
+     5e4:	mov    0x8(%rsp),%rsi
+     5e9:	mov    (%rsp),%rdi
+     5ed:	test   %eax,%eax
+     5ef:	sete   %dl
+     5f2:	add    $0x10,%rsp
+     5f6:	jmp    5fb <security_vm_enough_memory_mm+0x2b>
+			5f7: R_X86_64_PLT32	__vm_enough_memory-0x4
+     5fb:	nopl   0x0(%rax,%rax,1)
+
+0000000000000600 <vma_start_write>:
+     600:	mov    0x10(%rdi),%rax
+     604:	mov    0x90(%rax),%rdx
+     60b:	mov    0xc8(%rax),%eax
+     611:	cmp    %eax,0x28(%rdi)
+     614:	je     620 <vma_start_write+0x20>
+     616:	mov    $0x2,%esi
+     61b:	jmp    620 <vma_start_write+0x20>
+			61c: R_X86_64_PLT32	__vma_start_write-0x4
+     620:	ret
+     621:	data16 cs nopw 0x0(%rax,%rax,1)
+     62c:	nopl   0x0(%rax)
+
+0000000000000630 <vma_mark_detached>:
+     630:	push   %rbx
+     631:	mov    %rdi,%rbx
+     634:	mov    0x80(%rdi),%eax
+     63a:	or     $0xffffffff,%eax
+     63d:	lock xadd %eax,0x80(%rdi)
+     645:	cmp    $0x1,%eax
+     648:	jne    64c <vma_mark_detached+0x1c>
+     64a:	pop    %rbx
+     64b:	ret
+     64c:	test   %eax,%eax
+     64e:	jg     65e <vma_mark_detached+0x2e>
+     650:	sub    $0xffffffffffffff80,%rdi
+     654:	mov    $0x3,%esi
+     659:	call   65e <vma_mark_detached+0x2e>
+			65a: R_X86_64_PLT32	refcount_warn_saturate-0x4
+     65e:	mov    %rbx,%rdi
+     661:	pop    %rbx
+     662:	jmp    667 <vma_mark_detached+0x37>
+			663: R_X86_64_PLT32	__vma_exclude_readers_for_detach-0x4
+     667:	nopw   0x0(%rax,%rax,1)
+
+0000000000000670 <vma_fs_can_writeback>:
+     670:	mov    0x20(%rdi),%rdx
+     674:	xor    %eax,%eax
+     676:	bt     $0xa,%edx
+     67a:	jb     6a1 <vma_fs_can_writeback+0x31>
+     67c:	mov    0x58(%rdi),%rdx
+     680:	xor    %eax,%eax
+     682:	test   %rdx,%rdx
+     685:	je     69e <vma_fs_can_writeback+0x2e>
+     687:	mov    0x10(%rdx),%rdx
+     68b:	test   %rdx,%rdx
+     68e:	je     69e <vma_fs_can_writeback+0x2e>
+     690:	mov    (%rdx),%rdi
+     693:	call   698 <vma_fs_can_writeback+0x28>
+			694: R_X86_64_PLT32	inode_to_bdi-0x4
+     698:	mov    0x44(%rax),%eax
+     69b:	and    $0x1,%eax
+     69e:	and    $0x1,%eax
+     6a1:	ret
+     6a2:	data16 cs nopw 0x0(%rax,%rax,1)
+     6ad:	nopl   (%rax)
+
+00000000000006b0 <vma_prepare>:
+     6b0:	push   %rbx
+     6b1:	cmpq   $0x0,0x10(%rdi)
+     6b6:	mov    %rdi,%rbx
+     6b9:	je     6f7 <vma_prepare+0x47>
+     6bb:	mov    0x18(%rdi),%rax
+     6bf:	lea    0x78(%rax),%rdi
+     6c3:	call   6c8 <vma_prepare+0x18>
+			6c4: R_X86_64_PLT32	down_write-0x4
+     6c8:	mov    0x28(%rbx),%rcx
+     6cc:	test   %rcx,%rcx
+     6cf:	je     6f7 <vma_prepare+0x47>
+     6d1:	mov    0x58(%rcx),%rax
+     6d5:	test   %rax,%rax
+     6d8:	je     6f7 <vma_prepare+0x47>
+     6da:	lea    0x20(%rcx),%rdi
+     6de:	mov    0x10(%rax),%rsi
+     6e2:	call   1f0 <is_shared_maywrite>
+     6e7:	test   %al,%al
+     6e9:	je     6ef <vma_prepare+0x3f>
+     6eb:	lock incl 0x3c(%rsi)
+     6ef:	mov    %rcx,%rdi
+     6f2:	call   6f7 <vma_prepare+0x47>
+			6f3: R_X86_64_PLT32	mapping_rmap_tree_insert-0x4
+     6f7:	mov    0x20(%rbx),%rax
+     6fb:	test   %rax,%rax
+     6fe:	je     722 <vma_prepare+0x72>
+     700:	mov    (%rax),%rdi
+     703:	add    $0x8,%rdi
+     707:	call   70c <vma_prepare+0x5c>
+			708: R_X86_64_PLT32	down_write-0x4
+     70c:	mov    (%rbx),%rdi
+     70f:	call   3c0 <anon_rmap_tree_pre_update_vma>
+     714:	mov    0x8(%rbx),%rdi
+     718:	test   %rdi,%rdi
+     71b:	je     722 <vma_prepare+0x72>
+     71d:	call   3c0 <anon_rmap_tree_pre_update_vma>
+     722:	cmpq   $0x0,0x10(%rbx)
+     727:	je     748 <vma_prepare+0x98>
+     729:	mov    (%rbx),%rdi
+     72c:	mov    0x18(%rbx),%rsi
+     730:	call   735 <vma_prepare+0x85>
+			731: R_X86_64_PLT32	mapping_rmap_tree_remove-0x4
+     735:	mov    0x8(%rbx),%rdi
+     739:	test   %rdi,%rdi
+     73c:	je     748 <vma_prepare+0x98>
+     73e:	mov    0x18(%rbx),%rsi
+     742:	pop    %rbx
+     743:	jmp    748 <vma_prepare+0x98>
+			744: R_X86_64_PLT32	mapping_rmap_tree_remove-0x4
+     748:	pop    %rbx
+     749:	ret
+     74a:	nopw   0x0(%rax,%rax,1)
+
+0000000000000750 <reusable_anon_vma>:
+     750:	sub    $0x18,%rsp
+     754:	mov    %rsi,%rax
+     757:	mov    0x20(%rsi),%r8
+     75b:	mov    0x20(%rdx),%r9
+     75f:	movabs $0x200000001,%rsi
+     769:	mov    %rdi,%rcx
+     76c:	mov    %rsi,0x10(%rsp)
+     771:	xor    %esi,%esi
+     773:	mov    %rsi,(%rsp)
+     777:	btsq   $0x0,(%rsp)
+     77d:	movslq 0x10(%rsp),%rsi
+     782:	bts    %rsi,(%rsp)
+     787:	movslq 0x14(%rsp),%rsi
+     78c:	bts    %rsi,(%rsp)
+     791:	xor    %r10d,%r10d
+     794:	mov    (%rsp),%rdi
+     798:	mov    %r10,(%rsp)
+     79c:	btsq   $0xb,(%rsp)
+     7a2:	mov    (%rsp),%r10
+     7a6:	mov    0x8(%rax),%rsi
+     7aa:	cmp    (%rdx),%rsi
+     7ad:	jne    804 <reusable_anon_vma+0xb4>
+     7af:	mov    0x58(%rdx),%r11
+     7b3:	cmp    %r11,0x58(%rax)
+     7b7:	jne    804 <reusable_anon_vma+0xb4>
+     7b9:	or     %r10,%rdi
+     7bc:	xor    %r9,%r8
+     7bf:	not    %rdi
+     7c2:	test   %r8,%rdi
+     7c5:	jne    804 <reusable_anon_vma+0xb4>
+     7c7:	mov    0x50(%rax),%rdi
+     7cb:	sub    (%rax),%rsi
+     7ce:	shr    $0xc,%rsi
+     7d2:	add    %rsi,%rdi
+     7d5:	cmp    %rdi,0x50(%rdx)
+     7d9:	jne    804 <reusable_anon_vma+0xb4>
+     7db:	mov    0x84(%rdx),%r8d
+     7e2:	mov    0x2c(%rdx),%edi
+     7e5:	mov    0x84(%rax),%edx
+     7eb:	mov    0x2c(%rax),%eax
+     7ee:	shl    $0x20,%r8
+     7f2:	shl    $0x20,%rdx
+     7f6:	add    %r8,%rdi
+     7f9:	add    %rsi,%rdx
+     7fc:	add    %rdx,%rax
+     7ff:	cmp    %rax,%rdi
+     802:	je     808 <reusable_anon_vma+0xb8>
+     804:	xor    %eax,%eax
+     806:	jmp    828 <reusable_anon_vma+0xd8>
+     808:	mov    0x40(%rcx),%rax
+     80c:	test   %rax,%rax
+     80f:	je     804 <reusable_anon_vma+0xb4>
+     811:	mov    0x30(%rcx),%rsi
+     815:	lea    0x30(%rcx),%rdx
+     819:	cmp    %rdx,%rsi
+     81c:	je     804 <reusable_anon_vma+0xb4>
+     81e:	mov    0x38(%rcx),%rdx
+     822:	cmp    %rdx,0x30(%rcx)
+     826:	jne    804 <reusable_anon_vma+0xb4>
+     828:	add    $0x18,%rsp
+     82c:	ret
+     82d:	nopl   (%rax)
+
+0000000000000830 <can_vma_merge_left>:
+     830:	mov    0x10(%rdi),%rax
+     834:	mov    %rdi,%r9
+     837:	test   %rax,%rax
+     83a:	jne    840 <can_vma_merge_left+0x10>
+     83c:	xor    %eax,%eax
+     83e:	jmp    8ac <can_vma_merge_left+0x7c>
+     840:	mov    0x30(%rdi),%rdx
+     844:	cmp    %rdx,0x8(%rax)
+     848:	jne    83c <can_vma_merge_left+0xc>
+     84a:	xor    %esi,%esi
+     84c:	call   290 <is_mergeable_vma>
+     851:	test   %al,%al
+     853:	je     83c <can_vma_merge_left+0xc>
+     855:	xor    %esi,%esi
+     857:	call   d0 <is_mergeable_anon_vma>
+     85c:	test   %al,%al
+     85e:	je     83c <can_vma_merge_left+0xc>
+     860:	mov    0x10(%r9),%rsi
+     864:	mov    0x8(%rsi),%rcx
+     868:	mov    0x50(%rsi),%rax
+     86c:	sub    (%rsi),%rcx
+     86f:	shr    $0xc,%rcx
+     873:	add    %rcx,%rax
+     876:	cmp    %rax,0x40(%r9)
+     87a:	jne    83c <can_vma_merge_left+0xc>
+     87c:	mov    %r9,%rdi
+     87f:	call   190 <needs_adjacent_anon_pgoff>
+     884:	mov    %eax,%edx
+     886:	mov    $0x1,%eax
+     88b:	test   %dl,%dl
+     88d:	je     8ac <can_vma_merge_left+0x7c>
+     88f:	mov    0x84(%rsi),%eax
+     895:	mov    0x2c(%rsi),%edx
+     898:	shl    $0x20,%rax
+     89c:	add    %rcx,%rax
+     89f:	add    %rdx,%rax
+     8a2:	cmp    0x48(%r9),%rax
+     8a6:	sete   %al
+     8a9:	movzbl %al,%eax
+     8ac:	and    $0x1,%eax
+     8af:	ret
+
+00000000000008b0 <vma_link_file>:
+     8b0:	mov    0x58(%rdi),%rax
+     8b4:	test   %rax,%rax
+     8b7:	je     90b <vma_link_file+0x5b>
+     8b9:	push   %r13
+     8bb:	push   %r12
+     8bd:	mov    %esi,%r12d
+     8c0:	push   %rbp
+     8c1:	push   %rbx
+     8c2:	mov    0x10(%rax),%rbp
+     8c6:	mov    %rdi,%rbx
+     8c9:	lea    0x78(%rbp),%r13
+     8cd:	mov    %r13,%rdi
+     8d0:	call   8d5 <vma_link_file+0x25>
+			8d1: R_X86_64_PLT32	down_write-0x4
+     8d5:	lea    0x20(%rbx),%rdi
+     8d9:	call   1f0 <is_shared_maywrite>
+     8de:	test   %al,%al
+     8e0:	je     8e6 <vma_link_file+0x36>
+     8e2:	lock incl 0x3c(%rbp)
+     8e6:	mov    %rbp,%rsi
+     8e9:	mov    %rbx,%rdi
+     8ec:	call   8f1 <vma_link_file+0x41>
+			8ed: R_X86_64_PLT32	mapping_rmap_tree_insert-0x4
+     8f1:	test   %r12b,%r12b
+     8f4:	jne    904 <vma_link_file+0x54>
+     8f6:	pop    %rbx
+     8f7:	mov    %r13,%rdi
+     8fa:	pop    %rbp
+     8fb:	pop    %r12
+     8fd:	pop    %r13
+     8ff:	jmp    904 <vma_link_file+0x54>
+			900: R_X86_64_PLT32	up_write-0x4
+     904:	pop    %rbx
+     905:	pop    %rbp
+     906:	pop    %r12
+     908:	pop    %r13
+     90a:	ret
+     90b:	ret
+     90c:	nopl   0x0(%rax)
+
+0000000000000910 <vma_link>:
+     910:	push   %r13
+     912:	xor    %eax,%eax
+     914:	mov    $0x10,%ecx
+     919:	push   %r12
+     91b:	mov    %rdi,%r12
+     91e:	push   %rbp
+     91f:	mov    $0xfffffff4,%ebp
+     924:	push   %rbx
+     925:	mov    %rsi,%rbx
+     928:	sub    $0x58,%rsp
+     92c:	mov    (%rsi),%rdx
+     92f:	lea    0x18(%rsp),%rdi
+     934:	rep stos %eax,%es:(%rdi)
+     936:	lea    0x40(%r12),%rax
+     93b:	mov    %rdx,0x8(%rsp)
+     940:	mov    %rsp,%rdi
+     943:	mov    %rax,(%rsp)
+     947:	mov    0x8(%rsi),%rax
+     94b:	mov    $0xcc0,%edx
+     950:	movl   $0x1,0x48(%rsp)
+     958:	dec    %rax
+     95b:	mov    %rax,0x10(%rsp)
+     960:	call   965 <vma_link+0x55>
+			961: R_X86_64_PLT32	mas_preallocate-0x4
+     965:	test   %eax,%eax
+     967:	jne    9a0 <vma_link+0x90>
+     969:	mov    %rbx,%rdi
+     96c:	mov    %eax,%ebp
+     96e:	call   600 <vma_start_write>
+     973:	mov    0x80(%rbx),%eax
+     979:	movl   $0x1,0x80(%rbx)
+     983:	mov    %rbx,%rsi
+     986:	mov    %rsp,%rdi
+     989:	call   3f0 <vma_iter_store_overwrite>
+     98e:	xor    %esi,%esi
+     990:	mov    %rbx,%rdi
+     993:	call   8b0 <vma_link_file>
+     998:	incl   0x88(%r12)
+     9a0:	add    $0x58,%rsp
+     9a4:	mov    %ebp,%eax
+     9a6:	pop    %rbx
+     9a7:	pop    %rbp
+     9a8:	pop    %r12
+     9aa:	pop    %r13
+     9ac:	ret
+     9ad:	nopl   (%rax)
+
+00000000000009b0 <vma_complete>:
+     9b0:	push   %r12
+     9b2:	mov    %rsi,%r12
+     9b5:	push   %rbp
+     9b6:	mov    %rdx,%rbp
+     9b9:	push   %rbx
+     9ba:	cmpq   $0x0,0x10(%rdi)
+     9bf:	mov    %rdi,%rbx
+     9c2:	je     9e2 <vma_complete+0x32>
+     9c4:	mov    0x8(%rdi),%rdi
+     9c8:	test   %rdi,%rdi
+     9cb:	je     9d6 <vma_complete+0x26>
+     9cd:	mov    0x18(%rbx),%rsi
+     9d1:	call   9d6 <vma_complete+0x26>
+			9d2: R_X86_64_PLT32	mapping_rmap_tree_insert-0x4
+     9d6:	mov    0x18(%rbx),%rsi
+     9da:	mov    (%rbx),%rdi
+     9dd:	call   9e2 <vma_complete+0x32>
+			9de: R_X86_64_PLT32	mapping_rmap_tree_insert-0x4
+     9e2:	mov    0x30(%rbx),%rdi
+     9e6:	test   %rdi,%rdi
+     9e9:	je     a0f <vma_complete+0x5f>
+     9eb:	cmpq   $0x0,0x10(%rbx)
+     9f0:	je     a0f <vma_complete+0x5f>
+     9f2:	mov    0x18(%rbx),%rsi
+     9f6:	call   230 <__remove_shared_vm_struct>
+     9fb:	mov    0x38(%rbx),%rdi
+     9ff:	test   %rdi,%rdi
+     a02:	je     a36 <vma_complete+0x86>
+     a04:	mov    0x18(%rbx),%rsi
+     a08:	call   230 <__remove_shared_vm_struct>
+     a0d:	jmp    a36 <vma_complete+0x86>
+     a0f:	mov    0x28(%rbx),%rsi
+     a13:	test   %rsi,%rsi
+     a16:	je     a36 <vma_complete+0x86>
+     a18:	mov    0x80(%rsi),%eax
+     a1e:	movl   $0x1,0x80(%rsi)
+     a28:	mov    %r12,%rdi
+     a2b:	call   3f0 <vma_iter_store_overwrite>
+     a30:	incl   0x88(%rbp)
+     a36:	cmpq   $0x0,0x20(%rbx)
+     a3b:	je     a63 <vma_complete+0xb3>
+     a3d:	mov    (%rbx),%rdi
+     a40:	call   450 <anon_rmap_tree_post_update_vma>
+     a45:	mov    0x8(%rbx),%rdi
+     a49:	test   %rdi,%rdi
+     a4c:	je     a53 <vma_complete+0xa3>
+     a4e:	call   450 <anon_rmap_tree_post_update_vma>
+     a53:	mov    0x20(%rbx),%rax
+     a57:	mov    (%rax),%rdi
+     a5a:	add    $0x8,%rdi
+     a5e:	call   a63 <vma_complete+0xb3>
+			a5f: R_X86_64_PLT32	up_write-0x4
+     a63:	cmpq   $0x0,0x10(%rbx)
+     a68:	je     a77 <vma_complete+0xc7>
+     a6a:	mov    0x18(%rbx),%rax
+     a6e:	lea    0x78(%rax),%rdi
+     a72:	call   a77 <vma_complete+0xc7>
+			a73: R_X86_64_PLT32	up_write-0x4
+     a77:	mov    0x30(%rbx),%rdi
+     a7b:	test   %rdi,%rdi
+     a7e:	je     ac7 <vma_complete+0x117>
+     a80:	call   630 <vma_mark_detached>
+     a85:	mov    0x10(%rbx),%rdi
+     a89:	test   %rdi,%rdi
+     a8c:	je     a93 <vma_complete+0xe3>
+     a8e:	call   a93 <vma_complete+0xe3>
+			a8f: R_X86_64_PLT32	fput-0x4
+     a93:	mov    0x30(%rbx),%rdi
+     a97:	cmpq   $0x0,0x40(%rdi)
+     a9c:	je     aa3 <vma_complete+0xf3>
+     a9e:	call   aa3 <vma_complete+0xf3>
+			a9f: R_X86_64_PLT32	unlink_anon_vmas-0x4
+     aa3:	decl   0x88(%rbp)
+     aa9:	mov    0x30(%rbx),%rdi
+     aad:	call   ab2 <vma_complete+0x102>
+			aae: R_X86_64_PLT32	vm_area_free-0x4
+     ab2:	mov    0x38(%rbx),%rdi
+     ab6:	test   %rdi,%rdi
+     ab9:	je     ac7 <vma_complete+0x117>
+     abb:	xor    %eax,%eax
+     abd:	mov    %rdi,0x30(%rbx)
+     ac1:	mov    %rax,0x38(%rbx)
+     ac5:	jmp    a80 <vma_complete+0xd0>
+     ac7:	pop    %rbx
+     ac8:	pop    %rbp
+     ac9:	pop    %r12
+     acb:	ret
+     acc:	nopl   0x0(%rax)
+
+0000000000000ad0 <commit_merge>:
+     ad0:	push   %r13
+     ad2:	push   %r12
+     ad4:	push   %rbp
+     ad5:	push   %rbx
+     ad6:	mov    %rdi,%rbx
+     ad9:	sub    $0x50,%rsp
+     add:	mov    0x38(%rdi),%rdx
+     ae1:	mov    0x8(%rdi),%rcx
+     ae5:	testb  $0x10,0x88(%rdi)
+     aec:	je     aff <commit_merge+0x2f>
+     aee:	mov    0x20(%rdi),%rax
+     af2:	mov    0x18(%rdi),%rbp
+     af6:	mov    0x8(%rax),%rax
+     afa:	dec    %rax
+     afd:	jmp    b0b <commit_merge+0x3b>
+     aff:	lea    -0x1(%rdx),%rax
+     b03:	mov    0x28(%rdi),%rbp
+     b07:	mov    0x30(%rdi),%rdx
+     b0b:	mov    %rdx,0x8(%rcx)
+     b0f:	lea    0x10(%rsp),%rdx
+     b14:	mov    %rax,0x10(%rcx)
+     b18:	mov    %rdx,%rdi
+     b1b:	xor    %eax,%eax
+     b1d:	mov    $0x10,%ecx
+     b22:	rep stos %eax,%es:(%rdi)
+     b24:	mov    %rbp,0x8(%rsp)
+     b29:	mov    0x40(%rbp),%rax
+     b2d:	mov    %rax,0x28(%rsp)
+     b32:	test   %rbx,%rbx
+     b35:	jne    b3b <commit_merge+0x6b>
+     b37:	xor    %eax,%eax
+     b39:	jmp    b75 <commit_merge+0xa5>
+     b3b:	mov    0x88(%rbx),%al
+     b41:	lea    0x38(%rsp),%rdx
+     b46:	test   $0x20,%al
+     b48:	je     b58 <commit_merge+0x88>
+     b4a:	mov    0x18(%rbx),%rdx
+     b4e:	mov    %rdx,0x38(%rsp)
+     b53:	lea    0x40(%rsp),%rdx
+     b58:	test   $0x40,%al
+     b5a:	je     b63 <commit_merge+0x93>
+     b5c:	mov    0x20(%rbx),%rcx
+     b60:	mov    %rcx,(%rdx)
+     b63:	test   $0x8,%al
+     b65:	je     b6d <commit_merge+0x9d>
+     b67:	mov    0x18(%rbx),%rax
+     b6b:	jmp    b75 <commit_merge+0xa5>
+     b6d:	test   $0x10,%al
+     b6f:	je     b37 <commit_merge+0x67>
+     b71:	mov    0x20(%rbx),%rax
+     b75:	cmpq   $0x0,0x28(%rsp)
+     b7b:	mov    %rax,0x10(%rsp)
+     b80:	jne    b90 <commit_merge+0xc0>
+     b82:	test   %rax,%rax
+     b85:	je     b90 <commit_merge+0xc0>
+     b87:	mov    0x40(%rax),%rax
+     b8b:	mov    %rax,0x28(%rsp)
+     b90:	mov    0x58(%rbp),%rax
+     b94:	mov    %rax,0x18(%rsp)
+     b99:	test   %rax,%rax
+     b9c:	je     ba7 <commit_merge+0xd7>
+     b9e:	mov    0x10(%rax),%rax
+     ba2:	mov    %rax,0x20(%rsp)
+     ba7:	test   %rbx,%rbx
+     baa:	je     bba <commit_merge+0xea>
+     bac:	testb  $0x4,0x88(%rbx)
+     bb3:	je     bba <commit_merge+0xea>
+     bb5:	orb    $0x1,0x48(%rsp)
+     bba:	mov    0x8(%rbx),%rdi
+     bbe:	mov    $0xcc0,%edx
+     bc3:	mov    %rbp,%rsi
+     bc6:	call   bcb <commit_merge+0xfb>
+			bc7: R_X86_64_PLT32	mas_preallocate-0x4
+     bcb:	mov    %eax,%r12d
+     bce:	test   %eax,%eax
+     bd0:	jne    cce <commit_merge+0x1fe>
+     bd6:	lea    0x8(%rsp),%r13
+     bdb:	mov    %r13,%rdi
+     bde:	call   6b0 <vma_prepare>
+     be3:	xor    %eax,%eax
+     be5:	mov    %rax,(%rsp)
+     be9:	btsq   $0xb,(%rsp)
+     bef:	mov    0x28(%rbx),%rdx
+     bf3:	mov    (%rsp),%rax
+     bf7:	and    0x50(%rbx),%rax
+     bfb:	or     %rax,0x20(%rdx)
+     bff:	mov    0x48(%rbx),%rax
+     c03:	mov    0x40(%rbx),%rdx
+     c07:	mov    0x38(%rbx),%rcx
+     c0b:	mov    0x30(%rbx),%rsi
+     c0f:	mov    %eax,0x2c(%rbp)
+     c12:	mov    %rcx,0x8(%rbp)
+     c16:	mov    0x80(%rbp),%ecx
+     c1c:	mov    %rdx,0x50(%rbp)
+     c20:	mov    0x80(%rbp),%edx
+     c26:	mov    %rax,%rdx
+     c29:	shr    $0x20,%rdx
+     c2d:	mov    %rsi,0x0(%rbp)
+     c31:	mov    %edx,0x84(%rbp)
+     c37:	mov    0x88(%rbx),%al
+     c3d:	test   $0x8,%al
+     c3f:	je     c5d <commit_merge+0x18d>
+     c41:	mov    0x18(%rbx),%rdi
+     c45:	mov    0x38(%rbx),%rax
+     c49:	mov    %rax,%rsi
+     c4c:	sub    (%rdi),%rsi
+     c4f:	mov    %rax,(%rdi)
+     c52:	shr    $0xc,%rsi
+     c56:	call   20 <vma_add_pgoff>
+     c5b:	jmp    caf <commit_merge+0x1df>
+     c5d:	test   $0x10,%al
+     c5f:	je     caf <commit_merge+0x1df>
+     c61:	mov    0x20(%rbx),%rax
+     c65:	mov    0x38(%rbx),%rdx
+     c69:	mov    (%rax),%rcx
+     c6c:	mov    0x84(%rax),%esi
+     c72:	mov    %rdx,(%rax)
+     c75:	sub    %rdx,%rcx
+     c78:	mov    0x80(%rax),%edx
+     c7e:	mov    0x80(%rax),%edx
+     c84:	shl    $0x20,%rsi
+     c88:	mov    0x2c(%rax),%edx
+     c8b:	shr    $0xc,%rcx
+     c8f:	sub    %rcx,0x50(%rax)
+     c93:	add    %rsi,%rdx
+     c96:	sub    %rcx,%rdx
+     c99:	mov    0x80(%rax),%ecx
+     c9f:	mov    %rdx,%rcx
+     ca2:	mov    %edx,0x2c(%rax)
+     ca5:	shr    $0x20,%rcx
+     ca9:	mov    %ecx,0x84(%rax)
+     caf:	mov    0x28(%rbx),%rsi
+     cb3:	mov    0x8(%rbx),%rdi
+     cb7:	call   3f0 <vma_iter_store_overwrite>
+     cbc:	mov    0x10(%rbp),%rdx
+     cc0:	mov    0x8(%rbx),%rsi
+     cc4:	mov    %r13,%rdi
+     cc7:	call   9b0 <vma_complete>
+     ccc:	jmp    cd4 <commit_merge+0x204>
+     cce:	mov    $0xfffffff4,%r12d
+     cd4:	add    $0x50,%rsp
+     cd8:	mov    %r12d,%eax
+     cdb:	pop    %rbx
+     cdc:	pop    %rbp
+     cdd:	pop    %r12
+     cdf:	pop    %r13
+     ce1:	ret
+     ce2:	data16 cs nopw 0x0(%rax,%rax,1)
+     ced:	nopl   (%rax)
+
+0000000000000cf0 <__split_vma>:
+     cf0:	push   %r15
+     cf2:	mov    %ecx,%r15d
+     cf5:	push   %r14
+     cf7:	mov    %rdi,%r14
+     cfa:	push   %r13
+     cfc:	push   %r12
+     cfe:	mov    %rdx,%r12
+     d01:	push   %rbp
+     d02:	mov    %rsi,%rbp
+     d05:	mov    %rdx,%rsi
+     d08:	push   %rbx
+     d09:	mov    %rbp,%rdi
+     d0c:	sub    $0x48,%rsp
+     d10:	call   130 <check_split>
+     d15:	mov    %eax,%r13d
+     d18:	test   %eax,%eax
+     d1a:	jne    e79 <__split_vma+0x189>
+     d20:	mov    %rbp,%rdi
+     d23:	mov    $0xfffffff4,%r13d
+     d29:	call   600 <vma_start_write>
+     d2e:	mov    %rbp,%rdi
+     d31:	call   d36 <__split_vma+0x46>
+			d32: R_X86_64_PLT32	vm_area_dup-0x4
+     d36:	mov    %rax,%rbx
+     d39:	test   %rax,%rax
+     d3c:	je     e79 <__split_vma+0x189>
+     d42:	test   %r15d,%r15d
+     d45:	je     d4d <__split_vma+0x5d>
+     d47:	mov    %r12,0x8(%rax)
+     d4b:	jmp    d63 <__split_vma+0x73>
+     d4d:	mov    %r12,(%rax)
+     d50:	mov    %r12,%rsi
+     d53:	sub    0x0(%rbp),%rsi
+     d57:	mov    %rax,%rdi
+     d5a:	shr    $0xc,%rsi
+     d5e:	call   20 <vma_add_pgoff>
+     d63:	mov    0x8(%rbx),%rax
+     d67:	mov    (%rbx),%rdx
+     d6a:	mov    %rbx,%rsi
+     d6d:	mov    %r14,%rdi
+     d70:	mov    $0xfffffff4,%r13d
+     d76:	dec    %rax
+     d79:	mov    %rdx,0x8(%r14)
+     d7d:	mov    $0xcc0,%edx
+     d82:	mov    %rax,0x10(%r14)
+     d86:	call   d8b <__split_vma+0x9b>
+			d87: R_X86_64_PLT32	mas_preallocate-0x4
+     d8b:	test   %eax,%eax
+     d8d:	jne    e71 <__split_vma+0x181>
+     d93:	xor    %edx,%edx
+     d95:	mov    %rbp,%rsi
+     d98:	mov    %rbx,%rdi
+     d9b:	call   da0 <__split_vma+0xb0>
+			d9c: R_X86_64_PLT32	anon_vma_clone-0x4
+     da0:	mov    %eax,%r13d
+     da3:	test   %eax,%eax
+     da5:	je     db4 <__split_vma+0xc4>
+     da7:	mov    %r14,%rdi
+     daa:	call   daf <__split_vma+0xbf>
+			dab: R_X86_64_PLT32	mas_destroy-0x4
+     daf:	jmp    e71 <__split_vma+0x181>
+     db4:	mov    0x58(%rbx),%rax
+     db8:	test   %rax,%rax
+     dbb:	je     dcb <__split_vma+0xdb>
+     dbd:	mov    $0x1,%edx
+     dc2:	lock xadd %rdx,0x98(%rax)
+     dcb:	mov    0x48(%rbx),%rax
+     dcf:	test   %rax,%rax
+     dd2:	je     de1 <__split_vma+0xf1>
+     dd4:	mov    (%rax),%rax
+     dd7:	test   %rax,%rax
+     dda:	je     de1 <__split_vma+0xf1>
+     ddc:	mov    %rbx,%rdi
+     ddf:	call   *%rax
+     de1:	mov    %rbx,%rdi
+     de4:	call   600 <vma_start_write>
+     de9:	xor    %eax,%eax
+     deb:	mov    $0x10,%ecx
+     df0:	lea    0x8(%rsp),%rdx
+     df5:	mov    %rbp,(%rsp)
+     df9:	mov    %rdx,%rdi
+     dfc:	rep stos %eax,%es:(%rdi)
+     dfe:	mov    0x40(%rbp),%rax
+     e02:	mov    %rax,0x20(%rsp)
+     e07:	mov    0x58(%rbp),%rax
+     e0b:	mov    %rax,0x10(%rsp)
+     e10:	test   %rax,%rax
+     e13:	je     e1e <__split_vma+0x12e>
+     e15:	mov    0x10(%rax),%rax
+     e19:	mov    %rax,0x18(%rsp)
+     e1e:	mov    %rsp,%rdi
+     e21:	mov    %rbx,0x28(%rsp)
+     e26:	call   6b0 <vma_prepare>
+     e2b:	test   %r15d,%r15d
+     e2e:	je     e48 <__split_vma+0x158>
+     e30:	mov    %r12,0x0(%rbp)
+     e34:	mov    %r12,%rsi
+     e37:	sub    (%rbx),%rsi
+     e3a:	mov    %rbp,%rdi
+     e3d:	shr    $0xc,%rsi
+     e41:	call   20 <vma_add_pgoff>
+     e46:	jmp    e4c <__split_vma+0x15c>
+     e48:	mov    %r12,0x8(%rbp)
+     e4c:	mov    0x10(%rbp),%rdx
+     e50:	mov    %rsp,%rdi
+     e53:	mov    %r14,%rsi
+     e56:	call   9b0 <vma_complete>
+     e5b:	mov    %r14,%rdi
+     e5e:	test   %r15d,%r15d
+     e61:	je     e6a <__split_vma+0x17a>
+     e63:	call   4d0 <vma_next>
+     e68:	jmp    e79 <__split_vma+0x189>
+     e6a:	call   4e0 <vma_prev>
+     e6f:	jmp    e79 <__split_vma+0x189>
+     e71:	mov    %rbx,%rdi
+     e74:	call   e79 <__split_vma+0x189>
+			e75: R_X86_64_PLT32	vm_area_free-0x4
+     e79:	add    $0x48,%rsp
+     e7d:	mov    %r13d,%eax
+     e80:	pop    %rbx
+     e81:	pop    %rbp
+     e82:	pop    %r12
+     e84:	pop    %r13
+     e86:	pop    %r14
+     e88:	pop    %r15
+     e8a:	ret
+     e8b:	nopl   0x0(%rax,%rax,1)
+
+0000000000000e90 <vms_gather_munmap_vmas>:
+     e90:	push   %r12
+     e92:	push   %rbp
+     e93:	mov    %rsi,%rbp
+     e96:	push   %rbx
+     e97:	mov    %rdi,%rbx
+     e9a:	sub    $0x18,%rsp
+     e9e:	mov    0x8(%rdi),%rsi
+     ea2:	mov    0x28(%rdi),%rdx
+     ea6:	cmp    %rdx,(%rsi)
+     ea9:	jb     ecd <vms_gather_munmap_vmas+0x3d>
+     eab:	mov    (%rbx),%rdi
+     eae:	call   4e0 <vma_prev>
+     eb3:	mov    %rax,0x10(%rbx)
+     eb7:	test   %rax,%rax
+     eba:	je     fbe <vms_gather_munmap_vmas+0x12e>
+     ec0:	mov    0x8(%rax),%rax
+     ec4:	mov    %rax,0x38(%rbx)
+     ec8:	jmp    fbe <vms_gather_munmap_vmas+0x12e>
+     ecd:	mov    0x8(%rsi),%rax
+     ed1:	cmp    %rax,0x30(%rdi)
+     ed5:	jae    ef2 <vms_gather_munmap_vmas+0x62>
+     ed7:	mov    0x10(%rsi),%rdi
+     edb:	mov    0x0(%rip),%ecx        # ee1 <vms_gather_munmap_vmas+0x51>
+			edd: R_X86_64_PC32	sysctl_max_map_count-0x4
+     ee1:	mov    $0xfffffff4,%eax
+     ee6:	cmp    %ecx,0x88(%rdi)
+     eec:	jge    108b <vms_gather_munmap_vmas+0x1fb>
+     ef2:	or     $0xffffffff,%eax
+     ef5:	testb  $0x4,0x25(%rsi)
+     ef9:	jne    108b <vms_gather_munmap_vmas+0x1fb>
+     eff:	mov    (%rbx),%rdi
+     f02:	mov    $0x1,%ecx
+     f07:	call   cf0 <__split_vma>
+     f0c:	test   %eax,%eax
+     f0e:	je     eab <vms_gather_munmap_vmas+0x1b>
+     f10:	jmp    108b <vms_gather_munmap_vmas+0x1fb>
+     f15:	testb  $0x4,0x25(%r12)
+     f1b:	jne    1078 <vms_gather_munmap_vmas+0x1e8>
+     f21:	mov    0x30(%rbx),%rdx
+     f25:	cmp    0x8(%r12),%rdx
+     f2a:	jb     fdc <vms_gather_munmap_vmas+0x14c>
+     f30:	mov    %r12,%rdi
+     f33:	call   600 <vma_start_write>
+     f38:	movslq 0x48(%rbx),%rax
+     f3c:	xor    %ecx,%ecx
+     f3e:	mov    %r12,%rsi
+     f41:	mov    %rbp,%rdi
+     f44:	lea    0x1(%rax),%edx
+     f47:	mov    %edx,0x48(%rbx)
+     f4a:	mov    $0xcc0,%edx
+     f4f:	movl   $0x1,0x48(%rbp)
+     f56:	mov    %rcx,0x18(%rbp)
+     f5a:	mov    %rax,0x8(%rbp)
+     f5e:	mov    %rax,0x10(%rbp)
+     f62:	call   f67 <vms_gather_munmap_vmas+0xd7>
+			f63: R_X86_64_PLT32	mas_store_gfp-0x4
+     f67:	test   %eax,%eax
+     f69:	jne    107b <vms_gather_munmap_vmas+0x1eb>
+     f6f:	mov    %r12,%rdi
+     f72:	call   630 <vma_mark_detached>
+     f77:	mov    0x8(%r12),%rax
+     f7c:	sub    (%r12),%rax
+     f80:	shr    $0xc,%rax
+     f84:	add    %rax,0x50(%rbx)
+     f88:	mov    0x20(%r12),%rdx
+     f8d:	bt     $0xd,%edx
+     f91:	jae    f97 <vms_gather_munmap_vmas+0x107>
+     f93:	add    %rax,0x58(%rbx)
+     f97:	mov    0x20(%r12),%rdx
+     f9c:	bt     $0x14,%edx
+     fa0:	jae    fa6 <vms_gather_munmap_vmas+0x116>
+     fa2:	add    %rax,0x60(%rbx)
+     fa6:	mov    0x20(%r12),%rdx
+     fab:	mov    %rdx,%rcx
+     fae:	and    $0x106,%ecx
+     fb4:	cmp    $0x4,%rcx
+     fb8:	jne    ff6 <vms_gather_munmap_vmas+0x166>
+     fba:	add    %rax,0x68(%rbx)
+     fbe:	mov    0x30(%rbx),%rax
+     fc2:	mov    (%rbx),%rdi
+     fc5:	lea    -0x1(%rax),%rsi
+     fc9:	call   fce <vms_gather_munmap_vmas+0x13e>
+			fca: R_X86_64_PLT32	mas_find-0x4
+     fce:	mov    %rax,%r12
+     fd1:	test   %rax,%rax
+     fd4:	jne    f15 <vms_gather_munmap_vmas+0x85>
+     fda:	jmp    1042 <vms_gather_munmap_vmas+0x1b2>
+     fdc:	mov    (%rbx),%rdi
+     fdf:	xor    %ecx,%ecx
+     fe1:	mov    %r12,%rsi
+     fe4:	call   cf0 <__split_vma>
+     fe9:	test   %eax,%eax
+     feb:	je     f30 <vms_gather_munmap_vmas+0xa0>
+     ff1:	jmp    107b <vms_gather_munmap_vmas+0x1eb>
+     ff6:	bt     $0x8,%edx
+     ffa:	jae    1002 <vms_gather_munmap_vmas+0x172>
+     ffc:	add    %rax,0x70(%rbx)
+    1000:	jmp    fbe <vms_gather_munmap_vmas+0x12e>
+    1002:	mov    0x20(%r12),%rdx
+    1007:	and    $0x2,%dl
+    100a:	je     fbe <vms_gather_munmap_vmas+0x12e>
+    100c:	xor    %edx,%edx
+    100e:	movl   $0x8,0x14(%rsp)
+    1016:	mov    %rdx,0x8(%rsp)
+    101b:	btsq   $0x3,0x8(%rsp)
+    1022:	movslq 0x14(%rsp),%rdx
+    1027:	bts    %rdx,0x8(%rsp)
+    102d:	mov    0x8(%rsp),%rdx
+    1032:	and    0x20(%r12),%rdx
+    1037:	jne    fbe <vms_gather_munmap_vmas+0x12e>
+    1039:	add    %rax,0x78(%rbx)
+    103d:	jmp    fbe <vms_gather_munmap_vmas+0x12e>
+    1042:	mov    (%rbx),%rdi
+    1045:	call   4d0 <vma_next>
+    104a:	mov    %rax,0x18(%rbx)
+    104e:	test   %rax,%rax
+    1051:	je     105a <vms_gather_munmap_vmas+0x1ca>
+    1053:	mov    (%rax),%rax
+    1056:	mov    %rax,0x40(%rbx)
+    105a:	mov    (%rbx),%rdi
+    105d:	mov    0x8(%rdi),%rax
+    1061:	cmp    %rax,0x28(%rbx)
+    1065:	jae    1070 <vms_gather_munmap_vmas+0x1e0>
+    1067:	xor    %esi,%esi
+    1069:	call   106e <vms_gather_munmap_vmas+0x1de>
+			106a: R_X86_64_PLT32	mas_prev_range-0x4
+    106e:	jmp    105a <vms_gather_munmap_vmas+0x1ca>
+    1070:	movb   $0x1,0x4d(%rbx)
+    1074:	xor    %eax,%eax
+    1076:	jmp    108b <vms_gather_munmap_vmas+0x1fb>
+    1078:	or     $0xffffffff,%eax
+    107b:	mov    %rbp,%rdi
+    107e:	mov    %eax,0x4(%rsp)
+    1082:	call   540 <reattach_vmas>
+    1087:	mov    0x4(%rsp),%eax
+    108b:	add    $0x18,%rsp
+    108f:	pop    %rbx
+    1090:	pop    %rbp
+    1091:	pop    %r12
+    1093:	ret
+    1094:	data16 cs nopw 0x0(%rax,%rax,1)
+    109f:	nop
+
+00000000000010a0 <remove_vma>:
+    10a0:	endbr64
+    10a4:	push   %rbx
+    10a5:	mov    %rdi,%rbx
+    10a8:	call   60 <vma_close>
+    10ad:	mov    0x58(%rbx),%rdi
+    10b1:	test   %rdi,%rdi
+    10b4:	je     10bb <remove_vma+0x1b>
+    10b6:	call   10bb <remove_vma+0x1b>
+			10b7: R_X86_64_PLT32	fput-0x4
+    10bb:	mov    %rbx,%rdi
+    10be:	pop    %rbx
+    10bf:	jmp    10c4 <remove_vma+0x24>
+			10c0: R_X86_64_PLT32	vm_area_free-0x4
+    10c4:	data16 cs nopw 0x0(%rax,%rax,1)
+    10cf:	nop
+
+00000000000010d0 <unmap_region>:
+    10d0:	endbr64
+    10d4:	push   %r12
+    10d6:	push   %rbp
+    10d7:	push   %rbx
+    10d8:	mov    %rdi,%rbx
+    10db:	add    $0xffffffffffffff80,%rsp
+    10df:	mov    0x8(%rdi),%rax
+    10e3:	mov    %rsp,%rdi
+    10e6:	mov    %rsp,%rbp
+    10e9:	mov    0x10(%rax),%r12
+    10ed:	mov    %r12,%rsi
+    10f0:	call   10f5 <unmap_region+0x25>
+			10f1: R_X86_64_PLT32	tlb_gather_mmu-0x4
+    10f5:	mov    0x330(%r12),%rax
+    10fd:	xor    %esi,%esi
+    10ff:	mov    0x358(%r12),%rcx
+    1107:	mov    0x3a8(%r12),%rdx
+    110f:	test   %rax,%rax
+    1112:	cmovs  %rsi,%rax
+    1116:	test   %rcx,%rcx
+    1119:	cmovs  %rsi,%rcx
+    111d:	add    %rcx,%rax
+    1120:	xor    %ecx,%ecx
+    1122:	test   %rdx,%rdx
+    1125:	cmovs  %rcx,%rdx
+    1129:	add    %rdx,%rax
+    112c:	cmp    %rax,0xd0(%r12)
+    1134:	jae    113e <unmap_region+0x6e>
+    1136:	mov    %rax,0xd0(%r12)
+    113e:	mov    %rbx,%rsi
+    1141:	mov    %rbp,%rdi
+    1144:	call   1149 <unmap_region+0x79>
+			1145: R_X86_64_PLT32	unmap_vmas-0x4
+    1149:	mov    0x38(%rbx),%rdx
+    114d:	mov    (%rbx),%rax
+    1150:	xor    %ecx,%ecx
+    1152:	mov    %rbx,%rsi
+    1155:	mov    %rbp,%rdi
+    1158:	movl   $0x1,0x48(%rax)
+    115f:	mov    %rcx,0x18(%rax)
+    1163:	mov    %rdx,0x8(%rax)
+    1167:	mov    %rdx,0x10(%rax)
+    116b:	call   1170 <unmap_region+0xa0>
+			116c: R_X86_64_PLT32	free_pgtables-0x4
+    1170:	mov    %rbp,%rdi
+    1173:	call   1178 <unmap_region+0xa8>
+			1174: R_X86_64_PLT32	tlb_finish_mmu-0x4
+    1178:	sub    $0xffffffffffffff80,%rsp
+    117c:	pop    %rbx
+    117d:	pop    %rbp
+    117e:	pop    %r12
+    1180:	ret
+    1181:	data16 cs nopw 0x0(%rax,%rax,1)
+    118c:	nopl   0x0(%rax)
+
+0000000000001190 <vms_complete_munmap_vmas>:
+    1190:	push   %r12
+    1192:	mov    %rsi,%r12
+    1195:	push   %rbp
+    1196:	push   %rbx
+    1197:	mov    %rdi,%rbx
+    119a:	sub    $0x48,%rsp
+    119e:	mov    %gs:0x0(%rip),%rax        # 11a6 <vms_complete_munmap_vmas+0x16>
+			11a2: R_X86_64_PC32	const_current_task-0x4
+    11a6:	mov    0x3c8(%rax),%rbp
+    11ad:	mov    0x48(%rdi),%eax
+    11b0:	sub    %eax,0x88(%rbp)
+    11b6:	mov    0x58(%rdi),%rax
+    11ba:	sub    %rax,0xe8(%rbp)
+    11c1:	cmpb   $0x0,0x4c(%rdi)
+    11c5:	je     11db <vms_complete_munmap_vmas+0x4b>
+    11c7:	mov    %rbp,%rdi
+    11ca:	call   590 <vma_end_write_all>
+    11cf:	lea    0x90(%rbp),%rdi
+    11d6:	call   11db <vms_complete_munmap_vmas+0x4b>
+			11d7: R_X86_64_PLT32	downgrade_write-0x4
+    11db:	cmpq   $0x0,0x50(%rbx)
+    11e0:	je     1312 <vms_complete_munmap_vmas+0x182>
+    11e6:	mov    0x8(%rbx),%rdx
+    11ea:	mov    0x4c(%rbx),%al
+    11ed:	mov    %r12,(%rsp)
+    11f1:	movq   $0x1,0x38(%rsp)
+    11fa:	mov    %rdx,0x8(%rsp)
+    11ff:	mov    0x38(%rbx),%rdx
+    1203:	xor    $0x1,%eax
+    1206:	cmpb   $0x0,0x4d(%rbx)
+    120a:	mov    %al,0x40(%rsp)
+    120e:	mov    %rdx,0x10(%rsp)
+    1213:	mov    0x40(%rbx),%rdx
+    1217:	mov    %rdx,0x18(%rsp)
+    121c:	mov    0x28(%rbx),%rdx
+    1220:	mov    %rdx,0x20(%rsp)
+    1225:	mov    0x30(%rbx),%rdx
+    1229:	mov    %rdx,0x28(%rsp)
+    122e:	movslq 0x48(%rbx),%rdx
+    1232:	mov    %rdx,0x30(%rsp)
+    1237:	je     1267 <vms_complete_munmap_vmas+0xd7>
+    1239:	movl   $0x1,0x48(%r12)
+    1242:	xor    %edx,%edx
+    1244:	mov    %rsp,%rdi
+    1247:	mov    %rdx,0x18(%r12)
+    124c:	movq   $0x1,0x8(%r12)
+    1255:	movq   $0x1,0x10(%r12)
+    125e:	call   1263 <vms_complete_munmap_vmas+0xd3>
+			125f: R_X86_64_PLT32	unmap_region-0x4
+    1263:	movb   $0x0,0x4d(%rbx)
+    1267:	mov    0xe0(%rbp),%rax
+    126e:	cmp    %rax,0xd8(%rbp)
+    1275:	jae    127e <vms_complete_munmap_vmas+0xee>
+    1277:	mov    %rax,0xd8(%rbp)
+    127e:	mov    0xe0(%rbp),%rax
+    1285:	sub    0x50(%rbx),%rax
+    1289:	mov    %rax,0xe0(%rbp)
+    1290:	mov    0x68(%rbx),%rax
+    1294:	sub    %rax,0x100(%rbp)
+    129b:	mov    0x70(%rbx),%rax
+    129f:	sub    %rax,0x108(%rbp)
+    12a6:	mov    0x78(%rbx),%rax
+    12aa:	sub    %rax,0xf8(%rbp)
+    12b1:	xor    %eax,%eax
+    12b3:	movl   $0x1,0x48(%r12)
+    12bc:	mov    %rax,0x18(%r12)
+    12c1:	mov    %rax,0x8(%r12)
+    12c6:	mov    %rax,0x10(%r12)
+    12cb:	mov    %r12,%rdi
+    12ce:	or     $0xffffffffffffffff,%rsi
+    12d2:	call   12d7 <vms_complete_munmap_vmas+0x147>
+			12d3: R_X86_64_PLT32	mas_find-0x4
+    12d7:	mov    %rax,%rdi
+    12da:	test   %rax,%rax
+    12dd:	je     12e6 <vms_complete_munmap_vmas+0x156>
+    12df:	call   12e4 <vms_complete_munmap_vmas+0x154>
+			12e0: R_X86_64_PLT32	remove_vma-0x4
+    12e4:	jmp    12cb <vms_complete_munmap_vmas+0x13b>
+    12e6:	mov    0x60(%rbx),%rdi
+    12ea:	call   5b0 <vm_unacct_memory>
+    12ef:	cmpb   $0x0,0x4c(%rbx)
+    12f3:	je     1301 <vms_complete_munmap_vmas+0x171>
+    12f5:	lea    0x90(%rbp),%rdi
+    12fc:	call   1301 <vms_complete_munmap_vmas+0x171>
+			12fd: R_X86_64_PLT32	up_read-0x4
+    1301:	mov    (%r12),%rdi
+    1305:	add    $0x48,%rsp
+    1309:	pop    %rbx
+    130a:	pop    %rbp
+    130b:	pop    %r12
+    130d:	jmp    1312 <vms_complete_munmap_vmas+0x182>
+			130e: R_X86_64_PLT32	__mt_destroy-0x4
+    1312:	add    $0x48,%rsp
+    1316:	pop    %rbx
+    1317:	pop    %rbp
+    1318:	pop    %r12
+    131a:	ret
+    131b:	nopl   0x0(%rax,%rax,1)
+
+0000000000001320 <split_vma>:
+    1320:	endbr64
+    1324:	mov    0x10(%rsi),%r8
+    1328:	mov    0x0(%rip),%eax        # 132e <split_vma+0xe>
+			132a: R_X86_64_PC32	sysctl_max_map_count-0x4
+    132e:	cmp    %eax,0x88(%r8)
+    1335:	jge    133c <split_vma+0x1c>
+    1337:	jmp    cf0 <__split_vma>
+    133c:	mov    $0xfffffff4,%eax
+    1341:	ret
+    1342:	data16 cs nopw 0x0(%rax,%rax,1)
+    134d:	nopl   (%rax)
+
+0000000000001350 <vma_modify>:
+    1350:	push   %r15
+    1352:	mov    %rdi,%r15
+    1355:	push   %r14
+    1357:	push   %r13
+    1359:	push   %r12
+    135b:	push   %rbp
+    135c:	push   %rbx
+    135d:	sub    $0x30,%rsp
+    1361:	mov    0x38(%rdi),%rax
+    1365:	mov    0x18(%rdi),%rbx
+    1369:	mov    0x30(%rdi),%r14
+    136d:	mov    0x10(%rdi),%rbp
+    1371:	xor    %edi,%edi
+    1373:	mov    %rax,(%rsp)
+    1377:	mov    %rdi,0x10(%rsp)
+    137c:	test   %rbx,%rbx
+    137f:	je     13a4 <vma_modify+0x54>
+    1381:	cmp    %r14,(%rbx)
+    1384:	sete   %al
+    1387:	sete   0xf(%rsp)
+    138c:	xor    %r12d,%r12d
+    138f:	movzbl %al,%eax
+    1392:	mov    %eax,0x8(%rsp)
+    1396:	mov    (%rsp),%rax
+    139a:	cmp    %rax,0x8(%rbx)
+    139e:	sete   %r12b
+    13a2:	jmp    13b2 <vma_modify+0x62>
+    13a4:	xor    %esi,%esi
+    13a6:	movb   $0x0,0xf(%rsp)
+    13ab:	xor    %r12d,%r12d
+    13ae:	mov    %esi,0x8(%rsp)
+    13b2:	mov    (%r15),%rax
+    13b5:	xor    %ecx,%ecx
+    13b7:	movl   $0x1c,0x2c(%rsp)
+    13bf:	mov    %rcx,0x18(%rsp)
+    13c4:	mov    0x90(%rax),%rax
+    13cb:	movl   $0x2,0x78(%r15)
+    13d3:	movabs $0xa00000012,%rax
+    13dd:	mov    %rax,0x24(%rsp)
+    13e2:	btsq   $0xe,0x18(%rsp)
+    13e9:	movslq 0x24(%rsp),%rax
+    13ee:	bts    %rax,0x18(%rsp)
+    13f4:	movslq 0x28(%rsp),%rax
+    13f9:	bts    %rax,0x18(%rsp)
+    13ff:	movslq 0x2c(%rsp),%rax
+    1404:	bts    %rax,0x18(%rsp)
+    140a:	mov    0x18(%rsp),%rax
+    140f:	and    0x50(%r15),%rax
+    1413:	jne    1708 <vma_modify+0x3b8>
+    1419:	mov    0x8(%rsp),%eax
+    141d:	or     %r12d,%eax
+    1420:	je     1708 <vma_modify+0x3b8>
+    1426:	cmpb   $0x0,0xf(%rsp)
+    142b:	movb   $0x0,0xc(%rsp)
+    1430:	je     143e <vma_modify+0xee>
+    1432:	mov    %r15,%rdi
+    1435:	call   830 <can_vma_merge_left>
+    143a:	mov    %al,0xc(%rsp)
+    143e:	test   %r12d,%r12d
+    1441:	je     147c <vma_modify+0x12c>
+    1443:	mov    0x8(%r15),%rdi
+    1447:	or     $0xffffffffffffffff,%rsi
+    144b:	call   1450 <vma_modify+0x100>
+			144c: R_X86_64_PLT32	mas_next_range-0x4
+    1450:	mov    0x8(%r15),%rdi
+    1454:	xor    %esi,%esi
+    1456:	mov    %rax,0x20(%r15)
+    145a:	mov    %rax,%r13
+    145d:	call   1462 <vma_modify+0x112>
+			145e: R_X86_64_PLT32	mas_prev_range-0x4
+    1462:	movzbl 0xc(%rsp),%esi
+    1467:	mov    %r15,%rdi
+    146a:	call   2e0 <can_vma_merge_right>
+    146f:	cmpb   $0x0,0xc(%rsp)
+    1474:	mov    %al,0xd(%rsp)
+    1478:	je     149a <vma_modify+0x14a>
+    147a:	jmp    148f <vma_modify+0x13f>
+    147c:	cmpb   $0x0,0xc(%rsp)
+    1481:	je     1708 <vma_modify+0x3b8>
+    1487:	movb   $0x0,0xd(%rsp)
+    148c:	xor    %r13d,%r13d
+    148f:	mov    0x8(%r15),%rdi
+    1493:	call   4e0 <vma_prev>
+    1498:	jmp    14a5 <vma_modify+0x155>
+    149a:	cmpb   $0x0,0xd(%rsp)
+    149f:	je     1708 <vma_modify+0x3b8>
+    14a5:	mov    0x8(%rsp),%edx
+    14a9:	mov    0xc(%rsp),%al
+    14ad:	and    0xd(%rsp),%al
+    14b1:	and    %r12d,%edx
+    14b4:	and    0x8(%rsp),%r12d
+    14b9:	mov    %al,0xe(%rsp)
+    14bd:	mov    %r12d,%eax
+    14c0:	mov    0x88(%r15),%r12b
+    14c7:	shl    $0x5,%eax
+    14ca:	and    $0xffffffdf,%r12d
+    14ce:	or     %eax,%r12d
+    14d1:	mov    %r12b,0x88(%r15)
+    14d8:	and    $0x20,%r12d
+    14dc:	je     14f2 <vma_modify+0x1a2>
+    14de:	mov    0x48(%rbx),%rax
+    14e2:	test   %rax,%rax
+    14e5:	je     14f2 <vma_modify+0x1a2>
+    14e7:	cmpq   $0x0,0x8(%rax)
+    14ec:	jne    1708 <vma_modify+0x3b8>
+    14f2:	test   %edx,%edx
+    14f4:	jne    1513 <vma_modify+0x1c3>
+    14f6:	mov    (%rsp),%rsi
+    14fa:	cmpb   $0x0,0xf(%rsp)
+    14ff:	mov    %rbx,%rdi
+    1502:	cmove  %r14,%rsi
+    1506:	call   130 <check_split>
+    150b:	test   %eax,%eax
+    150d:	jne    1708 <vma_modify+0x3b8>
+    1513:	mov    0xe(%rsp),%dl
+    1517:	mov    0x88(%r15),%al
+    151e:	and    $0x1,%edx
+    1521:	and    $0xffffffbf,%eax
+    1524:	shl    $0x6,%edx
+    1527:	or     %edx,%eax
+    1529:	mov    %al,0x88(%r15)
+    1530:	test   $0x40,%al
+    1532:	je     1558 <vma_modify+0x208>
+    1534:	mov    0x48(%r13),%rdx
+    1538:	test   %rdx,%rdx
+    153b:	je     1558 <vma_modify+0x208>
+    153d:	cmpq   $0x0,0x8(%rdx)
+    1542:	je     1558 <vma_modify+0x208>
+    1544:	and    $0xffffffbf,%eax
+    1547:	movb   $0x0,0xe(%rsp)
+    154c:	mov    %al,0x88(%r15)
+    1553:	movb   $0x0,0xd(%rsp)
+    1558:	mov    %rbx,%rdi
+    155b:	call   600 <vma_start_write>
+    1560:	mov    %rbx,%rsi
+    1563:	mov    %r15,%rdi
+    1566:	call   3a0 <propagate_sticky_flags>
+    156b:	cmpb   $0x0,0xd(%rsp)
+    1570:	je     1589 <vma_modify+0x239>
+    1572:	mov    %r13,%rdi
+    1575:	call   600 <vma_start_write>
+    157a:	mov    %r13,0x28(%r15)
+    157e:	mov    %r13,%rsi
+    1581:	mov    %r15,%rdi
+    1584:	call   3a0 <propagate_sticky_flags>
+    1589:	cmpb   $0x0,0xc(%rsp)
+    158e:	lea    0x10(%rsp),%rdx
+    1593:	je     1638 <vma_modify+0x2e8>
+    1599:	mov    %rbp,%rdi
+    159c:	call   600 <vma_start_write>
+    15a1:	mov    %rbp,0x28(%r15)
+    15a5:	mov    %rbp,%rsi
+    15a8:	mov    %r15,%rdi
+    15ab:	call   3a0 <propagate_sticky_flags>
+    15b0:	cmpb   $0x0,0xe(%rsp)
+    15b5:	lea    0x10(%rsp),%rdx
+    15ba:	je     15f7 <vma_modify+0x2a7>
+    15bc:	mov    0x0(%rbp),%rax
+    15c0:	mov    %rax,0x30(%r15)
+    15c4:	mov    0x8(%r13),%rax
+    15c8:	mov    %rax,0x38(%r15)
+    15cc:	mov    0x50(%rbp),%rax
+    15d0:	mov    %rax,0x40(%r15)
+    15d4:	mov    0x84(%rbp),%esi
+    15da:	mov    0x2c(%rbp),%eax
+    15dd:	shl    $0x20,%rsi
+    15e1:	add    %rsi,%rax
+    15e4:	mov    %rax,0x48(%r15)
+    15e8:	cmpq   $0x0,0x40(%r13)
+    15ed:	jne    15f2 <vma_modify+0x2a2>
+    15ef:	mov    %rbx,%r13
+    15f2:	mov    %r13,%rsi
+    15f5:	jmp    1633 <vma_modify+0x2e3>
+    15f7:	mov    0x0(%rbp),%rax
+    15fb:	mov    %rax,0x30(%r15)
+    15ff:	mov    0x50(%rbp),%rax
+    1603:	mov    %rax,0x40(%r15)
+    1607:	mov    0x84(%rbp),%ecx
+    160d:	mov    0x2c(%rbp),%eax
+    1610:	shl    $0x20,%rcx
+    1614:	add    %rcx,%rax
+    1617:	mov    %rax,0x48(%r15)
+    161b:	mov    0x88(%r15),%al
+    1622:	test   $0x20,%al
+    1624:	jne    1630 <vma_modify+0x2e0>
+    1626:	or     $0x8,%eax
+    1629:	mov    %al,0x88(%r15)
+    1630:	mov    %rbx,%rsi
+    1633:	mov    %rbp,%rdi
+    1636:	jmp    1690 <vma_modify+0x340>
+    1638:	cmpb   $0x0,0xe(%rsp)
+    163d:	jne    15bc <vma_modify+0x26c>
+    1643:	mov    0x88(%r15),%al
+    164a:	test   $0x20,%al
+    164c:	je     1759 <vma_modify+0x409>
+    1652:	mov    0x8(%r13),%rax
+    1656:	mov    0x38(%r15),%rsi
+    165a:	sub    0x30(%r15),%rsi
+    165e:	mov    %rax,0x38(%r15)
+    1662:	mov    0x50(%r13),%rax
+    1666:	shr    $0xc,%rsi
+    166a:	sub    %rsi,%rax
+    166d:	mov    %rax,0x40(%r15)
+    1671:	mov    0x2c(%r13),%eax
+    1675:	sub    %rsi,%rax
+    1678:	mov    0x84(%r13),%esi
+    167f:	shl    $0x20,%rsi
+    1683:	add    %rsi,%rax
+    1686:	mov    %r13,%rdi
+    1689:	mov    %rbx,%rsi
+    168c:	mov    %rax,0x48(%r15)
+    1690:	call   150 <dup_anon_vma>
+    1695:	test   %eax,%eax
+    1697:	je     16cc <vma_modify+0x37c>
+    1699:	mov    0x8(%r15),%rax
+    169d:	xor    %edx,%edx
+    169f:	movl   $0x1,0x48(%rax)
+    16a6:	mov    %rdx,0x18(%rax)
+    16aa:	mov    %r14,0x8(%rax)
+    16ae:	mov    %r14,0x10(%rax)
+    16b2:	mov    0x8(%r15),%rdi
+    16b6:	call   16bb <vma_modify+0x36b>
+			16b7: R_X86_64_PLT32	mas_walk-0x4
+    16bb:	mov    0x10(%rsp),%rdi
+    16c0:	test   %rdi,%rdi
+    16c3:	je     16f4 <vma_modify+0x3a4>
+    16c5:	call   16ca <vma_modify+0x37a>
+			16c6: R_X86_64_PLT32	unlink_anon_vmas-0x4
+    16ca:	jmp    16f4 <vma_modify+0x3a4>
+    16cc:	mov    %r15,%rdi
+    16cf:	call   ad0 <commit_merge>
+    16d4:	test   %eax,%eax
+    16d6:	jne    1699 <vma_modify+0x349>
+    16d8:	mov    0x28(%r15),%rax
+    16dc:	movl   $0x3,0x78(%r15)
+    16e4:	test   %rax,%rax
+    16e7:	jne    1788 <vma_modify+0x438>
+    16ed:	cmp    %r14,(%rbx)
+    16f0:	jae    1730 <vma_modify+0x3e0>
+    16f2:	jmp    1718 <vma_modify+0x3c8>
+    16f4:	testb  $0x2,0x88(%r15)
+    16fc:	jne    1708 <vma_modify+0x3b8>
+    16fe:	movl   $0x1,0x78(%r15)
+    1706:	jmp    170f <vma_modify+0x3bf>
+    1708:	cmpl   $0x1,0x78(%r15)
+    170d:	jne    16ed <vma_modify+0x39d>
+    170f:	mov    $0xfffffffffffffff4,%rax
+    1716:	jmp    1788 <vma_modify+0x438>
+    1718:	mov    0x8(%r15),%rdi
+    171c:	mov    $0x1,%ecx
+    1721:	mov    %r14,%rdx
+    1724:	mov    %rbx,%rsi
+    1727:	call   172c <vma_modify+0x3dc>
+			1728: R_X86_64_PLT32	split_vma-0x4
+    172c:	test   %eax,%eax
+    172e:	jne    1755 <vma_modify+0x405>
+    1730:	mov    (%rsp),%rax
+    1734:	cmp    0x8(%rbx),%rax
+    1738:	jb     173f <vma_modify+0x3ef>
+    173a:	mov    %rbx,%rax
+    173d:	jmp    1788 <vma_modify+0x438>
+    173f:	mov    0x8(%r15),%rdi
+    1743:	mov    (%rsp),%rdx
+    1747:	xor    %ecx,%ecx
+    1749:	mov    %rbx,%rsi
+    174c:	call   1751 <vma_modify+0x401>
+			174d: R_X86_64_PLT32	split_vma-0x4
+    1751:	test   %eax,%eax
+    1753:	je     173a <vma_modify+0x3ea>
+    1755:	cltq
+    1757:	jmp    1788 <vma_modify+0x438>
+    1759:	or     $0x10,%eax
+    175c:	mov    %al,0x88(%r15)
+    1763:	mov    (%rbx),%rax
+    1766:	mov    %r14,0x38(%r15)
+    176a:	mov    %rax,0x30(%r15)
+    176e:	mov    0x50(%rbx),%rax
+    1772:	mov    %rax,0x40(%r15)
+    1776:	mov    0x84(%rbx),%esi
+    177c:	mov    0x2c(%rbx),%eax
+    177f:	shl    $0x20,%rsi
+    1783:	jmp    1683 <vma_modify+0x333>
+    1788:	add    $0x30,%rsp
+    178c:	pop    %rbx
+    178d:	pop    %rbp
+    178e:	pop    %r12
+    1790:	pop    %r13
+    1792:	pop    %r14
+    1794:	pop    %r15
+    1796:	ret
+    1797:	nopw   0x0(%rax,%rax,1)
+
+00000000000017a0 <vma_expand>:
+    17a0:	endbr64
+    17a4:	push   %r13
+    17a6:	xor    %esi,%esi
+    17a8:	push   %r12
+    17aa:	push   %rbp
+    17ab:	push   %rbx
+    17ac:	mov    %rdi,%rbx
+    17af:	push   %rcx
+    17b0:	mov    0x28(%rdi),%r13
+    17b4:	mov    0x20(%rdi),%rbp
+    17b8:	mov    (%rdi),%rax
+    17bb:	mov    %r13,%rdi
+    17be:	mov    0x90(%rax),%rax
+    17c5:	mov    %rsi,(%rsp)
+    17c9:	call   600 <vma_start_write>
+    17ce:	test   %rbp,%rbp
+    17d1:	setne  %r12b
+    17d5:	cmp    %rbp,%r13
+    17d8:	setne  %al
+    17db:	and    %al,%r12b
+    17de:	je     17ec <vma_expand+0x4c>
+    17e0:	mov    0x8(%rbp),%rax
+    17e4:	cmp    %rax,0x38(%rbx)
+    17e8:	sete   %r12b
+    17ec:	mov    %r13,%rsi
+    17ef:	mov    %rbx,%rdi
+    17f2:	call   3a0 <propagate_sticky_flags>
+    17f7:	test   %r12b,%r12b
+    17fa:	jne    180a <vma_expand+0x6a>
+    17fc:	mov    0x80(%rbx),%rsi
+    1803:	test   %rsi,%rsi
+    1806:	jne    182c <vma_expand+0x8c>
+    1808:	jmp    183b <vma_expand+0x9b>
+    180a:	mov    %rsp,%rdx
+    180d:	mov    %rbp,%rsi
+    1810:	mov    %r13,%rdi
+    1813:	call   150 <dup_anon_vma>
+    1818:	test   %eax,%eax
+    181a:	je     17fc <vma_expand+0x5c>
+    181c:	mov    (%rsp),%rdi
+    1820:	test   %rdi,%rdi
+    1823:	je     1868 <vma_expand+0xc8>
+    1825:	call   182a <vma_expand+0x8a>
+			1826: R_X86_64_PLT32	unlink_anon_vmas-0x4
+    182a:	jmp    1868 <vma_expand+0xc8>
+    182c:	mov    %rsp,%rdx
+    182f:	mov    %r13,%rdi
+    1832:	call   150 <dup_anon_vma>
+    1837:	test   %eax,%eax
+    1839:	jne    181c <vma_expand+0x7c>
+    183b:	test   %r12b,%r12b
+    183e:	je     185a <vma_expand+0xba>
+    1840:	mov    %rbp,%rdi
+    1843:	call   600 <vma_start_write>
+    1848:	orb    $0x40,0x88(%rbx)
+    184f:	mov    %rbp,%rsi
+    1852:	mov    %rbx,%rdi
+    1855:	call   3a0 <propagate_sticky_flags>
+    185a:	mov    %rbx,%rdi
+    185d:	call   ad0 <commit_merge>
+    1862:	test   %eax,%eax
+    1864:	je     1881 <vma_expand+0xe1>
+    1866:	jmp    181c <vma_expand+0x7c>
+    1868:	testb  $0x2,0x88(%rbx)
+    186f:	je     1878 <vma_expand+0xd8>
+    1871:	mov    $0xfffffff4,%eax
+    1876:	jmp    1881 <vma_expand+0xe1>
+    1878:	movl   $0x1,0x78(%rbx)
+    187f:	jmp    1871 <vma_expand+0xd1>
+    1881:	pop    %rdx
+    1882:	pop    %rbx
+    1883:	pop    %rbp
+    1884:	pop    %r12
+    1886:	pop    %r13
+    1888:	ret
+    1889:	nopl   0x0(%rax)
+
+0000000000001890 <vma_merge_new_range>:
+    1890:	endbr64
+    1894:	push   %r14
+    1896:	push   %r13
+    1898:	push   %r12
+    189a:	push   %rbp
+    189b:	push   %rbx
+    189c:	sub    $0x18,%rsp
+    18a0:	mov    (%rdi),%rax
+    18a3:	mov    0x10(%rdi),%rbp
+    18a7:	mov    0x20(%rdi),%r14
+    18ab:	mov    0x38(%rdi),%r13
+    18af:	movl   $0x1c,0x14(%rsp)
+    18b7:	mov    0x90(%rax),%rax
+    18be:	movl   $0x2,0x78(%rdi)
+    18c5:	movabs $0xa00000012,%rax
+    18cf:	mov    %rax,0xc(%rsp)
+    18d4:	xor    %eax,%eax
+    18d6:	mov    %rax,(%rsp)
+    18da:	btsq   $0xe,(%rsp)
+    18e0:	movslq 0xc(%rsp),%rax
+    18e5:	bts    %rax,(%rsp)
+    18ea:	movslq 0x10(%rsp),%rax
+    18ef:	bts    %rax,(%rsp)
+    18f4:	movslq 0x14(%rsp),%rax
+    18f9:	bts    %rax,(%rsp)
+    18fe:	mov    (%rsp),%rax
+    1902:	and    0x50(%rdi),%rax
+    1906:	jne    19a1 <vma_merge_new_range+0x111>
+    190c:	mov    %r14,%rax
+    190f:	or     %rbp,%rax
+    1912:	je     19a1 <vma_merge_new_range+0x111>
+    1918:	mov    %rdi,%rbx
+    191b:	call   830 <can_vma_merge_left>
+    1920:	mov    %eax,%r12d
+    1923:	testb  $0x1,0x88(%rbx)
+    192a:	jne    19de <vma_merge_new_range+0x14e>
+    1930:	movzbl %al,%esi
+    1933:	mov    %rbx,%rdi
+    1936:	call   2e0 <can_vma_merge_right>
+    193b:	test   %al,%al
+    193d:	je     194b <vma_merge_new_range+0xbb>
+    193f:	mov    0x8(%r14),%rdx
+    1943:	mov    %r14,0x28(%rbx)
+    1947:	mov    %rdx,0x38(%rbx)
+    194b:	test   %r12b,%r12b
+    194e:	je     199d <vma_merge_new_range+0x10d>
+    1950:	mov    0x0(%rbp),%rdx
+    1954:	mov    %rbp,0x28(%rbx)
+    1958:	mov    %rdx,0x30(%rbx)
+    195c:	mov    0x50(%rbp),%rdx
+    1960:	mov    %rdx,0x40(%rbx)
+    1964:	mov    0x84(%rbp),%ecx
+    196a:	mov    0x2c(%rbp),%edx
+    196d:	shl    $0x20,%rcx
+    1971:	add    %rcx,%rdx
+    1974:	mov    %rdx,0x48(%rbx)
+    1978:	test   %al,%al
+    197a:	je     1990 <vma_merge_new_range+0x100>
+    197c:	mov    0x48(%r14),%rax
+    1980:	test   %rax,%rax
+    1983:	je     1990 <vma_merge_new_range+0x100>
+    1985:	cmpq   $0x0,0x8(%rax)
+    198a:	je     1990 <vma_merge_new_range+0x100>
+    198c:	mov    %r13,0x38(%rbx)
+    1990:	testb  $0x1,0x88(%rbx)
+    1997:	je     19a5 <vma_merge_new_range+0x115>
+    1999:	xor    %ebp,%ebp
+    199b:	jmp    19b1 <vma_merge_new_range+0x121>
+    199d:	test   %al,%al
+    199f:	jne    1999 <vma_merge_new_range+0x109>
+    19a1:	xor    %eax,%eax
+    19a3:	jmp    19eb <vma_merge_new_range+0x15b>
+    19a5:	mov    0x8(%rbx),%rdi
+    19a9:	mov    $0x1,%bpl
+    19ac:	call   4e0 <vma_prev>
+    19b1:	mov    %rbx,%rdi
+    19b4:	call   19b9 <vma_merge_new_range+0x129>
+			19b5: R_X86_64_PLT32	vma_expand-0x4
+    19b9:	test   %eax,%eax
+    19bb:	je     19d1 <vma_merge_new_range+0x141>
+    19bd:	test   %bpl,%bpl
+    19c0:	je     19a1 <vma_merge_new_range+0x111>
+    19c2:	mov    0x8(%rbx),%rdi
+    19c6:	or     $0xffffffffffffffff,%rsi
+    19ca:	call   19cf <vma_merge_new_range+0x13f>
+			19cb: R_X86_64_PLT32	mas_next_range-0x4
+    19cf:	jmp    19a1 <vma_merge_new_range+0x111>
+    19d1:	movl   $0x3,0x78(%rbx)
+    19d8:	mov    0x28(%rbx),%rax
+    19dc:	jmp    19eb <vma_merge_new_range+0x15b>
+    19de:	xor    %eax,%eax
+    19e0:	test   %r12b,%r12b
+    19e3:	jne    1950 <vma_merge_new_range+0xc0>
+    19e9:	jmp    19a1 <vma_merge_new_range+0x111>
+    19eb:	add    $0x18,%rsp
+    19ef:	pop    %rbx
+    19f0:	pop    %rbp
+    19f1:	pop    %r12
+    19f3:	pop    %r13
+    19f5:	pop    %r14
+    19f7:	ret
+    19f8:	nopl   0x0(%rax,%rax,1)
+
+0000000000001a00 <__mmap_region>:
+    1a00:	push   %r15
+    1a02:	mov    %rdi,%r15
+    1a05:	push   %r14
+    1a07:	push   %r13
+    1a09:	push   %r12
+    1a0b:	push   %rbp
+    1a0c:	mov    %rsi,%rbp
+    1a0f:	mov    %rcx,%rsi
+    1a12:	push   %rbx
+    1a13:	mov    %r9,%rbx
+    1a16:	sub    $0x2e0,%rsp
+    1a1d:	mov    %gs:0x0(%rip),%rax        # 1a25 <__mmap_region+0x25>
+			1a21: R_X86_64_PC32	const_current_task-0x4
+    1a25:	mov    0x3c8(%rax),%r12
+    1a2c:	test   %rdi,%rdi
+    1a2f:	je     1a4b <__mmap_region+0x4b>
+    1a31:	mov    0x8(%rdi),%rax
+    1a35:	cmpq   $0x0,0x108(%rax)
+    1a3d:	setne  %r14b
+    1a41:	setne  %r13b
+    1a45:	movzbl %r14b,%r14d
+    1a49:	jmp    1a51 <__mmap_region+0x51>
+    1a4b:	xor    %r13d,%r13d
+    1a4e:	xor    %r14d,%r14d
+    1a51:	lea    0x20(%rsp),%rdi
+    1a56:	xor    %eax,%eax
+    1a58:	mov    $0x12,%ecx
+    1a5d:	mov    %rbp,0x18(%rsp)
+    1a62:	rep stos %eax,%es:(%rdi)
+    1a64:	lea    0x40(%r12),%rax
+    1a69:	mov    $0x5a,%ecx
+    1a6e:	lea    0x178(%rsp),%rdi
+    1a76:	mov    %rax,0x10(%rsp)
+    1a7b:	xor    %eax,%eax
+    1a7d:	rep stos %eax,%es:(%rdi)
+    1a7f:	lea    0x10(%rsp),%rax
+    1a84:	mov    %rbp,%rcx
+    1a87:	mov    %rsi,%rdi
+    1a8a:	shr    $0xc,%rcx
+    1a8e:	mov    %rax,0x180(%rsp)
+    1a96:	lea    0x0(%rbp,%rdx,1),%rax
+    1a9b:	shr    $0xc,%rdx
+    1a9f:	mov    %rcx,0x1a0(%rsp)
+    1aa7:	mov    %rdx,0x1a8(%rsp)
+    1aaf:	movl   $0x1,0x58(%rsp)
+    1ab7:	mov    %r12,0x178(%rsp)
+    1abf:	mov    %rbp,0x188(%rsp)
+    1ac7:	mov    %rax,0x190(%rsp)
+    1acf:	mov    %r8,0x198(%rsp)
+    1ad7:	mov    %rsi,0x1b0(%rsp)
+    1adf:	mov    %r15,0x1b8(%rsp)
+    1ae7:	call   1aec <__mmap_region+0xec>
+			1ae8: R_X86_64_PLT32	vm_get_page_prot-0x4
+    1aec:	mov    $0x1c,%ecx
+    1af1:	mov    $0x1,%dl
+    1af3:	mov    %rax,0x1c0(%rsp)
+    1afb:	lea    0x78(%rsp),%rdi
+    1b00:	xor    %eax,%eax
+    1b02:	rep stos %eax,%es:(%rdi)
+    1b04:	mov    0x1b8(%rsp),%rax
+    1b0c:	mov    %r12,0x68(%rsp)
+    1b11:	mov    %r15,0x70(%rsp)
+    1b16:	movq   $0x0,0xa8(%rsp)
+			1b1e: R_X86_64_32S	vma_dummy_vm_ops
+    1b22:	test   %rax,%rax
+    1b25:	je     1b36 <__mmap_region+0x136>
+    1b27:	mov    0x8(%rax),%rax
+    1b2b:	cmpq   $0x0,0x108(%rax)
+    1b33:	setne  %dl
+    1b36:	mov    0x2d8(%rsp),%al
+    1b3d:	mov    0x180(%rsp),%r12
+    1b45:	and    $0xfffffffe,%eax
+    1b48:	mov    %r12,%rdi
+    1b4b:	or     %edx,%eax
+    1b4d:	mov    %al,0x2d8(%rsp)
+    1b54:	mov    0x190(%rsp),%rax
+    1b5c:	lea    -0x1(%rax),%rsi
+    1b60:	call   1b65 <__mmap_region+0x165>
+			1b61: R_X86_64_PLT32	mas_find-0x4
+    1b65:	mov    0x190(%rsp),%rdx
+    1b6d:	mov    0x188(%rsp),%rcx
+    1b75:	mov    %r12,0x1f0(%rsp)
+    1b7d:	mov    %rax,0x1f8(%rsp)
+    1b85:	test   %rax,%rax
+    1b88:	je     1b9c <__mmap_region+0x19c>
+    1b8a:	mov    %rcx,0x218(%rsp)
+    1b92:	mov    %rdx,0x220(%rsp)
+    1b9a:	jmp    1bae <__mmap_region+0x1ae>
+    1b9c:	xor    %edi,%edi
+    1b9e:	mov    %rdi,0x220(%rsp)
+    1ba6:	mov    %rdi,0x218(%rsp)
+    1bae:	xor    %ecx,%ecx
+    1bb0:	xor    %esi,%esi
+    1bb2:	mov    %rbx,0x210(%rsp)
+    1bba:	mov    %rcx,0x250(%rsp)
+    1bc2:	mov    %rcx,0x248(%rsp)
+    1bca:	mov    %rcx,0x240(%rsp)
+    1bd2:	mov    %rcx,0x268(%rsp)
+    1bda:	mov    %rcx,0x260(%rsp)
+    1be2:	mov    %rcx,0x258(%rsp)
+    1bea:	mov    %rcx,0x228(%rsp)
+    1bf2:	mov    %rcx,0x230(%rsp)
+    1bfa:	mov    %esi,0x238(%rsp)
+    1c01:	movw   $0x0,0x23c(%rsp)
+    1c0b:	test   %rax,%rax
+    1c0e:	je     1cdb <__mmap_region+0x2db>
+    1c14:	mov    (%r12),%rax
+    1c18:	mov    0x4(%rax),%eax
+    1c1b:	and    $0x300,%eax
+    1c20:	mov    %eax,0x2cc(%rsp)
+    1c27:	cmp    $0x300,%eax
+    1c2c:	je     1c37 <__mmap_region+0x237>
+    1c2e:	xor    %edx,%edx
+    1c30:	mov    %edx,0x2c8(%rsp)
+    1c37:	xor    %eax,%eax
+    1c39:	lea    0x288(%rsp),%rdx
+    1c41:	mov    $0x10,%ecx
+    1c46:	mov    %rax,0x2d0(%rsp)
+    1c4e:	mov    %rdx,%rdi
+    1c51:	xor    %eax,%eax
+    1c53:	lea    0x270(%rsp),%rsi
+    1c5b:	rep stos %eax,%es:(%rdi)
+    1c5d:	lea    0x2c8(%rsp),%rax
+    1c65:	lea    0x1f0(%rsp),%rdi
+    1c6d:	movq   $0xffffffffffffffff,0x298(%rsp)
+    1c79:	mov    %rax,0x270(%rsp)
+    1c81:	xor    %eax,%eax
+    1c83:	mov    %rax,0x280(%rsp)
+    1c8b:	mov    %rax,0x278(%rsp)
+    1c93:	movl   $0x1,0x2b8(%rsp)
+    1c9e:	call   e90 <vms_gather_munmap_vmas>
+    1ca3:	mov    %eax,%r15d
+    1ca6:	test   %eax,%eax
+    1ca8:	je     1cb9 <__mmap_region+0x2b9>
+    1caa:	xor    %eax,%eax
+    1cac:	mov    %rax,0x240(%rsp)
+    1cb4:	jmp    2544 <__mmap_region+0xb44>
+    1cb9:	mov    0x208(%rsp),%rax
+    1cc1:	mov    %rax,0x1e8(%rsp)
+    1cc9:	mov    0x200(%rsp),%rax
+    1cd1:	mov    %rax,0x1e0(%rsp)
+    1cd9:	jmp    1cf3 <__mmap_region+0x2f3>
+    1cdb:	lea    0x1e0(%rsp),%rsi
+    1ce3:	mov    %r12,%rdi
+    1ce6:	call   4f0 <vma_iter_next_rewind>
+    1ceb:	mov    %rax,0x1e8(%rsp)
+    1cf3:	mov    0x178(%rsp),%rdi
+    1cfb:	mov    0x1a8(%rsp),%rdx
+    1d03:	lea    0x1b0(%rsp),%rsi
+    1d0b:	sub    0x240(%rsp),%rdx
+    1d13:	call   1d18 <__mmap_region+0x318>
+			1d14: R_X86_64_PLT32	may_expand_vm-0x4
+    1d18:	test   %al,%al
+    1d1a:	je     253e <__mmap_region+0xb3e>
+    1d20:	mov    0x1b0(%rsp),%rax
+    1d28:	test   $0x2,%al
+    1d2a:	je     1dcf <__mmap_region+0x3cf>
+    1d30:	movl   $0x3,0xec(%rsp)
+    1d3b:	xor    %eax,%eax
+    1d3d:	mov    %rax,0x8(%rsp)
+    1d42:	btsq   $0x15,0x8(%rsp)
+    1d49:	movslq 0xec(%rsp),%rax
+    1d51:	bts    %rax,0x8(%rsp)
+    1d57:	mov    0x8(%rsp),%rax
+    1d5c:	and    0x1b0(%rsp),%rax
+    1d64:	jne    1dcf <__mmap_region+0x3cf>
+    1d66:	mov    0x1a8(%rsp),%rsi
+    1d6e:	sub    0x250(%rsp),%rsi
+    1d76:	jne    1db6 <__mmap_region+0x3b6>
+    1d78:	mov    0x1a8(%rsp),%rax
+    1d80:	mov    %rax,0x1d8(%rsp)
+    1d88:	xor    %eax,%eax
+    1d8a:	mov    %rax,0x250(%rsp)
+    1d92:	mov    %rax,0xe8(%rsp)
+    1d9a:	btsq   $0x14,0xe8(%rsp)
+    1da4:	mov    0xe8(%rsp),%rax
+    1dac:	or     %rax,0x1b0(%rsp)
+    1db4:	jmp    1dcf <__mmap_region+0x3cf>
+    1db6:	mov    0x178(%rsp),%rdi
+    1dbe:	call   5d0 <security_vm_enough_memory_mm>
+    1dc3:	mov    %eax,%r15d
+    1dc6:	test   %eax,%eax
+    1dc8:	je     1d78 <__mmap_region+0x378>
+    1dca:	jmp    2544 <__mmap_region+0xb44>
+    1dcf:	cmpq   $0x0,0x240(%rsp)
+    1dd8:	jne    1e45 <__mmap_region+0x445>
+    1dda:	mov    0x188(%rsp),%rax
+    1de2:	mov    0x1b8(%rsp),%rdx
+    1dea:	mov    %rax,0x78(%rsp)
+    1def:	mov    0x190(%rsp),%rax
+    1df7:	mov    %rdx,0x90(%rsp)
+    1dff:	mov    %rax,0x80(%rsp)
+    1e07:	mov    0x198(%rsp),%rax
+    1e0f:	mov    %rax,0x88(%rsp)
+    1e17:	mov    0x1b0(%rsp),%rax
+    1e1f:	mov    %rax,0x98(%rsp)
+    1e27:	mov    0x1c0(%rsp),%rax
+    1e2f:	mov    %rax,0xa0(%rsp)
+    1e37:	test   %r14d,%r14d
+    1e3a:	je     1ffd <__mmap_region+0x5fd>
+    1e40:	jmp    1f5b <__mmap_region+0x55b>
+    1e45:	mov    0x1f8(%rsp),%rax
+    1e4d:	lea    0x270(%rsp),%rbx
+    1e55:	cmpb   $0x0,0x23d(%rsp)
+    1e5d:	movq   $0x1,0x120(%rsp)
+    1e69:	mov    %rbx,0xe8(%rsp)
+    1e71:	mov    %rax,0xf0(%rsp)
+    1e79:	mov    0x228(%rsp),%rax
+    1e81:	movb   $0x1,0x128(%rsp)
+    1e89:	mov    %rax,0xf8(%rsp)
+    1e91:	mov    0x230(%rsp),%rax
+    1e99:	mov    %rax,0x100(%rsp)
+    1ea1:	mov    0x218(%rsp),%rax
+    1ea9:	mov    %rax,0x108(%rsp)
+    1eb1:	mov    0x220(%rsp),%rax
+    1eb9:	mov    %rax,0x110(%rsp)
+    1ec1:	movslq 0x238(%rsp),%rax
+    1ec9:	mov    %rax,0x118(%rsp)
+    1ed1:	je     1f16 <__mmap_region+0x516>
+    1ed3:	xor    %r15d,%r15d
+    1ed6:	lea    0xe8(%rsp),%rdi
+    1ede:	movl   $0x1,0x2b8(%rsp)
+    1ee9:	mov    %r15,0x288(%rsp)
+    1ef1:	movq   $0x1,0x278(%rsp)
+    1efd:	movq   $0x1,0x280(%rsp)
+    1f09:	call   1f0e <__mmap_region+0x50e>
+			1f0a: R_X86_64_PLT32	unmap_region-0x4
+    1f0e:	movb   $0x0,0x23d(%rsp)
+    1f16:	movl   $0x1,0x2b8(%rsp)
+    1f21:	xor    %r12d,%r12d
+    1f24:	mov    %r12,0x288(%rsp)
+    1f2c:	mov    %r12,0x278(%rsp)
+    1f34:	mov    %r12,0x280(%rsp)
+    1f3c:	mov    %rbx,%rdi
+    1f3f:	or     $0xffffffffffffffff,%rsi
+    1f43:	call   1f48 <__mmap_region+0x548>
+			1f44: R_X86_64_PLT32	mas_find-0x4
+    1f48:	mov    %rax,%rdi
+    1f4b:	test   %rax,%rax
+    1f4e:	je     1dda <__mmap_region+0x3da>
+    1f54:	call   60 <vma_close>
+    1f59:	jmp    1f3c <__mmap_region+0x53c>
+    1f5b:	mov    0x8(%rdx),%rax
+    1f5f:	lea    0x68(%rsp),%rbx
+    1f64:	mov    %rbx,%rdi
+    1f67:	call   *0x108(%rax)
+    1f6d:	mov    %eax,%r15d
+    1f70:	test   %eax,%eax
+    1f72:	jne    252a <__mmap_region+0xb2a>
+    1f78:	mov    %rbx,%rdi
+    1f7b:	call   1f80 <__mmap_region+0x580>
+			1f7c: R_X86_64_PLT32	mmap_action_prepare-0x4
+    1f80:	mov    %eax,%r15d
+    1f83:	test   %eax,%eax
+    1f85:	jne    252a <__mmap_region+0xb2a>
+    1f8b:	mov    0x88(%rsp),%rax
+    1f93:	mov    0x90(%rsp),%rdx
+    1f9b:	mov    %rax,0x198(%rsp)
+    1fa3:	cmp    0x1b8(%rsp),%rdx
+    1fab:	je     1fbd <__mmap_region+0x5bd>
+    1fad:	orb    $0x2,0x2d8(%rsp)
+    1fb5:	mov    %rdx,0x1b8(%rsp)
+    1fbd:	mov    0x98(%rsp),%rax
+    1fc5:	mov    %rax,0x1b0(%rsp)
+    1fcd:	mov    0xa0(%rsp),%rax
+    1fd5:	mov    %rax,0x1c0(%rsp)
+    1fdd:	mov    0xa8(%rsp),%rax
+    1fe5:	mov    %rax,0x1c8(%rsp)
+    1fed:	mov    0xb0(%rsp),%rax
+    1ff5:	mov    %rax,0x1d0(%rsp)
+    1ffd:	mov    0x1e0(%rsp),%r8
+    2005:	mov    0x1e8(%rsp),%rsi
+    200d:	test   %r8,%r8
+    2010:	jne    2044 <__mmap_region+0x644>
+    2012:	test   %rsi,%rsi
+    2015:	jne    2044 <__mmap_region+0x644>
+    2017:	xor    %r15d,%r15d
+    201a:	cmpq   $0x0,0x1b8(%rsp)
+    2023:	jne    20fe <__mmap_region+0x6fe>
+    2029:	mov    0x1b0(%rsp),%rcx
+    2031:	shr    $0x3,%rcx
+    2035:	and    $0x1,%ecx
+    2038:	xor    $0x1,%ecx
+    203b:	movzbl %cl,%r15d
+    203f:	jmp    20fe <__mmap_region+0x6fe>
+    2044:	lea    0x100(%rsp),%rdi
+    204c:	xor    %eax,%eax
+    204e:	mov    $0x1e,%ecx
+    2053:	rep stos %eax,%es:(%rdi)
+    2055:	mov    0x178(%rsp),%rax
+    205d:	lea    0xe8(%rsp),%rdi
+    2065:	mov    %r8,0xf8(%rsp)
+    206d:	mov    %rsi,0x108(%rsp)
+    2075:	mov    %rax,0xe8(%rsp)
+    207d:	mov    0x180(%rsp),%rax
+    2085:	mov    %rdx,0x140(%rsp)
+    208d:	mov    %rax,0xf0(%rsp)
+    2095:	mov    0x188(%rsp),%rax
+    209d:	mov    %rax,0x118(%rsp)
+    20a5:	mov    0x190(%rsp),%rax
+    20ad:	mov    %rax,0x120(%rsp)
+    20b5:	mov    0x198(%rsp),%rax
+    20bd:	mov    %rax,0x128(%rsp)
+    20c5:	mov    0x1a0(%rsp),%rax
+    20cd:	mov    %rax,0x130(%rsp)
+    20d5:	mov    0x1b0(%rsp),%rax
+    20dd:	mov    %rax,0x138(%rsp)
+    20e5:	call   20ea <__mmap_region+0x6ea>
+			20e6: R_X86_64_PLT32	vma_merge_new_range-0x4
+    20ea:	mov    %rax,%rbx
+    20ed:	test   %rax,%rax
+    20f0:	je     2017 <__mmap_region+0x617>
+    20f6:	xor    %r13d,%r13d
+    20f9:	jmp    23c5 <__mmap_region+0x9c5>
+    20fe:	mov    0x180(%rsp),%rax
+    2106:	mov    0x178(%rsp),%rdi
+    210e:	mov    %rax,(%rsp)
+    2112:	call   2117 <__mmap_region+0x717>
+			2113: R_X86_64_PLT32	vm_area_alloc-0x4
+    2117:	mov    %rax,%rbx
+    211a:	test   %rax,%rax
+    211d:	je     2524 <__mmap_region+0xb24>
+    2123:	mov    0x190(%rsp),%rax
+    212b:	mov    0x188(%rsp),%rdx
+    2133:	mov    (%rsp),%rcx
+    2137:	dec    %rax
+    213a:	mov    %rdx,0x8(%rcx)
+    213e:	mov    %rax,0x10(%rcx)
+    2142:	test   %r15d,%r15d
+    2145:	je     214e <__mmap_region+0x74e>
+    2147:	xor    %r11d,%r11d
+    214a:	mov    %r11,0x48(%rbx)
+    214e:	mov    0x1a0(%rsp),%rax
+    2156:	mov    0x198(%rsp),%rdx
+    215e:	mov    0x190(%rsp),%rsi
+    2166:	mov    0x188(%rsp),%rdi
+    216e:	mov    %eax,0x2c(%rbx)
+    2171:	mov    %rdi,(%rbx)
+    2174:	mov    (%rsp),%rdi
+    2178:	mov    %rsi,0x8(%rbx)
+    217c:	mov    0x80(%rbx),%esi
+    2182:	mov    %rbx,%rsi
+    2185:	mov    %rdx,0x50(%rbx)
+    2189:	mov    0x80(%rbx),%edx
+    218f:	mov    %rax,%rdx
+    2192:	mov    0x1b0(%rsp),%rax
+    219a:	shr    $0x20,%rdx
+    219e:	mov    %edx,0x84(%rbx)
+    21a4:	mov    $0xcc0,%edx
+    21a9:	mov    %rax,0x20(%rbx)
+    21ad:	mov    0x1c0(%rsp),%rax
+    21b5:	mov    %rax,0x18(%rbx)
+    21b9:	call   21be <__mmap_region+0x7be>
+			21ba: R_X86_64_PLT32	mas_preallocate-0x4
+    21be:	test   %eax,%eax
+    21c0:	jne    23b2 <__mmap_region+0x9b2>
+    21c6:	mov    0x1b8(%rsp),%rax
+    21ce:	test   %rax,%rax
+    21d1:	je     2316 <__mmap_region+0x916>
+    21d7:	mov    %rax,0x58(%rbx)
+    21db:	mov    0x180(%rsp),%r12
+    21e3:	testb  $0x2,0x2d8(%rsp)
+    21eb:	jne    21fb <__mmap_region+0x7fb>
+    21ed:	mov    $0x1,%ecx
+    21f2:	lock xadd %rcx,0x98(%rax)
+    21fb:	mov    0x1b8(%rsp),%rax
+    2203:	mov    0x8(%rax),%rax
+    2207:	cmpq   $0x0,0x60(%rax)
+    220c:	je     2338 <__mmap_region+0x938>
+    2212:	mov    0x58(%rbx),%rdi
+    2216:	mov    %rbx,%rsi
+    2219:	mov    0x8(%rdi),%rax
+    221d:	cmpq   $0x0,0x108(%rax)
+    2225:	je     222e <__mmap_region+0x82e>
+    2227:	call   222c <__mmap_region+0x82c>
+			2228: R_X86_64_PLT32	compat_vma_mmap-0x4
+    222c:	jmp    2231 <__mmap_region+0x831>
+    222e:	call   *0x60(%rax)
+    2231:	mov    0x58(%rbx),%rdi
+    2235:	mov    %eax,%r15d
+    2238:	test   %eax,%eax
+    223a:	je     2267 <__mmap_region+0x867>
+    223c:	movq   $0x0,0x48(%rbx)
+			2240: R_X86_64_32S	vma_dummy_vm_ops
+    2244:	mov    0x1e0(%rsp),%rax
+    224c:	mov    %r12,0xe8(%rsp)
+    2254:	mov    %rbx,0xf0(%rsp)
+    225c:	test   %rax,%rax
+    225f:	je     2280 <__mmap_region+0x880>
+    2261:	mov    0x8(%rax),%rax
+    2265:	jmp    2280 <__mmap_region+0x880>
+    2267:	mov    %rdi,0x1b8(%rsp)
+    226f:	mov    0x20(%rbx),%rax
+    2273:	mov    %rax,0x1b0(%rsp)
+    227b:	jmp    2338 <__mmap_region+0x938>
+    2280:	mov    %rax,0xf8(%rsp)
+    2288:	mov    0x1e8(%rsp),%rax
+    2290:	xor    %esi,%esi
+    2292:	test   %rax,%rax
+    2295:	je     229a <__mmap_region+0x89a>
+    2297:	mov    (%rax),%rsi
+    229a:	mov    %rsi,0x100(%rsp)
+    22a2:	mov    (%rbx),%rsi
+    22a5:	xor    %r8d,%r8d
+    22a8:	mov    %rsi,0x108(%rsp)
+    22b0:	mov    0x8(%rbx),%rsi
+    22b4:	mov    %rsi,0x110(%rsp)
+    22bc:	test   %rax,%rax
+    22bf:	je     22c4 <__mmap_region+0x8c4>
+    22c1:	mov    (%rax),%r8
+    22c4:	mov    %r8,0x118(%rsp)
+    22cc:	mov    %rsi,0x120(%rsp)
+    22d4:	movb   $0x1,0x128(%rsp)
+    22dc:	call   22e1 <__mmap_region+0x8e1>
+			22dd: R_X86_64_PLT32	fput-0x4
+    22e1:	mov    0x8(%rbx),%rax
+    22e5:	xor    %r9d,%r9d
+    22e8:	xor    %r10d,%r10d
+    22eb:	mov    %r9,0x58(%rbx)
+    22ef:	lea    0xe8(%rsp),%rdi
+    22f7:	movl   $0x1,0x48(%r12)
+    2300:	mov    %r10,0x18(%r12)
+    2305:	mov    %rax,0x8(%r12)
+    230a:	mov    %rax,0x10(%r12)
+    230f:	call   2314 <__mmap_region+0x914>
+			2310: R_X86_64_PLT32	unmap_region-0x4
+    2314:	jmp    232a <__mmap_region+0x92a>
+    2316:	test   %r15d,%r15d
+    2319:	jne    2338 <__mmap_region+0x938>
+    231b:	mov    %rbx,%rdi
+    231e:	call   2323 <__mmap_region+0x923>
+			231f: R_X86_64_PLT32	shmem_zero_setup-0x4
+    2323:	mov    %eax,%r15d
+    2326:	test   %eax,%eax
+    2328:	je     2338 <__mmap_region+0x938>
+    232a:	mov    (%rsp),%rdi
+    232e:	call   2333 <__mmap_region+0x933>
+			232f: R_X86_64_PLT32	mas_destroy-0x4
+    2333:	jmp    23b8 <__mmap_region+0x9b8>
+    2338:	testb  $0x1,0x2d8(%rsp)
+    2340:	jne    234e <__mmap_region+0x94e>
+    2342:	mov    0x1b0(%rsp),%rax
+    234a:	mov    %rax,0x20(%rbx)
+    234e:	mov    %rbx,%rdi
+    2351:	call   600 <vma_start_write>
+    2356:	mov    0x80(%rbx),%eax
+    235c:	movl   $0x1,0x80(%rbx)
+    2366:	mov    (%rsp),%rdi
+    236a:	mov    %rbx,%rsi
+    236d:	call   3f0 <vma_iter_store_overwrite>
+    2372:	mov    0x178(%rsp),%rax
+    237a:	mov    %rbx,%rdi
+    237d:	incl   0x88(%rax)
+    2383:	mov    0xe0(%rsp),%sil
+    238b:	and    $0x1,%esi
+    238e:	call   8b0 <vma_link_file>
+    2393:	test   %r14d,%r14d
+    2396:	je     23c5 <__mmap_region+0x9c5>
+    2398:	mov    0x1c8(%rsp),%rax
+    23a0:	mov    %rax,0x48(%rbx)
+    23a4:	mov    0x1d0(%rsp),%rax
+    23ac:	mov    %rax,0x60(%rbx)
+    23b0:	jmp    23c5 <__mmap_region+0x9c5>
+    23b2:	mov    $0xfffffff4,%r15d
+    23b8:	mov    %rbx,%rdi
+    23bb:	call   23c0 <__mmap_region+0x9c0>
+			23bc: R_X86_64_PLT32	vm_area_free-0x4
+    23c0:	jmp    252a <__mmap_region+0xb2a>
+    23c5:	mov    %rbx,%rdi
+    23c8:	mov    0x178(%rsp),%r12
+    23d0:	call   23d5 <__mmap_region+0x9d5>
+			23d1: R_X86_64_PLT32	perf_event_mmap-0x4
+    23d5:	lea    0x270(%rsp),%rsi
+    23dd:	lea    0x1f0(%rsp),%rdi
+    23e5:	call   1190 <vms_complete_munmap_vmas>
+    23ea:	mov    0x20(%rbx),%rsi
+    23ee:	mov    0x1a8(%rsp),%rdx
+    23f6:	mov    %r12,%rdi
+    23f9:	call   23fe <__mmap_region+0x9fe>
+			23fa: R_X86_64_PLT32	vm_stat_account-0x4
+    23fe:	mov    0x20(%rbx),%rax
+    2402:	bt     $0xd,%eax
+    2406:	jae    24f1 <__mmap_region+0xaf1>
+    240c:	movabs $0xa00000012,%rax
+    2416:	xor    %r8d,%r8d
+    2419:	movl   $0x1c,0xf4(%rsp)
+    2424:	mov    %rax,0xec(%rsp)
+    242c:	mov    %r8,0x8(%rsp)
+    2431:	btsq   $0xe,0x8(%rsp)
+    2438:	movslq 0xec(%rsp),%rax
+    2440:	bts    %rax,0x8(%rsp)
+    2446:	movslq 0xf0(%rsp),%rax
+    244e:	bts    %rax,0x8(%rsp)
+    2454:	movslq 0xf4(%rsp),%rax
+    245c:	bts    %rax,0x8(%rsp)
+    2462:	mov    0x8(%rsp),%rax
+    2467:	and    0x20(%rbx),%rax
+    246b:	jne    24ac <__mmap_region+0xaac>
+    246d:	xor    %edi,%edi
+    246f:	mov    $0x28,%eax
+    2474:	mov    %rdi,0xe8(%rsp)
+    247c:	bts    %rax,0xe8(%rsp)
+    2485:	mov    0xe8(%rsp),%rax
+    248d:	and    0x20(%rbx),%rax
+    2491:	jne    24ac <__mmap_region+0xaac>
+    2493:	mov    %gs:0x0(%rip),%rax        # 249b <__mmap_region+0xa9b>
+			2497: R_X86_64_PC32	const_current_task-0x4
+    249b:	mov    0x3c8(%rax),%rdi
+    24a2:	call   24a7 <__mmap_region+0xaa7>
+			24a3: R_X86_64_PLT32	get_gate_vma-0x4
+    24a7:	cmp    %rax,%rbx
+    24aa:	jne    24e1 <__mmap_region+0xae1>
+    24ac:	movl   $0x13,0xec(%rsp)
+    24b7:	xor    %esi,%esi
+    24b9:	mov    %rsi,0x8(%rsp)
+    24be:	btsq   $0xd,0x8(%rsp)
+    24c5:	movslq 0xec(%rsp),%rax
+    24cd:	bts    %rax,0x8(%rsp)
+    24d3:	mov    0x8(%rsp),%rax
+    24d8:	not    %rax
+    24db:	and    %rax,0x20(%rbx)
+    24df:	jmp    24f1 <__mmap_region+0xaf1>
+    24e1:	mov    0x1a8(%rsp),%rax
+    24e9:	add    %rax,0xe8(%r12)
+    24f1:	mov    %rbx,%rdi
+    24f4:	call   24f9 <__mmap_region+0xaf9>
+			24f5: R_X86_64_PLT32	vma_set_page_prot-0x4
+    24f9:	test   %r13b,%r13b
+    24fc:	je     25d1 <__mmap_region+0xbd1>
+    2502:	xor    %edx,%edx
+    2504:	lea    0xb8(%rsp),%rsi
+    250c:	mov    %rbx,%rdi
+    250f:	call   2514 <__mmap_region+0xb14>
+			2510: R_X86_64_PLT32	mmap_action_complete-0x4
+    2514:	test   %eax,%eax
+    2516:	je     25d1 <__mmap_region+0xbd1>
+    251c:	movslq %eax,%rbp
+    251f:	jmp    25d1 <__mmap_region+0xbd1>
+    2524:	mov    $0xfffffff4,%r15d
+    252a:	mov    0x1d8(%rsp),%rdi
+    2532:	test   %rdi,%rdi
+    2535:	je     2544 <__mmap_region+0xb44>
+    2537:	call   5b0 <vm_unacct_memory>
+    253c:	jmp    2544 <__mmap_region+0xb44>
+    253e:	mov    $0xfffffff4,%r15d
+    2544:	testb  $0x2,0x2d8(%rsp)
+    254c:	je     255b <__mmap_region+0xb5b>
+    254e:	mov    0x1b8(%rsp),%rdi
+    2556:	call   255b <__mmap_region+0xb5b>
+			2557: R_X86_64_PLT32	fput-0x4
+    255b:	cmpq   $0x0,0x240(%rsp)
+    2564:	je     25ce <__mmap_region+0xbce>
+    2566:	cmpb   $0x0,0x23d(%rsp)
+    256e:	lea    0x270(%rsp),%rbx
+    2576:	je     2582 <__mmap_region+0xb82>
+    2578:	mov    %rbx,%rdi
+    257b:	call   540 <reattach_vmas>
+    2580:	jmp    25ce <__mmap_region+0xbce>
+    2582:	mov    0x220(%rsp),%rax
+    258a:	mov    0x1f0(%rsp),%rdi
+    2592:	xor    %ecx,%ecx
+    2594:	xor    %esi,%esi
+    2596:	mov    0x218(%rsp),%rdx
+    259e:	dec    %rax
+    25a1:	movl   $0x1,0x48(%rdi)
+    25a8:	mov    %rdx,0x8(%rdi)
+    25ac:	mov    $0x8cc0,%edx
+    25b1:	mov    %rcx,0x18(%rdi)
+    25b5:	mov    %rax,0x10(%rdi)
+    25b9:	call   25be <__mmap_region+0xbbe>
+			25ba: R_X86_64_PLT32	mas_store_gfp-0x4
+    25be:	mov    %rbx,%rsi
+    25c1:	lea    0x1f0(%rsp),%rdi
+    25c9:	call   1190 <vms_complete_munmap_vmas>
+    25ce:	movslq %r15d,%rbp
+    25d1:	add    $0x2e0,%rsp
+    25d8:	mov    %rbp,%rax
+    25db:	pop    %rbx
+    25dc:	pop    %rbp
+    25dd:	pop    %r12
+    25df:	pop    %r13
+    25e1:	pop    %r14
+    25e3:	pop    %r15
+    25e5:	ret
+    25e6:	cs nopw 0x0(%rax,%rax,1)
+
+00000000000025f0 <vma_shrink>:
+    25f0:	endbr64
+    25f4:	push   %r14
+    25f6:	push   %r13
+    25f8:	mov    %rdx,%r13
+    25fb:	push   %r12
+    25fd:	mov    $0xfffffff4,%r12d
+    2603:	push   %rbp
+    2604:	mov    %rdi,%rbp
+    2607:	push   %rbx
+    2608:	mov    %rsi,%rbx
+    260b:	sub    $0x48,%rsp
+    260f:	mov    0x8(%rsi),%rax
+    2613:	mov    %rdx,0x8(%rdi)
+    2617:	xor    %esi,%esi
+    2619:	mov    $0xcc0,%edx
+    261e:	dec    %rax
+    2621:	mov    %rax,0x10(%rdi)
+    2625:	call   262a <vma_shrink+0x3a>
+			2626: R_X86_64_PLT32	mas_preallocate-0x4
+    262a:	test   %eax,%eax
+    262c:	jne    2694 <vma_shrink+0xa4>
+    262e:	mov    %rbx,%rdi
+    2631:	mov    %eax,%r12d
+    2634:	call   600 <vma_start_write>
+    2639:	mov    %r12d,%eax
+    263c:	mov    $0x10,%ecx
+    2641:	lea    0x8(%rsp),%rdx
+    2646:	mov    %rbx,(%rsp)
+    264a:	mov    %rdx,%rdi
+    264d:	rep stos %eax,%es:(%rdi)
+    264f:	mov    0x40(%rbx),%rax
+    2653:	mov    %rax,0x20(%rsp)
+    2658:	mov    0x58(%rbx),%rax
+    265c:	mov    %rax,0x10(%rsp)
+    2661:	test   %rax,%rax
+    2664:	je     266f <vma_shrink+0x7f>
+    2666:	mov    0x10(%rax),%rax
+    266a:	mov    %rax,0x18(%rsp)
+    266f:	mov    %rsp,%rdi
+    2672:	call   6b0 <vma_prepare>
+    2677:	xor    %esi,%esi
+    2679:	mov    %rbp,%rdi
+    267c:	call   2681 <vma_shrink+0x91>
+			267d: R_X86_64_PLT32	mas_store_prealloc-0x4
+    2681:	mov    %r13,0x8(%rbx)
+    2685:	mov    0x10(%rbx),%rdx
+    2689:	mov    %rbp,%rsi
+    268c:	mov    %rsp,%rdi
+    268f:	call   9b0 <vma_complete>
+    2694:	add    $0x48,%rsp
+    2698:	mov    %r12d,%eax
+    269b:	pop    %rbx
+    269c:	pop    %rbp
+    269d:	pop    %r12
+    269f:	pop    %r13
+    26a1:	pop    %r14
+    26a3:	ret
+    26a4:	data16 cs nopw 0x0(%rax,%rax,1)
+    26af:	nop
+
+00000000000026b0 <do_vmi_align_munmap>:
+    26b0:	endbr64
+    26b4:	push   %r15
+    26b6:	xor    %eax,%eax
+    26b8:	mov    %rcx,%r15
+    26bb:	mov    $0x14,%ecx
+    26c0:	push   %r14
+    26c2:	mov    %rsi,%rdx
+    26c5:	push   %r13
+    26c7:	push   %r12
+    26c9:	push   %rbp
+    26ca:	mov    %r8,%rbp
+    26cd:	push   %rbx
+    26ce:	mov    %rdi,%rbx
+    26d1:	sub    $0xe8,%rsp
+    26d8:	lea    0x18(%rsp),%rdi
+    26dd:	mov    0x120(%rsp),%esi
+    26e4:	mov    %rsp,0x10(%rsp)
+    26e9:	rep stos %eax,%es:(%rdi)
+    26eb:	mov    (%rbx),%rax
+    26ee:	movl   $0x1,0x58(%rsp)
+    26f6:	movq   $0xffffffffffffffff,0x38(%rsp)
+    26ff:	mov    0x4(%rax),%eax
+    2702:	and    $0x300,%eax
+    2707:	mov    %eax,0x4(%rsp)
+    270b:	cmp    $0x300,%eax
+    2710:	je     2719 <do_vmi_align_munmap+0x69>
+    2712:	xor    %r8d,%r8d
+    2715:	mov    %r8d,(%rsp)
+    2719:	xor    %edi,%edi
+    271b:	mov    %rbx,0x68(%rsp)
+    2720:	mov    %rdi,0x8(%rsp)
+    2725:	mov    %rdx,0x70(%rsp)
+    272a:	test   %rdx,%rdx
+    272d:	je     2741 <do_vmi_align_munmap+0x91>
+    272f:	mov    %r15,0x90(%rsp)
+    2737:	mov    %rbp,0x98(%rsp)
+    273f:	jmp    2753 <do_vmi_align_munmap+0xa3>
+    2741:	xor    %ecx,%ecx
+    2743:	mov    %rcx,0x98(%rsp)
+    274b:	mov    %rcx,0x90(%rsp)
+    2753:	lea    0x10(%rsp),%r13
+    2758:	lea    0x68(%rsp),%r14
+    275d:	xor    %edx,%edx
+    275f:	xor    %eax,%eax
+    2761:	mov    %sil,0xb4(%rsp)
+    2769:	mov    %r14,%rdi
+    276c:	mov    %r13,%rsi
+    276f:	mov    %r9,0x88(%rsp)
+    2777:	mov    %eax,0xb0(%rsp)
+    277e:	mov    %rdx,0xc8(%rsp)
+    2786:	mov    %rdx,0xc0(%rsp)
+    278e:	mov    %rdx,0xb8(%rsp)
+    2796:	mov    %rdx,0xe0(%rsp)
+    279e:	mov    %rdx,0xd8(%rsp)
+    27a6:	mov    %rdx,0xd0(%rsp)
+    27ae:	mov    %rdx,0xa0(%rsp)
+    27b6:	mov    %rdx,0xa8(%rsp)
+    27be:	movb   $0x0,0xb5(%rsp)
+    27c6:	call   e90 <vms_gather_munmap_vmas>
+    27cb:	mov    %eax,%r12d
+    27ce:	test   %eax,%eax
+    27d0:	jne    280d <do_vmi_align_munmap+0x15d>
+    27d2:	dec    %rbp
+    27d5:	mov    %r15,0x8(%rbx)
+    27d9:	xor    %esi,%esi
+    27db:	mov    $0xcc0,%edx
+    27e0:	mov    %rbp,0x10(%rbx)
+    27e4:	mov    %rbx,%rdi
+    27e7:	call   27ec <do_vmi_align_munmap+0x13c>
+			27e8: R_X86_64_PLT32	mas_store_gfp-0x4
+    27ec:	cmpl   $0x7,0x48(%rbx)
+    27f0:	je     27ff <do_vmi_align_munmap+0x14f>
+    27f2:	mov    %r13,%rsi
+    27f5:	mov    %r14,%rdi
+    27f8:	call   1190 <vms_complete_munmap_vmas>
+    27fd:	jmp    280d <do_vmi_align_munmap+0x15d>
+    27ff:	mov    %r13,%rdi
+    2802:	mov    $0xfffffff4,%r12d
+    2808:	call   540 <reattach_vmas>
+    280d:	add    $0xe8,%rsp
+    2814:	mov    %r12d,%eax
+    2817:	pop    %rbx
+    2818:	pop    %rbp
+    2819:	pop    %r12
+    281b:	pop    %r13
+    281d:	pop    %r14
+    281f:	pop    %r15
+    2821:	ret
+    2822:	data16 cs nopw 0x0(%rax,%rax,1)
+    282d:	nopl   (%rax)
+
+0000000000002830 <do_vmi_munmap>:
+    2830:	endbr64
+    2834:	test   $0xfff,%edx
+    283a:	jne    2948 <do_vmi_munmap+0x118>
+    2840:	push   %r15
+    2842:	mov    %r8,%r15
+    2845:	push   %r14
+    2847:	mov    %rdi,%r14
+    284a:	push   %r13
+    284c:	mov    %r9d,%r13d
+    284f:	push   %r12
+    2851:	mov    %rsi,%r12
+    2854:	mov    $0x1b,%esi
+    2859:	push   %rbp
+    285a:	mov    %rdx,%rbp
+    285d:	mov    %gs:0x0(%rip),%rdx        # 2865 <do_vmi_munmap+0x35>
+			2861: R_X86_64_PC32	const_current_task-0x4
+    2865:	push   %rbx
+    2866:	mov    %rdx,%rdi
+    2869:	call   1c0 <test_ti_thread_flag>
+    286e:	test   %eax,%eax
+    2870:	je     2888 <do_vmi_munmap+0x58>
+    2872:	mov    $0xffffe000,%eax
+    2877:	testb  $0x8,0x3fb(%rdx)
+    287e:	je     2892 <do_vmi_munmap+0x62>
+    2880:	sub    $0x3fffe000,%rax
+    2886:	jmp    2892 <do_vmi_munmap+0x62>
+    2888:	movabs $0x7ffffffff000,%rax
+    2892:	cmp    %rbp,%rax
+    2895:	jae    28a1 <do_vmi_munmap+0x71>
+    2897:	mov    $0xffffffea,%eax
+    289c:	jmp    293d <do_vmi_munmap+0x10d>
+    28a1:	mov    $0x1b,%esi
+    28a6:	mov    %rdx,%rdi
+    28a9:	call   1c0 <test_ti_thread_flag>
+    28ae:	test   %eax,%eax
+    28b0:	je     28c8 <do_vmi_munmap+0x98>
+    28b2:	mov    $0xffffe000,%eax
+    28b7:	testb  $0x8,0x3fb(%rdx)
+    28be:	je     28d2 <do_vmi_munmap+0xa2>
+    28c0:	sub    $0x3fffe000,%rax
+    28c6:	jmp    28d2 <do_vmi_munmap+0xa2>
+    28c8:	movabs $0x7ffffffff000,%rax
+    28d2:	sub    %rbp,%rax
+    28d5:	cmp    %rcx,%rax
+    28d8:	jb     2897 <do_vmi_munmap+0x67>
+    28da:	lea    0xfff(%rcx),%rbx
+    28e1:	and    $0xfffffffffffff000,%rbx
+    28e8:	add    %rbp,%rbx
+    28eb:	cmp    %rbx,%rbp
+    28ee:	je     2897 <do_vmi_munmap+0x67>
+    28f0:	lea    -0x1(%rbx),%rsi
+    28f4:	mov    %r14,%rdi
+    28f7:	call   28fc <do_vmi_munmap+0xcc>
+			28f8: R_X86_64_PLT32	mas_find-0x4
+    28fc:	mov    %rax,%rsi
+    28ff:	test   %rax,%rax
+    2902:	jne    2922 <do_vmi_munmap+0xf2>
+    2904:	test   %r13b,%r13b
+    2907:	je     291e <do_vmi_munmap+0xee>
+    2909:	mov    %r12,%rdi
+    290c:	call   590 <vma_end_write_all>
+    2911:	lea    0x90(%r12),%rdi
+    2919:	call   291e <do_vmi_munmap+0xee>
+			291a: R_X86_64_PLT32	up_write-0x4
+    291e:	xor    %eax,%eax
+    2920:	jmp    293d <do_vmi_munmap+0x10d>
+    2922:	movzbl %r13b,%r13d
+    2926:	mov    %r12,%rdx
+    2929:	mov    %r15,%r9
+    292c:	mov    %rbx,%r8
+    292f:	push   %r13
+    2931:	mov    %rbp,%rcx
+    2934:	mov    %r14,%rdi
+    2937:	call   293c <do_vmi_munmap+0x10c>
+			2938: R_X86_64_PLT32	do_vmi_align_munmap-0x4
+    293c:	pop    %rdx
+    293d:	pop    %rbx
+    293e:	pop    %rbp
+    293f:	pop    %r12
+    2941:	pop    %r13
+    2943:	pop    %r14
+    2945:	pop    %r15
+    2947:	ret
+    2948:	mov    $0xffffffea,%eax
+    294d:	ret
+    294e:	xchg   %ax,%ax
+
+0000000000002950 <vma_modify_flags>:
+    2950:	endbr64
+    2954:	push   %rbp
+    2955:	mov    %rsi,%r11
+    2958:	mov    %rdi,%rbp
+    295b:	mov    %rcx,%rsi
+    295e:	push   %rbx
+    295f:	xor    %eax,%eax
+    2961:	mov    $0x1c,%ecx
+    2966:	mov    %rdx,%r10
+    2969:	mov    %r9,%rbx
+    296c:	sub    $0x90,%rsp
+    2973:	lea    0x20(%rsp),%rdi
+    2978:	mov    %rdx,0x18(%rsp)
+    297d:	rep stos %eax,%es:(%rdi)
+    297f:	mov    0x10(%rdx),%rax
+    2983:	mov    %rdx,%rdi
+    2986:	mov    %r11,0x10(%rsp)
+    298b:	mov    %rsi,0x30(%rsp)
+    2990:	mov    %rax,(%rsp)
+    2994:	mov    %rsi,%rax
+    2997:	sub    (%rdx),%rax
+    299a:	shr    $0xc,%rax
+    299e:	add    0x50(%rdx),%rax
+    29a2:	mov    %r8,0x38(%rsp)
+    29a7:	mov    %rbp,0x8(%rsp)
+    29ac:	mov    %rax,0x40(%rsp)
+    29b1:	call   0 <__linear_anon_page_index>
+    29b6:	mov    %rax,0x48(%rsp)
+    29bb:	mov    0x58(%r10),%rax
+    29bf:	mov    %rsp,%rdi
+    29c2:	mov    %rax,0x58(%rsp)
+    29c7:	mov    0x40(%r10),%rax
+    29cb:	mov    %rax,0x60(%rsp)
+    29d0:	mov    (%r9),%rax
+    29d3:	mov    %rax,0x50(%rsp)
+    29d8:	call   1350 <vma_modify>
+    29dd:	mov    0x78(%rsp),%edx
+    29e1:	cmp    $0xfffffffffffff000,%rax
+    29e7:	ja     29f5 <vma_modify_flags+0xa5>
+    29e9:	cmp    $0x3,%edx
+    29ec:	jne    29f5 <vma_modify_flags+0xa5>
+    29ee:	mov    0x20(%rax),%rdx
+    29f2:	mov    %rdx,(%rbx)
+    29f5:	add    $0x90,%rsp
+    29fc:	pop    %rbx
+    29fd:	pop    %rbp
+    29fe:	ret
+    29ff:	nop
+
+0000000000002a00 <vma_modify_name>:
+    2a00:	endbr64
+    2a04:	push   %rbx
+    2a05:	mov    %rsi,%r11
+    2a08:	mov    %rdi,%rbx
+    2a0b:	mov    %rcx,%rsi
+    2a0e:	xor    %eax,%eax
+    2a10:	mov    $0x1c,%ecx
+    2a15:	mov    %rdx,%r10
+    2a18:	sub    $0x90,%rsp
+    2a1f:	lea    0x20(%rsp),%rdi
+    2a24:	mov    %rbx,0x8(%rsp)
+    2a29:	rep stos %eax,%es:(%rdi)
+    2a2b:	mov    0x10(%rdx),%rax
+    2a2f:	mov    %rdx,%rdi
+    2a32:	mov    %r11,0x10(%rsp)
+    2a37:	mov    %rdx,0x18(%rsp)
+    2a3c:	mov    %rax,(%rsp)
+    2a40:	mov    %rsi,%rax
+    2a43:	sub    (%rdx),%rax
+    2a46:	shr    $0xc,%rax
+    2a4a:	add    0x50(%rdx),%rax
+    2a4e:	mov    %rsi,0x30(%rsp)
+    2a53:	mov    %r8,0x38(%rsp)
+    2a58:	mov    %rax,0x40(%rsp)
+    2a5d:	call   0 <__linear_anon_page_index>
+    2a62:	mov    %rax,0x48(%rsp)
+    2a67:	mov    0x20(%r10),%rax
+    2a6b:	mov    %rsp,%rdi
+    2a6e:	mov    %r9,0x70(%rsp)
+    2a73:	mov    %rax,0x50(%rsp)
+    2a78:	mov    0x58(%r10),%rax
+    2a7c:	mov    %rax,0x58(%rsp)
+    2a81:	mov    0x40(%r10),%rax
+    2a85:	mov    %rax,0x60(%rsp)
+    2a8a:	call   1350 <vma_modify>
+    2a8f:	add    $0x90,%rsp
+    2a96:	pop    %rbx
+    2a97:	ret
+    2a98:	nopl   0x0(%rax,%rax,1)
+
+0000000000002aa0 <vma_modify_policy>:
+    2aa0:	endbr64
+    2aa4:	push   %rbx
+    2aa5:	mov    %rsi,%r11
+    2aa8:	mov    %rdi,%rbx
+    2aab:	mov    %rcx,%rsi
+    2aae:	xor    %eax,%eax
+    2ab0:	mov    $0x1c,%ecx
+    2ab5:	mov    %rdx,%r10
+    2ab8:	sub    $0x90,%rsp
+    2abf:	lea    0x20(%rsp),%rdi
+    2ac4:	mov    %rbx,0x8(%rsp)
+    2ac9:	rep stos %eax,%es:(%rdi)
+    2acb:	mov    0x10(%rdx),%rax
+    2acf:	mov    %rdx,%rdi
+    2ad2:	mov    %r11,0x10(%rsp)
+    2ad7:	mov    %rdx,0x18(%rsp)
+    2adc:	mov    %rax,(%rsp)
+    2ae0:	mov    %rsi,%rax
+    2ae3:	sub    (%rdx),%rax
+    2ae6:	shr    $0xc,%rax
+    2aea:	add    0x50(%rdx),%rax
+    2aee:	mov    %rsi,0x30(%rsp)
+    2af3:	mov    %r8,0x38(%rsp)
+    2af8:	mov    %rax,0x40(%rsp)
+    2afd:	call   0 <__linear_anon_page_index>
+    2b02:	mov    %rax,0x48(%rsp)
+    2b07:	mov    0x20(%r10),%rax
+    2b0b:	mov    %rsp,%rdi
+    2b0e:	mov    %r9,0x68(%rsp)
+    2b13:	mov    %rax,0x50(%rsp)
+    2b18:	mov    0x58(%r10),%rax
+    2b1c:	mov    %rax,0x58(%rsp)
+    2b21:	mov    0x40(%r10),%rax
+    2b25:	mov    %rax,0x60(%rsp)
+    2b2a:	call   1350 <vma_modify>
+    2b2f:	add    $0x90,%rsp
+    2b36:	pop    %rbx
+    2b37:	ret
+    2b38:	nopl   0x0(%rax,%rax,1)
+
+0000000000002b40 <vma_modify_flags_uffd>:
+    2b40:	endbr64
+    2b44:	push   %rbx
+    2b45:	xor    %eax,%eax
+    2b47:	mov    %rdi,%rbx
+    2b4a:	mov    %rsi,%r11
+    2b4d:	mov    %rcx,%rsi
+    2b50:	mov    $0x1c,%ecx
+    2b55:	mov    %rdx,%r10
+    2b58:	sub    $0x90,%rsp
+    2b5f:	lea    0x20(%rsp),%rdi
+    2b64:	mov    %rbx,0x8(%rsp)
+    2b69:	rep stos %eax,%es:(%rdi)
+    2b6b:	mov    0x10(%rdx),%rax
+    2b6f:	mov    %rdx,%rdi
+    2b72:	mov    %r11,0x10(%rsp)
+    2b77:	mov    %rdx,0x18(%rsp)
+    2b7c:	mov    %rax,(%rsp)
+    2b80:	mov    %rsi,%rax
+    2b83:	sub    (%rdx),%rax
+    2b86:	shr    $0xc,%rax
+    2b8a:	add    0x50(%rdx),%rax
+    2b8e:	mov    %rsi,0x30(%rsp)
+    2b93:	mov    %r8,0x38(%rsp)
+    2b98:	mov    %rax,0x40(%rsp)
+    2b9d:	call   0 <__linear_anon_page_index>
+    2ba2:	cmpb   $0x0,0xa0(%rsp)
+    2baa:	mov    %rax,0x48(%rsp)
+    2baf:	mov    0x58(%r10),%rax
+    2bb3:	mov    %rax,0x58(%rsp)
+    2bb8:	mov    0x40(%r10),%rax
+    2bbc:	mov    %rax,0x60(%rsp)
+    2bc1:	mov    (%r9),%rax
+    2bc4:	mov    %rax,0x50(%rsp)
+    2bc9:	je     2bd3 <vma_modify_flags_uffd+0x93>
+    2bcb:	orb    $0x2,0x88(%rsp)
+    2bd3:	mov    %rsp,%rdi
+    2bd6:	call   1350 <vma_modify>
+    2bdb:	add    $0x90,%rsp
+    2be2:	pop    %rbx
+    2be3:	ret
+    2be4:	data16 cs nopw 0x0(%rax,%rax,1)
+    2bef:	nop
+
+0000000000002bf0 <vma_merge_extend>:
+    2bf0:	endbr64
+    2bf4:	push   %rbp
+    2bf5:	mov    %rdx,%r9
+    2bf8:	xor    %edx,%edx
+    2bfa:	mov    %rdi,%r8
+    2bfd:	movabs $0x1c00000012,%rax
+    2c07:	push   %rbx
+    2c08:	mov    %rsi,%rbx
+    2c0b:	sub    $0xa0,%rsp
+    2c12:	mov    %rax,0x8(%rsp)
+    2c17:	mov    %rdx,0x10(%rsp)
+    2c1c:	btsq   $0xa,0x10(%rsp)
+    2c23:	movslq 0x8(%rsp),%rax
+    2c28:	bts    %rax,0x10(%rsp)
+    2c2e:	movslq 0xc(%rsp),%rax
+    2c33:	bts    %rax,0x10(%rsp)
+    2c39:	mov    0x20(%rsi),%r11
+    2c3d:	mov    (%rsi),%rbp
+    2c40:	mov    0x8(%rsi),%rdx
+    2c44:	mov    %r11,%rax
+    2c47:	and    0x10(%rsp),%rax
+    2c4c:	jne    2c56 <vma_merge_extend+0x66>
+    2c4e:	mov    %rdx,%rsi
+    2c51:	mov    $0x1,%r10b
+    2c54:	jmp    2c5c <vma_merge_extend+0x6c>
+    2c56:	mov    %rbp,%rsi
+    2c59:	xor    %r10d,%r10d
+    2c5c:	xor    %eax,%eax
+    2c5e:	lea    0x30(%rsp),%rdi
+    2c63:	mov    $0x1c,%ecx
+    2c68:	add    %r9,%rdx
+    2c6b:	rep stos %eax,%es:(%rdi)
+    2c6d:	mov    0x10(%rbx),%rax
+    2c71:	mov    %rbx,%rdi
+    2c74:	mov    %r8,0x18(%rsp)
+    2c79:	mov    %rbx,0x20(%rsp)
+    2c7e:	mov    %rax,0x10(%rsp)
+    2c83:	mov    %rsi,%rax
+    2c86:	sub    %rbp,%rax
+    2c89:	mov    %rsi,0x40(%rsp)
+    2c8e:	shr    $0xc,%rax
+    2c92:	add    0x50(%rbx),%rax
+    2c96:	mov    %rdx,0x48(%rsp)
+    2c9b:	mov    %rax,0x50(%rsp)
+    2ca0:	call   0 <__linear_anon_page_index>
+    2ca5:	mov    %rax,0x58(%rsp)
+    2caa:	mov    0x58(%rbx),%rax
+    2cae:	lea    0x10(%rsp),%rbp
+    2cb3:	mov    %r11,0x60(%rsp)
+    2cb8:	mov    %rax,0x68(%rsp)
+    2cbd:	mov    0x40(%rbx),%rax
+    2cc1:	mov    %rax,0x70(%rsp)
+    2cc6:	xor    %eax,%eax
+    2cc8:	test   %r10b,%r10b
+    2ccb:	mov    %rax,0x28(%rsp)
+    2cd0:	je     2cee <vma_merge_extend+0xfe>
+    2cd2:	mov    %r8,%rdi
+    2cd5:	xor    %esi,%esi
+    2cd7:	call   4f0 <vma_iter_next_rewind>
+    2cdc:	mov    %rbp,%rdi
+    2cdf:	mov    %rax,0x30(%rsp)
+    2ce4:	call   2ce9 <vma_merge_extend+0xf9>
+			2ce5: R_X86_64_PLT32	vma_merge_new_range-0x4
+    2ce9:	mov    %rax,%rbx
+    2cec:	jmp    2d09 <vma_merge_extend+0x119>
+    2cee:	mov    %r8,%rdi
+    2cf1:	call   4e0 <vma_prev>
+    2cf6:	mov    %rbp,%rdi
+    2cf9:	mov    %rbx,0x38(%rsp)
+    2cfe:	call   2d03 <vma_merge_extend+0x113>
+			2cff: R_X86_64_PLT32	vma_expand-0x4
+    2d03:	test   %eax,%eax
+    2d05:	je     2d09 <vma_merge_extend+0x119>
+    2d07:	xor    %ebx,%ebx
+    2d09:	add    $0xa0,%rsp
+    2d10:	mov    %rbx,%rax
+    2d13:	pop    %rbx
+    2d14:	pop    %rbp
+    2d15:	ret
+    2d16:	cs nopw 0x0(%rax,%rax,1)
+
+0000000000002d20 <unlink_file_vma_batch_init>:
+    2d20:	endbr64
+    2d24:	xor    %eax,%eax
+    2d26:	mov    %eax,(%rdi)
+    2d28:	ret
+    2d29:	nopl   0x0(%rax)
+
+0000000000002d30 <unlink_file_vma_batch_add>:
+    2d30:	endbr64
+    2d34:	mov    0x58(%rsi),%rdx
+    2d38:	test   %rdx,%rdx
+    2d3b:	je     2d74 <unlink_file_vma_batch_add+0x44>
+    2d3d:	push   %rbp
+    2d3e:	mov    %rsi,%rbp
+    2d41:	push   %rbx
+    2d42:	mov    (%rdi),%eax
+    2d44:	mov    %rdi,%rbx
+    2d47:	test   %eax,%eax
+    2d49:	jle    2d62 <unlink_file_vma_batch_add+0x32>
+    2d4b:	mov    0x8(%rdi),%rcx
+    2d4f:	cmp    %rdx,0x58(%rcx)
+    2d53:	jne    2d5a <unlink_file_vma_batch_add+0x2a>
+    2d55:	cmp    $0x8,%eax
+    2d58:	jne    2d62 <unlink_file_vma_batch_add+0x32>
+    2d5a:	mov    %rbx,%rdi
+    2d5d:	call   480 <unlink_file_vma_batch_process>
+    2d62:	movslq (%rbx),%rdx
+    2d65:	mov    %rdx,%rax
+    2d68:	mov    %rbp,0x8(%rbx,%rdx,8)
+    2d6d:	inc    %eax
+    2d6f:	mov    %eax,(%rbx)
+    2d71:	pop    %rbx
+    2d72:	pop    %rbp
+    2d73:	ret
+    2d74:	ret
+    2d75:	data16 cs nopw 0x0(%rax,%rax,1)
+
+0000000000002d80 <unlink_file_vma_batch_final>:
+    2d80:	endbr64
+    2d84:	cmpl   $0x0,(%rdi)
+    2d87:	jle    2d8e <unlink_file_vma_batch_final+0xe>
+    2d89:	jmp    480 <unlink_file_vma_batch_process>
+    2d8e:	ret
+    2d8f:	nop
+
+0000000000002d90 <copy_vma>:
+    2d90:	endbr64
+    2d94:	push   %r15
+    2d96:	xor    %r15d,%r15d
+    2d99:	push   %r14
+    2d9b:	push   %r13
+    2d9d:	push   %r12
+    2d9f:	mov    %rcx,%r12
+    2da2:	mov    $0x12,%ecx
+    2da7:	push   %rbp
+    2da8:	mov    %r8,%rbp
+    2dab:	push   %rbx
+    2dac:	mov    %rsi,%rbx
+    2daf:	lea    (%rbx,%rdx,1),%r13
+    2db3:	sub    $0x110,%rsp
+    2dba:	mov    (%rdi),%r14
+    2dbd:	mov    0x148(%rsp),%eax
+    2dc4:	mov    %rdi,0x10(%rsp)
+    2dc9:	lea    0x38(%rsp),%rdi
+    2dce:	mov    %r9,0x18(%rsp)
+    2dd3:	mov    %eax,0x24(%rsp)
+    2dd7:	mov    (%r14),%rax
+    2dda:	mov    %rbx,0x30(%rsp)
+    2ddf:	mov    %rax,0x8(%rsp)
+    2de4:	mov    0x10(%r14),%rax
+    2de8:	mov    %rax,(%rsp)
+    2dec:	mov    (%rsp),%rsi
+    2df0:	xor    %eax,%eax
+    2df2:	rep stos %eax,%es:(%rdi)
+    2df4:	lea    0x80(%rsp),%rdi
+    2dfc:	movl   $0x1,0x70(%rsp)
+    2e04:	lea    0x40(%rsi),%rcx
+    2e08:	mov    %rbx,%rsi
+    2e0b:	mov    %rcx,0x28(%rsp)
+    2e10:	mov    $0x24,%ecx
+    2e15:	rep stos %eax,%es:(%rdi)
+    2e17:	mov    %r14,%rdi
+    2e1a:	mov    0x10(%r14),%rax
+    2e1e:	mov    %rax,0x80(%rsp)
+    2e26:	lea    0x28(%rsp),%rax
+    2e2b:	mov    %rax,0x88(%rsp)
+    2e33:	mov    %rbx,%rax
+    2e36:	mov    %r14,0x98(%rsp)
+    2e3e:	mov    %rbx,0xb0(%rsp)
+    2e46:	mov    %r13,0xb8(%rsp)
+    2e4e:	sub    (%r14),%rax
+    2e51:	shr    $0xc,%rax
+    2e55:	add    0x50(%r14),%rax
+    2e59:	mov    %rax,0xc0(%rsp)
+    2e61:	call   0 <__linear_anon_page_index>
+    2e66:	mov    %rax,0xc8(%rsp)
+    2e6e:	mov    0x20(%r14),%rax
+    2e72:	mov    %rax,0xd0(%rsp)
+    2e7a:	mov    0x58(%r14),%rax
+    2e7e:	mov    %rax,0xd8(%rsp)
+    2e86:	mov    0x40(%r14),%rax
+    2e8a:	mov    %rax,0xe0(%rsp)
+    2e92:	test   %rax,%rax
+    2e95:	jne    2eab <copy_vma+0x11b>
+    2e97:	mov    %rbx,%rbp
+    2e9a:	shr    $0xc,%rbp
+    2e9e:	cmpq   $0x0,0x48(%r14)
+    2ea3:	jne    2eab <copy_vma+0x11b>
+    2ea5:	mov    %rbp,%r12
+    2ea8:	mov    $0x1,%r15b
+    2eab:	cmpq   $0x0,0x58(%r14)
+    2eb0:	je     2eba <copy_vma+0x12a>
+    2eb2:	orb    $0x4,0x108(%rsp)
+    2eba:	mov    (%rsp),%rdi
+    2ebe:	lea    0x90(%rsp),%rdx
+    2ec6:	mov    %rbx,%rsi
+    2ec9:	call   2ece <copy_vma+0x13e>
+			2eca: R_X86_64_PLT32	find_vma_prev-0x4
+    2ece:	test   %rax,%rax
+    2ed1:	je     2edc <copy_vma+0x14c>
+    2ed3:	cmp    %r13,(%rax)
+    2ed6:	jb     3050 <copy_vma+0x2c0>
+    2edc:	xor    %esi,%esi
+    2ede:	lea    0x28(%rsp),%rdi
+    2ee3:	mov    %r12,0xc0(%rsp)
+    2eeb:	mov    %rbp,0xc8(%rsp)
+    2ef3:	call   4f0 <vma_iter_next_rewind>
+    2ef8:	mov    %rax,0xa0(%rsp)
+    2f00:	test   %r15b,%r15b
+    2f03:	je     2f2f <copy_vma+0x19f>
+    2f05:	cmpb   $0x0,0x24(%rsp)
+    2f0a:	je     2f2f <copy_vma+0x19f>
+    2f0c:	cmp    %r14,0x90(%rsp)
+    2f14:	jne    2f20 <copy_vma+0x190>
+    2f16:	xor    %ecx,%ecx
+    2f18:	mov    %rcx,0x90(%rsp)
+    2f20:	cmp    %r14,%rax
+    2f23:	jne    2f2f <copy_vma+0x19f>
+    2f25:	xor    %edx,%edx
+    2f27:	mov    %rdx,0xa0(%rsp)
+    2f2f:	mov    0x98(%rsp),%rax
+    2f37:	lea    0x80(%rsp),%rdi
+    2f3f:	mov    %rax,0x100(%rsp)
+    2f47:	xor    %eax,%eax
+    2f49:	mov    %rax,0x98(%rsp)
+    2f51:	call   2f56 <copy_vma+0x1c6>
+			2f52: R_X86_64_PLT32	vma_merge_new_range-0x4
+    2f56:	mov    %rax,%r15
+    2f59:	test   %rax,%rax
+    2f5c:	je     2f8e <copy_vma+0x1fe>
+    2f5e:	mov    0x8(%rsp),%rax
+    2f63:	cmp    %rax,(%r15)
+    2f66:	jae    2f79 <copy_vma+0x1e9>
+    2f68:	cmp    0x8(%r15),%rax
+    2f6c:	jae    2f79 <copy_vma+0x1e9>
+    2f6e:	mov    0x10(%rsp),%rax
+    2f73:	mov    %r15,%r14
+    2f76:	mov    %r15,(%rax)
+    2f79:	mov    0x50(%r15),%rax
+    2f7d:	cmp    %rax,0x50(%r14)
+    2f81:	mov    0x18(%rsp),%rax
+    2f86:	setae  (%rax)
+    2f89:	jmp    3053 <copy_vma+0x2c3>
+    2f8e:	mov    %r14,%rdi
+    2f91:	call   2f96 <copy_vma+0x206>
+			2f92: R_X86_64_PLT32	vm_area_dup-0x4
+    2f96:	mov    %rax,%r15
+    2f99:	test   %rax,%rax
+    2f9c:	je     3050 <copy_vma+0x2c0>
+    2fa2:	mov    %rbx,(%rax)
+    2fa5:	mov    $0x2,%edx
+    2faa:	mov    %r14,%rsi
+    2fad:	mov    %r15,%rdi
+    2fb0:	mov    %r13,0x8(%rax)
+    2fb4:	mov    0x80(%r15),%eax
+    2fbb:	mov    0x80(%r15),%eax
+    2fc2:	mov    %rbp,%rax
+    2fc5:	mov    %r12,0x50(%r15)
+    2fc9:	shr    $0x20,%rax
+    2fcd:	mov    %ebp,0x2c(%r15)
+    2fd1:	mov    %eax,0x84(%r15)
+    2fd8:	call   2fdd <copy_vma+0x24d>
+			2fd9: R_X86_64_PLT32	anon_vma_clone-0x4
+    2fdd:	test   %eax,%eax
+    2fdf:	jne    3048 <copy_vma+0x2b8>
+    2fe1:	mov    0x58(%r15),%rax
+    2fe5:	test   %rax,%rax
+    2fe8:	je     2ff8 <copy_vma+0x268>
+    2fea:	mov    $0x1,%edx
+    2fef:	lock xadd %rdx,0x98(%rax)
+    2ff8:	mov    0x48(%r15),%rax
+    2ffc:	test   %rax,%rax
+    2fff:	je     300e <copy_vma+0x27e>
+    3001:	mov    (%rax),%rax
+    3004:	test   %rax,%rax
+    3007:	je     300e <copy_vma+0x27e>
+    3009:	mov    %r15,%rdi
+    300c:	call   *%rax
+    300e:	mov    (%rsp),%rdi
+    3012:	mov    %r15,%rsi
+    3015:	call   910 <vma_link>
+    301a:	test   %eax,%eax
+    301c:	je     3036 <copy_vma+0x2a6>
+    301e:	mov    %r15,%rdi
+    3021:	call   60 <vma_close>
+    3026:	mov    0x58(%r15),%rdi
+    302a:	test   %rdi,%rdi
+    302d:	je     3040 <copy_vma+0x2b0>
+    302f:	call   3034 <copy_vma+0x2a4>
+			3030: R_X86_64_PLT32	fput-0x4
+    3034:	jmp    3040 <copy_vma+0x2b0>
+    3036:	mov    0x18(%rsp),%rax
+    303b:	movb   $0x0,(%rax)
+    303e:	jmp    3053 <copy_vma+0x2c3>
+    3040:	mov    %r15,%rdi
+    3043:	call   3048 <copy_vma+0x2b8>
+			3044: R_X86_64_PLT32	unlink_anon_vmas-0x4
+    3048:	mov    %r15,%rdi
+    304b:	call   3050 <copy_vma+0x2c0>
+			304c: R_X86_64_PLT32	vm_area_free-0x4
+    3050:	xor    %r15d,%r15d
+    3053:	add    $0x110,%rsp
+    305a:	mov    %r15,%rax
+    305d:	pop    %rbx
+    305e:	pop    %rbp
+    305f:	pop    %r12
+    3061:	pop    %r13
+    3063:	pop    %r14
+    3065:	pop    %r15
+    3067:	ret
+    3068:	nopl   0x0(%rax,%rax,1)
+
+0000000000003070 <find_mergeable_anon_vma>:
+    3070:	endbr64
+    3074:	push   %rbp
+    3075:	xor    %eax,%eax
+    3077:	mov    $0x12,%ecx
+    307c:	push   %rbx
+    307d:	mov    %rdi,%rbx
+    3080:	sub    $0x58,%rsp
+    3084:	lea    0x10(%rsp),%rdi
+    3089:	mov    %rsp,%rbp
+    308c:	rep stos %eax,%es:(%rdi)
+    308e:	mov    0x10(%rbx),%rax
+    3092:	mov    %rsp,%rdi
+    3095:	movl   $0x1,0x48(%rsp)
+    309d:	add    $0x40,%rax
+    30a1:	mov    %rax,(%rsp)
+    30a5:	mov    0x8(%rbx),%rax
+    30a9:	mov    %rax,0x8(%rsp)
+    30ae:	call   30b3 <find_mergeable_anon_vma+0x43>
+			30af: R_X86_64_PLT32	mas_walk-0x4
+    30b3:	test   %rax,%rax
+    30b6:	jne    30dd <find_mergeable_anon_vma+0x6d>
+    30b8:	mov    %rbp,%rdi
+    30bb:	call   4e0 <vma_prev>
+    30c0:	mov    %rbp,%rdi
+    30c3:	call   4e0 <vma_prev>
+    30c8:	test   %rax,%rax
+    30cb:	je     30f0 <find_mergeable_anon_vma+0x80>
+    30cd:	mov    %rbx,%rdx
+    30d0:	mov    %rax,%rsi
+    30d3:	mov    %rax,%rdi
+    30d6:	call   750 <reusable_anon_vma>
+    30db:	jmp    30f0 <find_mergeable_anon_vma+0x80>
+    30dd:	mov    %rax,%rdi
+    30e0:	mov    %rax,%rdx
+    30e3:	mov    %rbx,%rsi
+    30e6:	call   750 <reusable_anon_vma>
+    30eb:	test   %rax,%rax
+    30ee:	je     30b8 <find_mergeable_anon_vma+0x48>
+    30f0:	add    $0x58,%rsp
+    30f4:	pop    %rbx
+    30f5:	pop    %rbp
+    30f6:	ret
+    30f7:	nopw   0x0(%rax,%rax,1)
+
+0000000000003100 <vma_needs_dirty_tracking>:
+    3100:	endbr64
+    3104:	call   250 <vma_is_shared_writable>
+    3109:	test   %al,%al
+    310b:	je     3129 <vma_needs_dirty_tracking+0x29>
+    310d:	mov    0x48(%rdi),%rdx
+    3111:	test   %rdx,%rdx
+    3114:	je     3124 <vma_needs_dirty_tracking+0x24>
+    3116:	cmpq   $0x0,0x50(%rdx)
+    311b:	jne    3129 <vma_needs_dirty_tracking+0x29>
+    311d:	cmpq   $0x0,0x58(%rdx)
+    3122:	jne    3129 <vma_needs_dirty_tracking+0x29>
+    3124:	jmp    670 <vma_fs_can_writeback>
+    3129:	ret
+    312a:	nopw   0x0(%rax,%rax,1)
+
+0000000000003130 <vma_wants_writenotify>:
+    3130:	endbr64
+    3134:	push   %rbp
+    3135:	push   %rbx
+    3136:	mov    %rdi,%rbx
+    3139:	call   250 <vma_is_shared_writable>
+    313e:	test   %al,%al
+    3140:	jne    3146 <vma_wants_writenotify+0x16>
+    3142:	xor    %eax,%eax
+    3144:	jmp    3195 <vma_wants_writenotify+0x65>
+    3146:	mov    0x48(%rdi),%rdx
+    314a:	mov    %rsi,%rbp
+    314d:	test   %rdx,%rdx
+    3150:	je     3160 <vma_wants_writenotify+0x30>
+    3152:	cmpq   $0x0,0x50(%rdx)
+    3157:	jne    3195 <vma_wants_writenotify+0x65>
+    3159:	cmpq   $0x0,0x58(%rdx)
+    315e:	jne    3195 <vma_wants_writenotify+0x65>
+    3160:	mov    0x20(%rbx),%rdi
+    3164:	call   3169 <vma_wants_writenotify+0x39>
+			3165: R_X86_64_PLT32	vm_get_page_prot-0x4
+    3169:	movabs $0xfbf0000000000d07,%rdx
+    3173:	and    %rdx,%rax
+    3176:	movabs $0x40ffffffffff2f8,%rdx
+    3180:	and    %rbp,%rdx
+    3183:	or     %rdx,%rax
+    3186:	cmp    %rax,%rbp
+    3189:	jne    3142 <vma_wants_writenotify+0x12>
+    318b:	mov    %rbx,%rdi
+    318e:	pop    %rbx
+    318f:	pop    %rbp
+    3190:	jmp    670 <vma_fs_can_writeback>
+    3195:	pop    %rbx
+    3196:	pop    %rbp
+    3197:	ret
+    3198:	nopl   0x0(%rax,%rax,1)
+
+00000000000031a0 <mm_drop_all_locks>:
+    31a0:	endbr64
+    31a4:	push   %r13
+    31a6:	mov    %rdi,%rdx
+    31a9:	xor    %eax,%eax
+    31ab:	mov    $0x14,%ecx
+    31b0:	push   %r12
+    31b2:	push   %rbp
+    31b3:	push   %rbx
+    31b4:	sub    $0x58,%rsp
+    31b8:	lea    0x8(%rsp),%rdi
+    31bd:	rep stos %eax,%es:(%rdi)
+    31bf:	lea    0x40(%rdx),%rax
+    31c3:	mov    $0x0,%rdi
+			31c6: R_X86_64_32S	.bss
+    31ca:	movl   $0x1,0x48(%rsp)
+    31d2:	mov    %rax,(%rsp)
+    31d6:	mov    0x90(%rdx),%rax
+    31dd:	call   31e2 <mm_drop_all_locks+0x42>
+			31de: R_X86_64_PLT32	mutex_is_locked-0x4
+    31e2:	mov    %rsp,%r12
+    31e5:	test   %al,%al
+    31e7:	jne    31fb <mm_drop_all_locks+0x5b>
+    31e9:	ud2
+    31eb:	cmpq   $0x0,0x40(%rbp)
+    31f0:	jne    320d <mm_drop_all_locks+0x6d>
+    31f2:	mov    0x58(%rbp),%rax
+    31f6:	test   %rax,%rax
+    31f9:	jne    3252 <mm_drop_all_locks+0xb2>
+    31fb:	mov    %r12,%rdi
+    31fe:	call   4d0 <vma_next>
+    3203:	mov    %rax,%rbp
+    3206:	test   %rax,%rax
+    3209:	jne    31eb <mm_drop_all_locks+0x4b>
+    320b:	jmp    3277 <mm_drop_all_locks+0xd7>
+    320d:	mov    0x30(%rbp),%rax
+    3211:	lea    0x30(%rbp),%r13
+    3215:	lea    -0x10(%rax),%rbx
+    3219:	lea    0x10(%rbx),%rax
+    321d:	cmp    %rax,%r13
+    3220:	je     31f2 <mm_drop_all_locks+0x52>
+    3222:	mov    0x8(%rbx),%rax
+    3226:	mov    (%rax),%rdx
+    3229:	mov    0x48(%rdx),%rcx
+    322d:	and    $0x1,%cl
+    3230:	je     3248 <mm_drop_all_locks+0xa8>
+    3232:	btrq   $0x0,0x48(%rdx)
+    3238:	jb     323c <mm_drop_all_locks+0x9c>
+    323a:	ud2
+    323c:	mov    (%rax),%rdi
+    323f:	add    $0x8,%rdi
+    3243:	call   3248 <mm_drop_all_locks+0xa8>
+			3244: R_X86_64_PLT32	up_write-0x4
+    3248:	mov    0x10(%rbx),%rbx
+    324c:	sub    $0x10,%rbx
+    3250:	jmp    3219 <mm_drop_all_locks+0x79>
+    3252:	mov    0x10(%rax),%rbx
+    3256:	test   %rbx,%rbx
+    3259:	je     31fb <mm_drop_all_locks+0x5b>
+    325b:	mov    0x68(%rbx),%rax
+    325f:	test   $0x4,%al
+    3261:	je     31fb <mm_drop_all_locks+0x5b>
+    3263:	lea    0x78(%rbx),%rdi
+    3267:	call   326c <mm_drop_all_locks+0xcc>
+			3268: R_X86_64_PLT32	up_write-0x4
+    326c:	lock btrq $0x2,0x68(%rbx)
+    3273:	jb     31fb <mm_drop_all_locks+0x5b>
+    3275:	ud2
+    3277:	mov    $0x0,%rdi
+			327a: R_X86_64_32S	.bss
+    327e:	call   3283 <mm_drop_all_locks+0xe3>
+			327f: R_X86_64_PLT32	mutex_unlock-0x4
+    3283:	add    $0x58,%rsp
+    3287:	pop    %rbx
+    3288:	pop    %rbp
+    3289:	pop    %r12
+    328b:	pop    %r13
+    328d:	ret
+    328e:	xchg   %ax,%ax
+
+0000000000003290 <mm_take_all_locks>:
+    3290:	endbr64
+    3294:	push   %r14
+    3296:	xor    %eax,%eax
+    3298:	mov    $0x14,%ecx
+    329d:	push   %r13
+    329f:	push   %r12
+    32a1:	mov    %rdi,%r12
+    32a4:	push   %rbp
+    32a5:	lea    0x40(%r12),%rbp
+    32aa:	push   %rbx
+    32ab:	sub    $0x58,%rsp
+    32af:	lea    0x8(%rsp),%rdi
+    32b4:	mov    %rbp,(%rsp)
+    32b8:	rep stos %eax,%es:(%rdi)
+    32ba:	mov    $0x0,%rdi
+			32bd: R_X86_64_32S	.bss
+    32c1:	movl   $0x1,0x48(%rsp)
+    32c9:	mov    0x90(%r12),%rax
+    32d1:	call   32d6 <mm_take_all_locks+0x46>
+			32d2: R_X86_64_PLT32	mutex_lock-0x4
+    32d6:	mov    %rsp,%r13
+    32d9:	mov    %r13,%rdi
+    32dc:	call   4d0 <vma_next>
+    32e1:	mov    %rax,%rcx
+    32e4:	test   %rax,%rax
+    32e7:	je     3308 <mm_take_all_locks+0x78>
+    32e9:	mov    %gs:0x0(%rip),%rdi        # 32f1 <mm_take_all_locks+0x61>
+			32ed: R_X86_64_PC32	const_current_task-0x4
+    32f1:	call   1d0 <signal_pending>
+    32f6:	test   %eax,%eax
+    32f8:	jne    347a <mm_take_all_locks+0x1ea>
+    32fe:	mov    %rcx,%rdi
+    3301:	call   600 <vma_start_write>
+    3306:	jmp    32d9 <mm_take_all_locks+0x49>
+    3308:	lea    0x18(%rsp),%rbx
+    330d:	mov    $0x10,%ecx
+    3312:	xor    %eax,%eax
+    3314:	mov    %rbp,(%rsp)
+    3318:	mov    %rbx,%rdi
+    331b:	rep stos %eax,%es:(%rdi)
+    331d:	xor    %ecx,%ecx
+    331f:	movl   $0x1,0x48(%rsp)
+    3327:	mov    %rcx,0x10(%rsp)
+    332c:	mov    %rcx,0x8(%rsp)
+    3331:	movq   $0xffffffffffffffff,0x28(%rsp)
+    333a:	mov    %r13,%rdi
+    333d:	call   4d0 <vma_next>
+    3342:	test   %rax,%rax
+    3345:	je     335d <mm_take_all_locks+0xcd>
+    3347:	mov    %gs:0x0(%rip),%rdi        # 334f <mm_take_all_locks+0xbf>
+			334b: R_X86_64_PC32	const_current_task-0x4
+    334f:	call   1d0 <signal_pending>
+    3354:	test   %eax,%eax
+    3356:	je     333a <mm_take_all_locks+0xaa>
+    3358:	jmp    347a <mm_take_all_locks+0x1ea>
+    335d:	xor    %edx,%edx
+    335f:	mov    $0x10,%ecx
+    3364:	mov    %rbx,%rdi
+    3367:	mov    %rbp,(%rsp)
+    336b:	rep stos %eax,%es:(%rdi)
+    336d:	mov    %rdx,0x10(%rsp)
+    3372:	mov    %rdx,0x8(%rsp)
+    3377:	movq   $0xffffffffffffffff,0x28(%rsp)
+    3380:	movl   $0x1,0x48(%rsp)
+    3388:	mov    %r13,%rdi
+    338b:	call   4d0 <vma_next>
+    3390:	mov    %rax,%rcx
+    3393:	test   %rax,%rax
+    3396:	je     33dd <mm_take_all_locks+0x14d>
+    3398:	mov    %gs:0x0(%rip),%rdi        # 33a0 <mm_take_all_locks+0x110>
+			339c: R_X86_64_PC32	const_current_task-0x4
+    33a0:	call   1d0 <signal_pending>
+    33a5:	test   %eax,%eax
+    33a7:	jne    347a <mm_take_all_locks+0x1ea>
+    33ad:	mov    0x58(%rcx),%rax
+    33b1:	test   %rax,%rax
+    33b4:	je     3388 <mm_take_all_locks+0xf8>
+    33b6:	mov    0x10(%rax),%rdi
+    33ba:	test   %rdi,%rdi
+    33bd:	je     3388 <mm_take_all_locks+0xf8>
+    33bf:	mov    0x68(%rdi),%rax
+    33c3:	test   $0x4,%al
+    33c5:	jne    3388 <mm_take_all_locks+0xf8>
+    33c7:	lock btsq $0x2,0x68(%rdi)
+    33ce:	jae    33d2 <mm_take_all_locks+0x142>
+    33d0:	ud2
+    33d2:	add    $0x78,%rdi
+    33d6:	call   33db <mm_take_all_locks+0x14b>
+			33d7: R_X86_64_PLT32	down_write-0x4
+    33db:	jmp    3388 <mm_take_all_locks+0xf8>
+    33dd:	xor    %eax,%eax
+    33df:	mov    $0x10,%ecx
+    33e4:	mov    %rbx,%rdi
+    33e7:	mov    %rbp,(%rsp)
+    33eb:	rep stos %eax,%es:(%rdi)
+    33ed:	xor    %eax,%eax
+    33ef:	movl   $0x1,0x48(%rsp)
+    33f7:	mov    %rax,0x10(%rsp)
+    33fc:	mov    %rax,0x8(%rsp)
+    3401:	movq   $0xffffffffffffffff,0x28(%rsp)
+    340a:	mov    %r13,%rdi
+    340d:	call   4d0 <vma_next>
+    3412:	mov    %rax,%rbx
+    3415:	test   %rax,%rax
+    3418:	je     3476 <mm_take_all_locks+0x1e6>
+    341a:	mov    %gs:0x0(%rip),%rdi        # 3422 <mm_take_all_locks+0x192>
+			341e: R_X86_64_PC32	const_current_task-0x4
+    3422:	call   1d0 <signal_pending>
+    3427:	test   %eax,%eax
+    3429:	jne    347a <mm_take_all_locks+0x1ea>
+    342b:	cmpq   $0x0,0x40(%rbx)
+    3430:	je     340a <mm_take_all_locks+0x17a>
+    3432:	mov    0x30(%rbx),%rax
+    3436:	add    $0x30,%rbx
+    343a:	lea    -0x10(%rax),%rbp
+    343e:	lea    0x10(%rbp),%rax
+    3442:	cmp    %rax,%rbx
+    3445:	je     340a <mm_take_all_locks+0x17a>
+    3447:	mov    0x8(%rbp),%r14
+    344b:	mov    (%r14),%rdi
+    344e:	mov    0x48(%rdi),%rax
+    3452:	test   $0x1,%al
+    3454:	jne    346c <mm_take_all_locks+0x1dc>
+    3456:	add    $0x8,%rdi
+    345a:	call   345f <mm_take_all_locks+0x1cf>
+			345b: R_X86_64_PLT32	down_write-0x4
+    345f:	mov    (%r14),%rax
+    3462:	btsq   $0x0,0x48(%rax)
+    3468:	jae    346c <mm_take_all_locks+0x1dc>
+    346a:	ud2
+    346c:	mov    0x10(%rbp),%rbp
+    3470:	sub    $0x10,%rbp
+    3474:	jmp    343e <mm_take_all_locks+0x1ae>
+    3476:	xor    %eax,%eax
+    3478:	jmp    3487 <mm_take_all_locks+0x1f7>
+    347a:	mov    %r12,%rdi
+    347d:	call   3482 <mm_take_all_locks+0x1f2>
+			347e: R_X86_64_PLT32	mm_drop_all_locks-0x4
+    3482:	mov    $0xfffffffc,%eax
+    3487:	add    $0x58,%rsp
+    348b:	pop    %rbx
+    348c:	pop    %rbp
+    348d:	pop    %r12
+    348f:	pop    %r13
+    3491:	pop    %r14
+    3493:	ret
+    3494:	data16 cs nopw 0x0(%rax,%rax,1)
+    349f:	nop
+
+00000000000034a0 <mmap_region>:
+    34a0:	endbr64
+    34a4:	push   %rbp
+    34a5:	push   %rbx
+    34a6:	mov    %rdi,%rbx
+    34a9:	push   %r10
+    34ab:	mov    %gs:0x0(%rip),%rax        # 34b3 <mmap_region+0x13>
+			34af: R_X86_64_PC32	const_current_task-0x4
+    34b3:	mov    %rdx,%r10
+    34b6:	mov    0x3c8(%rax),%rax
+    34bd:	mov    %rcx,(%rsp)
+    34c1:	mov    0x90(%rax),%rdx
+    34c8:	mov    0x428(%rax),%rax
+    34cf:	bt     $0x1c,%eax
+    34d3:	jae    34f6 <mmap_region+0x56>
+    34d5:	mov    (%rsp),%rax
+    34d9:	test   $0x4,%al
+    34db:	je     34f6 <mmap_region+0x56>
+    34dd:	mov    (%rsp),%rdx
+    34e1:	mov    $0xfffffffffffffff3,%rax
+    34e8:	and    $0x2,%dl
+    34eb:	jne    3546 <mmap_region+0xa6>
+    34ed:	mov    (%rsp),%rdx
+    34f1:	and    $0x4,%dl
+    34f4:	je     3546 <mmap_region+0xa6>
+    34f6:	test   %rbx,%rbx
+    34f9:	jne    34ff <mmap_region+0x5f>
+    34fb:	xor    %ebp,%ebp
+    34fd:	jmp    3524 <mmap_region+0x84>
+    34ff:	mov    %rsp,%rdi
+    3502:	call   1f0 <is_shared_maywrite>
+    3507:	test   %al,%al
+    3509:	je     34fb <mmap_region+0x5b>
+    350b:	mov    0x10(%rbx),%rdx
+    350f:	mov    0x3c(%rdx),%eax
+    3512:	test   %eax,%eax
+    3514:	js     3542 <mmap_region+0xa2>
+    3516:	lea    0x1(%rax),%ecx
+    3519:	lock cmpxchg %ecx,0x3c(%rdx)
+    351e:	sete   %bpl
+    3522:	jne    3512 <mmap_region+0x72>
+    3524:	mov    (%rsp),%rcx
+    3528:	mov    %r10,%rdx
+    352b:	mov    %rbx,%rdi
+    352e:	call   1a00 <__mmap_region>
+    3533:	test   %bpl,%bpl
+    3536:	je     3546 <mmap_region+0xa6>
+    3538:	mov    0x10(%rbx),%rdx
+    353c:	lock decl 0x3c(%rdx)
+    3540:	jmp    3546 <mmap_region+0xa6>
+    3542:	or     $0xffffffffffffffff,%rax
+    3546:	pop    %rdx
+    3547:	pop    %rbx
+    3548:	pop    %rbp
+    3549:	ret
+    354a:	nopw   0x0(%rax,%rax,1)
+
+0000000000003550 <do_brk_flags>:
+    3550:	endbr64
+    3554:	push   %r15
+    3556:	mov    %rdx,%r15
+    3559:	push   %r14
+    355b:	shr    $0xc,%r15
+    355f:	push   %r13
+    3561:	mov    %rsi,%r13
+    3564:	push   %r12
+    3566:	mov    %rdx,%r12
+    3569:	push   %rbp
+    356a:	mov    %rdi,%rbp
+    356d:	push   %rbx
+    356e:	sub    $0xc8,%rsp
+    3575:	mov    %gs:0x0(%rip),%rax        # 357d <do_brk_flags+0x2d>
+			3579: R_X86_64_PC32	const_current_task-0x4
+    357d:	mov    %rcx,0x10(%rsp)
+    3582:	mov    $0x1,%ecx
+    3587:	lea    0x20(%rsp),%r14
+    358c:	mov    0x3c8(%rax),%rbx
+    3593:	mov    0x3fa(%rax),%al
+    3599:	shl    $0x20,%rcx
+    359d:	mov    %r8,0x18(%rsp)
+    35a2:	mov    %rcx,0x20(%rsp)
+    35a7:	xor    %ecx,%ecx
+    35a9:	shr    $0x6,%al
+    35ac:	movl   $0x6,0x34(%rsp)
+    35b4:	and    $0x1,%eax
+    35b7:	mov    %rcx,0x38(%rsp)
+    35bc:	add    %eax,%eax
+    35be:	mov    %eax,0x28(%rsp)
+    35c2:	movabs $0x500000004,%rax
+    35cc:	mov    %rax,0x2c(%rsp)
+    35d1:	lea    0x38(%rsp),%rax
+    35d6:	movslq (%r14),%rdx
+    35d9:	bts    %rdx,0x38(%rsp)
+    35df:	add    $0x4,%r14
+    35e3:	cmp    %rax,%r14
+    35e6:	jne    35d6 <do_brk_flags+0x86>
+    35e8:	xor    %edx,%edx
+    35ea:	mov    0x38(%rsp),%rax
+    35ef:	or     %rax,0x18(%rsp)
+    35f4:	mov    %rdx,0x38(%rsp)
+    35f9:	btsq   $0x14,0x38(%rsp)
+    3600:	mov    0x38(%rsp),%rax
+    3605:	or     0x18(%rsp),%rax
+    360a:	lea    0x18(%rsp),%rsi
+    360f:	mov    %rbx,%rdi
+    3612:	or     0x110(%rbx),%rax
+    3619:	mov    %rax,0x18(%rsp)
+    361e:	mov    0x10(%rsp),%rax
+    3623:	shr    $0xc,%rax
+    3627:	mov    %rax,%rdx
+    362a:	mov    %rax,(%rsp)
+    362e:	call   3633 <do_brk_flags+0xe3>
+			362f: R_X86_64_PLT32	may_expand_vm-0x4
+    3633:	test   %al,%al
+    3635:	je     37f9 <do_brk_flags+0x2a9>
+    363b:	mov    0x0(%rip),%eax        # 3641 <do_brk_flags+0xf1>
+			363d: R_X86_64_PC32	sysctl_max_map_count-0x4
+    3641:	cmp    %eax,0x88(%rbx)
+    3647:	jg     37f9 <do_brk_flags+0x2a9>
+    364d:	mov    (%rsp),%rsi
+    3651:	mov    %rbx,%rdi
+    3654:	call   5d0 <security_vm_enough_memory_mm>
+    3659:	mov    %eax,0xc(%rsp)
+    365d:	test   %eax,%eax
+    365f:	jne    37f9 <do_brk_flags+0x2a9>
+    3665:	test   %r13,%r13
+    3668:	je     36ee <do_brk_flags+0x19e>
+    366e:	cmp    %r12,0x8(%r13)
+    3672:	jne    36e2 <do_brk_flags+0x192>
+    3674:	lea    0x50(%rsp),%rdi
+    3679:	mov    $0x1e,%ecx
+    367e:	rep stos %eax,%es:(%rdi)
+    3680:	mov    0x10(%rsp),%rax
+    3685:	mov    %r14,%rdi
+    3688:	mov    %rbx,0x38(%rsp)
+    368d:	mov    %rbp,0x40(%rsp)
+    3692:	add    %r12,%rax
+    3695:	mov    %r12,0x68(%rsp)
+    369a:	mov    %rax,0x70(%rsp)
+    369f:	mov    0x18(%rsp),%rax
+    36a4:	mov    %r15,0x78(%rsp)
+    36a9:	mov    %r15,0x80(%rsp)
+    36b1:	mov    %rax,0x88(%rsp)
+    36b9:	mov    %r13,0x48(%rsp)
+    36be:	movb   $0x1,0xc0(%rsp)
+    36c6:	call   36cb <do_brk_flags+0x17b>
+			36c7: R_X86_64_PLT32	vma_merge_new_range-0x4
+    36cb:	test   %rax,%rax
+    36ce:	jne    37be <do_brk_flags+0x26e>
+    36d4:	cmpl   $0x1,0xb0(%rsp)
+    36dc:	je     37f0 <do_brk_flags+0x2a0>
+    36e2:	or     $0xffffffffffffffff,%rsi
+    36e6:	mov    %rbp,%rdi
+    36e9:	call   36ee <do_brk_flags+0x19e>
+			36ea: R_X86_64_PLT32	mas_next_range-0x4
+    36ee:	mov    %rbx,%rdi
+    36f1:	call   36f6 <do_brk_flags+0x1a6>
+			36f2: R_X86_64_PLT32	vm_area_alloc-0x4
+    36f6:	mov    %rax,%r13
+    36f9:	test   %rax,%rax
+    36fc:	je     37f0 <do_brk_flags+0x2a0>
+    3702:	xor    %eax,%eax
+    3704:	mov    %r12,0x0(%r13)
+    3708:	mov    0x18(%rsp),%rdi
+    370d:	mov    %rax,0x48(%r13)
+    3711:	mov    0x10(%rsp),%rax
+    3716:	mov    %rdi,0x20(%r13)
+    371a:	add    %r12,%rax
+    371d:	shr    $0x2c,%r12
+    3721:	mov    %r15,0x50(%r13)
+    3725:	mov    %rax,0x8(%r13)
+    3729:	mov    0x80(%r13),%eax
+    3730:	mov    %r12d,0x84(%r13)
+    3737:	mov    0x80(%r13),%eax
+    373e:	mov    %r15d,0x2c(%r13)
+    3742:	call   3747 <do_brk_flags+0x1f7>
+			3743: R_X86_64_PLT32	vm_get_page_prot-0x4
+    3747:	mov    %r13,%rdi
+    374a:	mov    %rax,0x18(%r13)
+    374e:	call   600 <vma_start_write>
+    3753:	cmpl   $0x1,0x48(%rbp)
+    3757:	je     3771 <do_brk_flags+0x221>
+    3759:	mov    0x0(%r13),%rax
+    375d:	cmp    0x8(%rbp),%rax
+    3761:	jb     3769 <do_brk_flags+0x219>
+    3763:	cmp    %rax,0x10(%rbp)
+    3767:	jae    3771 <do_brk_flags+0x221>
+    3769:	mov    %rbp,%rdi
+    376c:	call   3771 <do_brk_flags+0x221>
+			376d: R_X86_64_PLT32	mas_pause-0x4
+    3771:	mov    0x8(%r13),%rax
+    3775:	mov    0x0(%r13),%rdx
+    3779:	mov    %r13,%rsi
+    377c:	mov    %rbp,%rdi
+    377f:	dec    %rax
+    3782:	mov    %rdx,0x8(%rbp)
+    3786:	mov    $0xcc0,%edx
+    378b:	mov    %rax,0x10(%rbp)
+    378f:	call   3794 <do_brk_flags+0x244>
+			3790: R_X86_64_PLT32	mas_store_gfp-0x4
+    3794:	cmpl   $0x7,0x48(%rbp)
+    3798:	je     37b4 <do_brk_flags+0x264>
+    379a:	mov    0x80(%r13),%eax
+    37a1:	movl   $0x1,0x80(%r13)
+    37ac:	incl   0x88(%rbx)
+    37b2:	jmp    37be <do_brk_flags+0x26e>
+    37b4:	mov    %r13,%rdi
+    37b7:	call   37bc <do_brk_flags+0x26c>
+			37b8: R_X86_64_PLT32	vm_area_free-0x4
+    37bc:	jmp    37f0 <do_brk_flags+0x2a0>
+    37be:	mov    %r13,%rdi
+    37c1:	call   37c6 <do_brk_flags+0x276>
+			37c2: R_X86_64_PLT32	perf_event_mmap-0x4
+    37c6:	mov    (%rsp),%rax
+    37ca:	add    %rax,0xe0(%rbx)
+    37d1:	add    %rax,0xf8(%rbx)
+    37d8:	mov    0x18(%rsp),%rax
+    37dd:	bt     $0xd,%eax
+    37e1:	jae    3801 <do_brk_flags+0x2b1>
+    37e3:	mov    (%rsp),%rax
+    37e7:	add    %rax,0xe8(%rbx)
+    37ee:	jmp    3801 <do_brk_flags+0x2b1>
+    37f0:	mov    (%rsp),%rdi
+    37f4:	call   5b0 <vm_unacct_memory>
+    37f9:	movl   $0xfffffff4,0xc(%rsp)
+    3801:	mov    0xc(%rsp),%eax
+    3805:	add    $0xc8,%rsp
+    380c:	pop    %rbx
+    380d:	pop    %rbp
+    380e:	pop    %r12
+    3810:	pop    %r13
+    3812:	pop    %r14
+    3814:	pop    %r15
+    3816:	ret
+    3817:	nopw   0x0(%rax,%rax,1)
+
+0000000000003820 <unmapped_area>:
+    3820:	endbr64
+    3824:	push   %r14
+    3826:	xor    %eax,%eax
+    3828:	mov    $0x14,%ecx
+    382d:	push   %r13
+    382f:	push   %r12
+    3831:	push   %rbp
+    3832:	mov    %rdi,%rbp
+    3835:	push   %rbx
+    3836:	sub    $0x60,%rsp
+    383a:	mov    0x20(%rbp),%r12
+    383e:	lea    0x10(%rsp),%rdi
+    3843:	rep stos %eax,%es:(%rdi)
+    3845:	mov    %gs:0x0(%rip),%rax        # 384d <unmapped_area+0x2d>
+			3849: R_X86_64_PC32	const_current_task-0x4
+    384d:	movl   $0x1,0x50(%rsp)
+    3855:	mov    0x3c8(%rax),%rax
+    385c:	add    $0x40,%rax
+    3860:	mov    %rax,0x8(%rsp)
+    3865:	mov    0x8(%rbp),%rax
+    3869:	add    %rax,%r12
+    386c:	add    0x30(%rbp),%r12
+    3870:	cmp    %rax,%r12
+    3873:	jb     393e <unmapped_area+0x11e>
+    3879:	mov    0x10(%rbp),%rax
+    387d:	mov    0x0(%rip),%rsi        # 3884 <unmapped_area+0x64>
+			3880: R_X86_64_PC32	mmap_min_addr-0x4
+    3884:	cmp    %rax,%rsi
+    3887:	cmovb  %rax,%rsi
+    388b:	mov    0x18(%rbp),%rax
+    388f:	lea    -0x1(%rax),%r13
+    3893:	lea    0x8(%rsp),%r14
+    3898:	mov    %r12,%rcx
+    389b:	mov    %r13,%rdx
+    389e:	mov    %r14,%rdi
+    38a1:	call   38a6 <unmapped_area+0x86>
+			38a2: R_X86_64_PLT32	mas_empty_area-0x4
+    38a6:	test   %eax,%eax
+    38a8:	jne    393e <unmapped_area+0x11e>
+    38ae:	mov    0x28(%rbp),%rbx
+    38b2:	mov    0x10(%rsp),%rax
+    38b7:	mov    %r14,%rdi
+    38ba:	add    0x30(%rbp),%rax
+    38be:	sub    %rax,%rbx
+    38c1:	and    0x20(%rbp),%rbx
+    38c5:	add    %rax,%rbx
+    38c8:	call   4d0 <vma_next>
+    38cd:	test   %rax,%rax
+    38d0:	je     3914 <unmapped_area+0xf4>
+    38d2:	xor    %edx,%edx
+    38d4:	mov    %rdx,(%rsp)
+    38d8:	btsq   $0x8,(%rsp)
+    38de:	mov    0x20(%rax),%rcx
+    38e2:	mov    %rcx,%rdx
+    38e5:	and    (%rsp),%rdx
+    38e9:	je     3914 <unmapped_area+0xf4>
+    38eb:	and    $0x100,%ecx
+    38f1:	je     38fa <unmapped_area+0xda>
+    38f3:	mov    0x0(%rip),%rcx        # 38fa <unmapped_area+0xda>
+			38f6: R_X86_64_PC32	stack_guard_gap-0x4
+    38fa:	mov    (%rax),%rdx
+    38fd:	sub    %rcx,%rdx
+    3900:	jae    3904 <unmapped_area+0xe4>
+    3902:	xor    %edx,%edx
+    3904:	lea    -0x1(%r12,%rbx,1),%rcx
+    3909:	cmp    %rcx,%rdx
+    390c:	jae    3945 <unmapped_area+0x125>
+    390e:	mov    0x8(%rax),%rsi
+    3912:	jmp    392a <unmapped_area+0x10a>
+    3914:	mov    %r14,%rdi
+    3917:	call   4e0 <vma_prev>
+    391c:	test   %rax,%rax
+    391f:	je     3945 <unmapped_area+0x125>
+    3921:	mov    0x8(%rax),%rsi
+    3925:	cmp    %rsi,%rbx
+    3928:	jae    3945 <unmapped_area+0x125>
+    392a:	xor    %eax,%eax
+    392c:	movl   $0x1,0x50(%rsp)
+    3934:	mov    %rax,0x20(%rsp)
+    3939:	jmp    3893 <unmapped_area+0x73>
+    393e:	mov    $0xfffffffffffffff4,%rbx
+    3945:	add    $0x60,%rsp
+    3949:	mov    %rbx,%rax
+    394c:	pop    %rbx
+    394d:	pop    %rbp
+    394e:	pop    %r12
+    3950:	pop    %r13
+    3952:	pop    %r14
+    3954:	ret
+    3955:	data16 cs nopw 0x0(%rax,%rax,1)
+
+0000000000003960 <unmapped_area_topdown>:
+    3960:	endbr64
+    3964:	push   %r15
+    3966:	xor    %eax,%eax
+    3968:	mov    $0x14,%ecx
+    396d:	push   %r14
+    396f:	mov    %rdi,%r14
+    3972:	push   %r13
+    3974:	push   %r12
+    3976:	push   %rbp
+    3977:	push   %rbx
+    3978:	sub    $0x60,%rsp
+    397c:	mov    0x20(%r14),%rbp
+    3980:	lea    0x10(%rsp),%rdi
+    3985:	rep stos %eax,%es:(%rdi)
+    3987:	mov    %gs:0x0(%rip),%rax        # 398f <unmapped_area_topdown+0x2f>
+			398b: R_X86_64_PC32	const_current_task-0x4
+    398f:	movl   $0x1,0x50(%rsp)
+    3997:	mov    0x3c8(%rax),%rax
+    399e:	add    $0x40,%rax
+    39a2:	mov    %rax,0x8(%rsp)
+    39a7:	mov    0x8(%r14),%rax
+    39ab:	add    %rax,%rbp
+    39ae:	add    0x30(%r14),%rbp
+    39b2:	cmp    %rax,%rbp
+    39b5:	jb     3a7d <unmapped_area_topdown+0x11d>
+    39bb:	mov    0x0(%rip),%rbx        # 39c2 <unmapped_area_topdown+0x62>
+			39be: R_X86_64_PC32	mmap_min_addr-0x4
+    39c2:	mov    0x10(%r14),%rax
+    39c6:	lea    0x8(%rsp),%r12
+    39cb:	mov    0x18(%r14),%rdx
+    39cf:	cmp    %rax,%rbx
+    39d2:	cmovb  %rax,%rbx
+    39d6:	dec    %rdx
+    39d9:	mov    %rbp,%rcx
+    39dc:	mov    %rbx,%rsi
+    39df:	mov    %r12,%rdi
+    39e2:	call   39e7 <unmapped_area_topdown+0x87>
+			39e3: R_X86_64_PLT32	mas_empty_area_rev-0x4
+    39e7:	test   %eax,%eax
+    39e9:	jne    3a7d <unmapped_area_topdown+0x11d>
+    39ef:	mov    0x18(%rsp),%rax
+    39f4:	mov    %r12,%rdi
+    39f7:	lea    0x1(%rax),%r15
+    39fb:	mov    %r15,%r13
+    39fe:	sub    0x8(%r14),%r13
+    3a02:	mov    %r13,%rax
+    3a05:	sub    0x28(%r14),%rax
+    3a09:	and    0x20(%r14),%rax
+    3a0d:	sub    %rax,%r13
+    3a10:	call   4d0 <vma_next>
+    3a15:	test   %rax,%rax
+    3a18:	je     3a53 <unmapped_area_topdown+0xf3>
+    3a1a:	xor    %edx,%edx
+    3a1c:	mov    %rdx,(%rsp)
+    3a20:	btsq   $0x8,(%rsp)
+    3a26:	mov    0x20(%rax),%rcx
+    3a2a:	mov    %rcx,%rdx
+    3a2d:	and    (%rsp),%rdx
+    3a31:	je     3a53 <unmapped_area_topdown+0xf3>
+    3a33:	and    $0x100,%ecx
+    3a39:	je     3a42 <unmapped_area_topdown+0xe2>
+    3a3b:	mov    0x0(%rip),%rcx        # 3a42 <unmapped_area_topdown+0xe2>
+			3a3e: R_X86_64_PC32	stack_guard_gap-0x4
+    3a42:	mov    (%rax),%rdx
+    3a45:	sub    %rcx,%rdx
+    3a48:	jae    3a4c <unmapped_area_topdown+0xec>
+    3a4a:	xor    %edx,%edx
+    3a4c:	cmp    %r15,%rdx
+    3a4f:	jb     3a69 <unmapped_area_topdown+0x109>
+    3a51:	jmp    3a84 <unmapped_area_topdown+0x124>
+    3a53:	mov    %r12,%rdi
+    3a56:	call   4e0 <vma_prev>
+    3a5b:	test   %rax,%rax
+    3a5e:	je     3a84 <unmapped_area_topdown+0x124>
+    3a60:	cmp    0x8(%rax),%r13
+    3a64:	jae    3a84 <unmapped_area_topdown+0x124>
+    3a66:	mov    (%rax),%rdx
+    3a69:	xor    %eax,%eax
+    3a6b:	movl   $0x1,0x50(%rsp)
+    3a73:	mov    %rax,0x20(%rsp)
+    3a78:	jmp    39d6 <unmapped_area_topdown+0x76>
+    3a7d:	mov    $0xfffffffffffffff4,%r13
+    3a84:	add    $0x60,%rsp
+    3a88:	mov    %r13,%rax
+    3a8b:	pop    %rbx
+    3a8c:	pop    %rbp
+    3a8d:	pop    %r12
+    3a8f:	pop    %r13
+    3a91:	pop    %r14
+    3a93:	pop    %r15
+    3a95:	ret
+    3a96:	cs nopw 0x0(%rax,%rax,1)
+
+0000000000003aa0 <expand_downwards>:
+    3aa0:	endbr64
+    3aa4:	push   %r15
+    3aa6:	xor    %eax,%eax
+    3aa8:	mov    $0x12,%ecx
+    3aad:	push   %r14
+    3aaf:	push   %r13
+    3ab1:	push   %r12
+    3ab3:	mov    %rdi,%r12
+    3ab6:	push   %rbp
+    3ab7:	mov    $0xfffffff2,%ebp
+    3abc:	push   %rbx
+    3abd:	sub    $0x68,%rsp
+    3ac1:	mov    0x10(%rdi),%r14
+    3ac5:	lea    0x20(%rsp),%rdi
+    3aca:	rep stos %eax,%es:(%rdi)
+    3acc:	lea    0x40(%r14),%rax
+    3ad0:	movl   $0x1,0x58(%rsp)
+    3ad8:	mov    %rax,0x10(%rsp)
+    3add:	mov    (%r12),%rax
+    3ae1:	mov    %rax,0x18(%rsp)
+    3ae6:	mov    0x20(%r12),%rax
+    3aeb:	bt     $0x8,%eax
+    3aef:	jae    3d1d <expand_downwards+0x27d>
+    3af5:	mov    %rsi,%rbx
+    3af8:	or     $0xffffffff,%ebp
+    3afb:	mov    0x90(%r14),%rax
+    3b02:	and    $0xfffffffffffff000,%rbx
+    3b09:	cmp    0x0(%rip),%rbx        # 3b10 <expand_downwards+0x70>
+			3b0c: R_X86_64_PC32	mmap_min_addr-0x4
+    3b10:	jb     3d1d <expand_downwards+0x27d>
+    3b16:	lea    0x10(%rsp),%rdi
+    3b1b:	call   4e0 <vma_prev>
+    3b20:	test   %rax,%rax
+    3b23:	je     3b53 <expand_downwards+0xb3>
+    3b25:	mov    0x20(%rax),%rdx
+    3b29:	bt     $0x8,%edx
+    3b2d:	jb     3b45 <expand_downwards+0xa5>
+    3b2f:	testb  $0x7,0x20(%rax)
+    3b33:	je     3b45 <expand_downwards+0xa5>
+    3b35:	mov    %rbx,%rcx
+    3b38:	sub    0x8(%rax),%rcx
+    3b3c:	cmp    0x0(%rip),%rcx        # 3b43 <expand_downwards+0xa3>
+			3b3f: R_X86_64_PC32	stack_guard_gap-0x4
+    3b43:	jb     3b9b <expand_downwards+0xfb>
+    3b45:	mov    (%r12),%rsi
+    3b49:	lea    0x10(%rsp),%rdi
+    3b4e:	call   3b53 <expand_downwards+0xb3>
+			3b4f: R_X86_64_PLT32	mas_next_range-0x4
+    3b53:	mov    0x8(%r12),%rax
+    3b58:	mov    $0xcc0,%edx
+    3b5d:	mov    %r12,%rsi
+    3b60:	lea    0x10(%rsp),%rdi
+    3b65:	mov    %rbx,0x18(%rsp)
+    3b6a:	dec    %rax
+    3b6d:	mov    %rax,0x20(%rsp)
+    3b72:	call   3b77 <expand_downwards+0xd7>
+			3b73: R_X86_64_PLT32	mas_preallocate-0x4
+    3b77:	mov    %eax,%ebp
+    3b79:	test   %eax,%eax
+    3b7b:	jne    3b9b <expand_downwards+0xfb>
+    3b7d:	cmpq   $0x0,0x40(%r12)
+    3b83:	jne    3ba5 <expand_downwards+0x105>
+    3b85:	mov    %r12,%rdi
+    3b88:	call   3b8d <expand_downwards+0xed>
+			3b89: R_X86_64_PLT32	__anon_vma_prepare-0x4
+    3b8d:	test   %eax,%eax
+    3b8f:	je     3ba5 <expand_downwards+0x105>
+    3b91:	lea    0x10(%rsp),%rdi
+    3b96:	call   3b9b <expand_downwards+0xfb>
+			3b97: R_X86_64_PLT32	mas_destroy-0x4
+    3b9b:	mov    $0xfffffff4,%ebp
+    3ba0:	jmp    3d1d <expand_downwards+0x27d>
+    3ba5:	mov    %r12,%rdi
+    3ba8:	call   600 <vma_start_write>
+    3bad:	mov    0x40(%r12),%rax
+    3bb2:	mov    (%rax),%rdi
+    3bb5:	add    $0x8,%rdi
+    3bb9:	call   3bbe <expand_downwards+0x11e>
+			3bba: R_X86_64_PLT32	down_write-0x4
+    3bbe:	mov    (%r12),%r13
+    3bc2:	cmp    %r13,%rbx
+    3bc5:	jae    3d02 <expand_downwards+0x262>
+    3bcb:	sub    %rbx,%r13
+    3bce:	mov    %r13,0x8(%rsp)
+    3bd3:	shr    $0xc,%r13
+    3bd7:	cmp    %r13,0x50(%r12)
+    3bdc:	jae    3be8 <expand_downwards+0x148>
+    3bde:	mov    $0xfffffff4,%ebp
+    3be3:	jmp    3d02 <expand_downwards+0x262>
+    3be8:	mov    0x10(%r12),%rax
+    3bed:	lea    0x20(%r12),%rsi
+    3bf2:	mov    %r13,%rdx
+    3bf5:	mov    0x8(%r12),%r15
+    3bfa:	mov    %rax,%rdi
+    3bfd:	mov    %rax,(%rsp)
+    3c01:	call   3c06 <expand_downwards+0x166>
+			3c02: R_X86_64_PLT32	may_expand_vm-0x4
+    3c06:	test   %al,%al
+    3c08:	je     3bde <expand_downwards+0x13e>
+    3c0a:	mov    %gs:0x0(%rip),%rax        # 3c12 <expand_downwards+0x172>
+			3c0e: R_X86_64_PC32	const_current_task-0x4
+    3c12:	sub    %rbx,%r15
+    3c15:	mov    0x5d0(%rax),%rax
+    3c1c:	mov    0x1b8(%rax),%rax
+    3c23:	cmp    %r15,%rax
+    3c26:	jb     3bde <expand_downwards+0x13e>
+    3c28:	mov    0x20(%r12),%rsi
+    3c2d:	mov    0x8(%rsp),%rdx
+    3c32:	mov    (%rsp),%rdi
+    3c36:	shr    $0xd,%rsi
+    3c3a:	and    $0xfffffffffffff000,%rdx
+    3c41:	and    $0x1,%esi
+    3c44:	call   3c49 <expand_downwards+0x1a9>
+			3c45: R_X86_64_PLT32	mlock_future_ok-0x4
+    3c49:	test   %al,%al
+    3c4b:	je     3bde <expand_downwards+0x13e>
+    3c4d:	mov    0x20(%r12),%rax
+    3c52:	bt     $0x14,%eax
+    3c56:	jb     3c6c <expand_downwards+0x1cc>
+    3c58:	mov    0x20(%r12),%rax
+    3c5d:	bt     $0xd,%eax
+    3c61:	jae    3c81 <expand_downwards+0x1e1>
+    3c63:	add    %r13,0xe8(%r14)
+    3c6a:	jmp    3c81 <expand_downwards+0x1e1>
+    3c6c:	mov    (%rsp),%rdi
+    3c70:	mov    %r13,%rsi
+    3c73:	call   5d0 <security_vm_enough_memory_mm>
+    3c78:	test   %eax,%eax
+    3c7a:	je     3c58 <expand_downwards+0x1b8>
+    3c7c:	jmp    3bde <expand_downwards+0x13e>
+    3c81:	mov    0x20(%r12),%rsi
+    3c86:	mov    %r13,%rdx
+    3c89:	mov    %r14,%rdi
+    3c8c:	call   3c91 <expand_downwards+0x1f1>
+			3c8d: R_X86_64_PLT32	vm_stat_account-0x4
+    3c91:	mov    %r12,%rdi
+    3c94:	call   3c0 <anon_rmap_tree_pre_update_vma>
+    3c99:	mov    0x84(%r12),%edx
+    3ca1:	mov    %rbx,(%r12)
+    3ca5:	mov    %r12,%rsi
+    3ca8:	mov    0x80(%r12),%eax
+    3cb0:	sub    %r13,0x50(%r12)
+    3cb5:	lea    0x10(%rsp),%rdi
+    3cba:	mov    0x80(%r12),%eax
+    3cc2:	mov    0x2c(%r12),%eax
+    3cc7:	shl    $0x20,%rdx
+    3ccb:	add    %rdx,%rax
+    3cce:	mov    0x80(%r12),%edx
+    3cd6:	sub    %r13,%rax
+    3cd9:	mov    %rax,%rdx
+    3cdc:	mov    %eax,0x2c(%r12)
+    3ce1:	shr    $0x20,%rdx
+    3ce5:	mov    %edx,0x84(%r12)
+    3ced:	call   3f0 <vma_iter_store_overwrite>
+    3cf2:	mov    %r12,%rdi
+    3cf5:	call   450 <anon_rmap_tree_post_update_vma>
+    3cfa:	mov    %r12,%rdi
+    3cfd:	call   3d02 <expand_downwards+0x262>
+			3cfe: R_X86_64_PLT32	perf_event_mmap-0x4
+    3d02:	mov    0x40(%r12),%rax
+    3d07:	mov    (%rax),%rdi
+    3d0a:	add    $0x8,%rdi
+    3d0e:	call   3d13 <expand_downwards+0x273>
+			3d0f: R_X86_64_PLT32	up_write-0x4
+    3d13:	lea    0x10(%rsp),%rdi
+    3d18:	call   3d1d <expand_downwards+0x27d>
+			3d19: R_X86_64_PLT32	mas_destroy-0x4
+    3d1d:	add    $0x68,%rsp
+    3d21:	mov    %ebp,%eax
+    3d23:	pop    %rbx
+    3d24:	pop    %rbp
+    3d25:	pop    %r12
+    3d27:	pop    %r13
+    3d29:	pop    %r14
+    3d2b:	pop    %r15
+    3d2d:	ret
+    3d2e:	xchg   %ax,%ax
+
+0000000000003d30 <__vm_munmap>:
+    3d30:	endbr64
+    3d34:	push   %r15
+    3d36:	mov    $0x12,%ecx
+    3d3b:	mov    %rsi,%r15
+    3d3e:	push   %r14
+    3d40:	push   %r13
+    3d42:	mov    %edx,%r13d
+    3d45:	push   %r12
+    3d47:	mov    %rdi,%r12
+    3d4a:	push   %rbp
+    3d4b:	push   %rbx
+    3d4c:	mov    $0xfffffffc,%ebx
+    3d51:	sub    $0x68,%rsp
+    3d55:	mov    %gs:0x0(%rip),%rax        # 3d5d <__vm_munmap+0x2d>
+			3d59: R_X86_64_PC32	const_current_task-0x4
+    3d5d:	lea    0x20(%rsp),%rdi
+    3d62:	mov    %rsp,(%rsp)
+    3d66:	mov    0x3c8(%rax),%rbp
+    3d6d:	xor    %eax,%eax
+    3d6f:	mov    %rsp,0x8(%rsp)
+    3d74:	rep stos %eax,%es:(%rdi)
+    3d76:	mov    %r12,0x18(%rsp)
+    3d7b:	lea    0x90(%rbp),%r14
+    3d82:	lea    0x40(%rbp),%rax
+    3d86:	movl   $0x1,0x58(%rsp)
+    3d8e:	mov    %r14,%rdi
+    3d91:	mov    %rax,0x10(%rsp)
+    3d96:	call   3d9b <__vm_munmap+0x6b>
+			3d97: R_X86_64_PLT32	down_write_killable-0x4
+    3d9b:	test   %eax,%eax
+    3d9d:	jne    3de0 <__vm_munmap+0xb0>
+    3d9f:	incl   0xc8(%rbp)
+    3da5:	mov    %eax,%ebx
+    3da7:	mov    %rsp,%r8
+    3daa:	mov    %r12,%rdx
+    3dad:	lea    0x10(%rsp),%rdi
+    3db2:	movzbl %r13b,%r9d
+    3db6:	mov    %r15,%rcx
+    3db9:	mov    %rbp,%rsi
+    3dbc:	call   3dc1 <__vm_munmap+0x91>
+			3dbd: R_X86_64_PLT32	do_vmi_munmap-0x4
+    3dc1:	mov    %eax,%r12d
+    3dc4:	test   %eax,%eax
+    3dc6:	jne    3dcd <__vm_munmap+0x9d>
+    3dc8:	dec    %r13b
+    3dcb:	je     3de0 <__vm_munmap+0xb0>
+    3dcd:	mov    %rbp,%rdi
+    3dd0:	mov    %r12d,%ebx
+    3dd3:	call   590 <vma_end_write_all>
+    3dd8:	mov    %r14,%rdi
+    3ddb:	call   3de0 <__vm_munmap+0xb0>
+			3ddc: R_X86_64_PLT32	up_write-0x4
+    3de0:	add    $0x68,%rsp
+    3de4:	mov    %ebx,%eax
+    3de6:	pop    %rbx
+    3de7:	pop    %rbp
+    3de8:	pop    %r12
+    3dea:	pop    %r13
+    3dec:	pop    %r14
+    3dee:	pop    %r15
+    3df0:	ret
+    3df1:	data16 cs nopw 0x0(%rax,%rax,1)
+    3dfc:	nopl   0x0(%rax)
+
+0000000000003e00 <insert_vm_struct>:
+    3e00:	endbr64
+    3e04:	push   %r12
+    3e06:	push   %rbp
+    3e07:	mov    %rdi,%rbp
+    3e0a:	push   %rbx
+    3e0b:	mov    0x8(%rsi),%rdx
+    3e0f:	mov    %rsi,%rbx
+    3e12:	mov    (%rsi),%rsi
+    3e15:	mov    %rdx,%r12
+    3e18:	sub    %rsi,%r12
+    3e1b:	shr    $0xc,%r12
+    3e1f:	call   3e24 <insert_vm_struct+0x24>
+			3e20: R_X86_64_PLT32	find_vma_intersection-0x4
+    3e24:	test   %rax,%rax
+    3e27:	jne    3e95 <insert_vm_struct+0x95>
+    3e29:	mov    0x20(%rbx),%rax
+    3e2d:	bt     $0x14,%eax
+    3e31:	jb     3e50 <insert_vm_struct+0x50>
+    3e33:	mov    (%rbx),%rax
+    3e36:	mov    %rax,%rdx
+    3e39:	shr    $0xc,%rdx
+    3e3d:	cmpq   $0x0,0x48(%rbx)
+    3e42:	jne    3e61 <insert_vm_struct+0x61>
+    3e44:	mov    %rdx,0x50(%rbx)
+    3e48:	mov    0x80(%rbx),%ecx
+    3e4e:	jmp    3e61 <insert_vm_struct+0x61>
+    3e50:	mov    %r12,%rsi
+    3e53:	mov    %rbp,%rdi
+    3e56:	call   5d0 <security_vm_enough_memory_mm>
+    3e5b:	test   %eax,%eax
+    3e5d:	je     3e33 <insert_vm_struct+0x33>
+    3e5f:	jmp    3e95 <insert_vm_struct+0x95>
+    3e61:	shr    $0x2c,%rax
+    3e65:	mov    %edx,0x2c(%rbx)
+    3e68:	mov    %rbx,%rsi
+    3e6b:	mov    %rbp,%rdi
+    3e6e:	mov    %eax,0x84(%rbx)
+    3e74:	mov    0x80(%rbx),%ecx
+    3e7a:	call   910 <vma_link>
+    3e7f:	test   %eax,%eax
+    3e81:	je     3e9a <insert_vm_struct+0x9a>
+    3e83:	mov    0x20(%rbx),%rax
+    3e87:	bt     $0x14,%eax
+    3e8b:	jae    3e95 <insert_vm_struct+0x95>
+    3e8d:	mov    %r12,%rdi
+    3e90:	call   5b0 <vm_unacct_memory>
+    3e95:	mov    $0xfffffff4,%eax
+    3e9a:	pop    %rbx
+    3e9b:	pop    %rbp
+    3e9c:	pop    %r12
+    3e9e:	ret
+    3e9f:	nop
+
+0000000000003ea0 <vma_mmu_pagesize>:
+    3ea0:	endbr64
+    3ea4:	mov    0x48(%rdi),%rax
+    3ea8:	test   %rax,%rax
+    3eab:	je     3eb8 <vma_mmu_pagesize+0x18>
+    3ead:	mov    0x48(%rax),%rax
+    3eb1:	test   %rax,%rax
+    3eb4:	je     3eb8 <vma_mmu_pagesize+0x18>
+    3eb6:	jmp    *%rax
+    3eb8:	mov    $0x1000,%eax
+    3ebd:	ret
+    3ebe:	xchg   %ax,%ax
+
+0000000000003ec0 <__install_special_mapping>:
+    3ec0:	endbr64
+    3ec4:	push   %r15
+    3ec6:	mov    %r9,%r15
+    3ec9:	push   %r14
+    3ecb:	mov    %r8,%r14
+    3ece:	push   %r13
+    3ed0:	mov    %rdx,%r13
+    3ed3:	push   %r12
+    3ed5:	mov    %rdi,%r12
+    3ed8:	push   %rbp
+    3ed9:	mov    %rsi,%rbp
+    3edc:	push   %rbx
+    3edd:	sub    $0x18,%rsp
+    3ee1:	mov    %rcx,(%rsp)
+    3ee5:	call   3eea <__install_special_mapping+0x2a>
+			3ee6: R_X86_64_PLT32	vm_area_alloc-0x4
+    3eea:	test   %rax,%rax
+    3eed:	je     3fa8 <__install_special_mapping+0xe8>
+    3ef3:	mov    %rax,%rbx
+    3ef6:	xor    %eax,%eax
+    3ef8:	mov    0x110(%r12),%rdx
+    3f00:	mov    %rax,0x10(%rsp)
+    3f05:	btsq   $0x12,0x10(%rsp)
+    3f0c:	xor    %ecx,%ecx
+    3f0e:	mov    0x10(%rsp),%rax
+    3f13:	movl   $0x13,0x14(%rsp)
+    3f1b:	mov    %rcx,0x8(%rsp)
+    3f20:	btsq   $0xd,0x8(%rsp)
+    3f27:	movslq 0x14(%rsp),%rcx
+    3f2c:	bts    %rcx,0x8(%rsp)
+    3f32:	mov    (%rsp),%rdi
+    3f36:	or     %rdx,%rdi
+    3f39:	or     %rax,%rdi
+    3f3c:	mov    0x8(%rsp),%rax
+    3f41:	not    %rax
+    3f44:	and    %rax,%rdi
+    3f47:	mov    %rdi,0x20(%rbx)
+    3f4b:	call   3f50 <__install_special_mapping+0x90>
+			3f4c: R_X86_64_PLT32	vm_get_page_prot-0x4
+    3f50:	xor    %esi,%esi
+    3f52:	mov    %r15,0x48(%rbx)
+    3f56:	mov    %r12,%rdi
+    3f59:	mov    %rax,0x18(%rbx)
+    3f5d:	lea    0x0(%rbp,%r13,1),%rax
+    3f62:	mov    %rax,0x8(%rbx)
+    3f66:	mov    0x80(%rbx),%eax
+    3f6c:	mov    %rsi,0x50(%rbx)
+    3f70:	mov    0x80(%rbx),%eax
+    3f76:	mov    %rbp,%rsi
+    3f79:	mov    %rbp,%rax
+    3f7c:	shr    $0xc,%rsi
+    3f80:	shr    $0x2c,%rax
+    3f84:	mov    %r14,0x60(%rbx)
+    3f88:	mov    %esi,0x2c(%rbx)
+    3f8b:	mov    %rbx,%rsi
+    3f8e:	mov    %rbp,(%rbx)
+    3f91:	mov    %eax,0x84(%rbx)
+    3f97:	call   3f9c <__install_special_mapping+0xdc>
+			3f98: R_X86_64_PLT32	insert_vm_struct-0x4
+    3f9c:	test   %eax,%eax
+    3f9e:	je     3fb1 <__install_special_mapping+0xf1>
+    3fa0:	mov    %rbx,%rdi
+    3fa3:	call   3fa8 <__install_special_mapping+0xe8>
+			3fa4: R_X86_64_PLT32	vm_area_free-0x4
+    3fa8:	mov    $0xfffffffffffffff4,%rbx
+    3faf:	jmp    3fcc <__install_special_mapping+0x10c>
+    3fb1:	mov    0x20(%rbx),%rsi
+    3fb5:	mov    %r13,%rdx
+    3fb8:	mov    %r12,%rdi
+    3fbb:	shr    $0xc,%rdx
+    3fbf:	call   3fc4 <__install_special_mapping+0x104>
+			3fc0: R_X86_64_PLT32	vm_stat_account-0x4
+    3fc4:	mov    %rbx,%rdi
+    3fc7:	call   3fcc <__install_special_mapping+0x10c>
+			3fc8: R_X86_64_PLT32	perf_event_mmap-0x4
+    3fcc:	add    $0x18,%rsp
+    3fd0:	mov    %rbx,%rax
+    3fd3:	pop    %rbx
+    3fd4:	pop    %rbp
+    3fd5:	pop    %r12
+    3fd7:	pop    %r13
+    3fd9:	pop    %r14
+    3fdb:	pop    %r15
+    3fdd:	ret
+
+Disassembly of section .altinstr_replacement:
+
+0000000000000000 <.altinstr_replacement>:
+   0:	movabs $0xfffffffffff000,%rax
+   a:	movabs $0xfffffffffff000,%rax

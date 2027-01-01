@@ -1,0 +1,86 @@
+wave-19b layout and ABI comparison — mm/vma.c
+
+METHOD
+
+Three independent probes were used rather than trusting bindgen output or the
+old transcription:
+
+* layout/probe.c compiled against the pristine Linux 7.3.7 mm/vma.c private
+  headers and produced c-layout-values.txt.
+* layout/rust_probe.rs compiled against the same bindgen FFI surface used by
+  the port and produced rust-layout-values.txt.
+* a module-private Rust probe instantiated the replacement's private mirror
+  structs and produced private-layout-values.txt.
+
+RESULT
+
+All common public/bindgen ABI entries agree exactly.  Important examples:
+ma_state/vma_iterator size 88 align 8; maple_tree size 16; vm_flags and
+vma_flags size 8; file_ref size 8; vm_area_desc size 128; mmap_action size 48;
+mmu_gather storage 128; rwsem size 32; mutex size 24; percpu_counter size 40.
+Representative offsets are exact: ma_state tree=0,index=8,last=16,node=24,
+min=32,max=40,alloc=56,status=72,offset=77; vm_area_struct start=0,end=8,
+vm_mm=16,page_prot=24,flags=32,lock_seq=40,anon_pgoff low/high=44/132,
+anon_vma_chain=48,anon_vma=64,vm_ops=72,vm_pgoff=80,vm_file=88,
+private_data=96,refcnt=128; mm_struct mt=64,map_count=136,mmap_lock=144,
+vma_writer_wait=192,mm_lock_seq=200,total_vm=224,locked_vm=232,data_vm=248,
+exec_vm=256,stack_vm=264,def_flags=272,write_protect_seq=280,flags=1064;
+task thread_info=0,flags=44,mm=968,personality=1016,signal=1488; file
+f_op=8,f_mapping=16,f_ref=152; file_operations mmap=96,mmap_prepare=264;
+address_space host=0,i_mmap_rwsem=120,flags=104; backing_dev_info
+capabilities=68.
+
+The private mm/vma.c structs also match byte-for-byte in size and ordinary
+field offsets:
+
+* vma_merge_struct size 144: mm=0,vmi=8,prev=16,middle=24,next=32,target=40,
+  start=48,end=56,pgoff=64,anon_pgoff=72,vma_flags=80,file=88,anon_vma=96,
+  policy=104,anon_name/uffd_ctx=112,state=120,copied_from=128.
+* vma_munmap_struct size 128: vmi=0,vma=8,prev=16,next=24,uf=32,start=40,
+  end=48,unmap_start=56,unmap_end=64,vma_count=72,unlock=76,clear_ptes=77,
+  nr_pages=80,nr_accounted=96.
+* vma_prepare size 72: vma=0,adj_next=8,file=16,mapping=24,anon_vma=32,
+  insert=40,remove=48,remove2=56.
+* mmap_state size 360: mm=0,vmi=8,addr=16,end=24,pgoff=32,anon_pgoff=40,
+  pglen=48,vma_flags=56,file=64,page_prot=72,vm_ops=80,private_data=88,
+  charged=96,prev=104,next=112,vms=120,mas_detach=248,mt_detach=336.
+* unlink_vma_file_batch size 72, unmap_desc size 72, anon_vma size 88,
+  anon_vma_chain size 64.
+
+Bitfield representation is intentionally different at the source level but
+layout-equivalent at the byte level:
+
+* C vma_merge_struct bits 1088..1094 are byte 136 bits 0..6.  The Rust mirror
+  stores bool_bits at byte 136 and uses the same bit positions.
+* C vma_prepare skip_vma_uprobe bit 512 is byte 64 bit 0.  The Rust mirror
+  stores its skip byte at byte 64.
+* C mmap_state bits 2816/2817 are byte 352 bits 0/1.  The Rust mirror stores
+  bool_bits at byte 352 with the same bit positions.
+
+CONSTANT PROBE AGREEMENT
+
+The C probe independently confirms the constants folded into the Rust source:
+READ_IMPLIES_EXEC=0x400000 (bit 22, not bit 26), TIF_SIGPENDING=1,
+TIF_NOTIFY_SIGNAL=2, TIF_ADDR32=27, PF_NO_NOTIFY_SIGNAL=0x800000,
+MMF_HAS_MDWE=28, VM_FLAGS_CLEAR=0xf00000000, VM_LOCKED_MASK=0x82000,
+VM_SPECIAL=0x10044400, VMA_STICKY_FLAGS=VMA_ATOMIC_SET_ALLOWED=0x800,
+VMA_STARTGAP_FLAGS=0x100, MT_FLAGS_LOCK_MASK=0x300, and the maple status
+values ma_active=0,ma_start=1,ma_root=2,ma_none=3,ma_pause=4,ma_error=7.
+The active vma_flags representation is one 64-bit word in this configuration.
+
+CONFIG-FOLDED CONSTANTS
+
+MEM_SOFT_DIRTY is disabled, so VM_SOFTDIRTY=0 and sticky flags contain only
+VM_MAYBE_GUARD.  X86_USER_SHADOW_STACK and STACK_GROWSUP are disabled, so
+VM_SHADOW_STACK=VM_GROWSUP=VM_ARCH_CLEAR=VM_STACK_EARLY=0.  VM_STACK is
+VM_GROWSDOWN.  CONFIG_ARCH_PKEY_BITS=4 yields ARCH_VM_PKEY_FLAGS bits 32..35
+(0x0000000f00000000).  VM_DROPPABLE is bit 40 and VM_SEALED bit 42.  The
+source-level VM_STACK_INCOMPLETE_SETUP composition is VM_RAND_READ |
+VM_SEQ_READ | VM_STACK_EARLY; the final term folds to zero in the active
+configuration, but the composition is correct for the upstream source.
+
+SCOPE
+
+The probes validate the active x86-64 configuration and the exact kernel
+headers used by the migration build.  They do not claim layout correctness for
+other architectures or for disabled CONFIGs.

@@ -1,0 +1,103 @@
+wave-19b representation comparison — mm/vma.c
+
+BYTEVERIFY RESULT
+
+Strict mass_byteverify correctly reports FAIL for the genuine independently
+compiled Rust implementation:
+
+* diff:.altinstr_replacement(20vs20)
+* diff:.text(16350vs16485)
+* reloc:183vs350
+
+This is expected and is not a semantic failure.  The old artifact contract was
+byte-exact object transcription; the new artifact is an independently compiled
+source-level Rust implementation.  Byteverify failure is positive evidence that
+the oracle bytes were not embedded or reused.
+
+CLASSIFICATION
+
+1. .altinstr_replacement: same 20-byte size but one register-encoding byte
+   differs in the first of two x86 LA57 alternative replacement loads.  GCC
+   allocates %rax for both replacement outputs; rustc allocates %rcx for one
+   inline asm instance and %rax for the other.  Each replacement block is
+   paired with the original instruction through the .altinstructions records,
+   both blocks load the same 0xfffffffffff000 LA57 task-size constant, and the
+   output register is whichever register that inline asm instance uses.  This
+   is register allocation, not an alternatives semantic difference.  Section
+   size, altinstructions size/content shape, feature byte 528, and replacement
+   lengths are correct.
+
+2. .text: 16,350 oracle bytes versus 16,485 Rust bytes (+135, below the 15%
+   verify tolerance and rounded to 0% by the verifier).  Differences are
+   compiler inlining/register allocation plus deliberate Rust helper boundary
+   choices.  Standalone and integrated Rust .text are byte-identical
+   (16,485 bytes, sha256 c8d7df2ee4e30203d9de8063562665136becd7dbe867d34cf592777019d19d4b),
+   proving integration did not alter codegen.
+
+3. Relocation count: 183 versus 350.  The increase is caused by compiler
+   representation: explicit non-inlined internal helpers, PLT32 references to
+   oracle-local exact-name functions, and different instruction scheduling.
+   It is not an expanded external interface.  Both objects have the exact same
+   64 raw undefined symbol set and the exact same 62 relocation-referenced
+   semantic undefined set; oracle-interface comparison is MATCH.
+
+LINEAR CALL/RELOCATION SEQUENCE CAVEAT
+
+A strict linear oracle/Rust comparison reports 45 of 74 common functions with
+exact relocation/call sequences and 29 differing.  This metric is deliberately
+not a hard equality gate for a genuine modular port because it is not control-flow-aware.
+It compares linear disassembly order rather than control-flow-graph execution
+order and does not account for compiler-selected helper boundaries.
+
+The principal structural differences are:
+
+* __mmap_region: Rust uses out-of-line internal vms_abort_munmap_vmas and
+  __mmap_complete helpers; GCC inlines the corresponding tail operations
+  (perf_event_mmap, vms_complete_munmap_vmas, vm_stat_account, gate-vma/locked
+  handling, vma_set_page_prot, abort teardown).  Rust also shows the expanded
+  vma_iter_store_overwrite backend as mas_pause/mas_store_prealloc where the
+  oracle keeps the named helper call boundary.  These are representation
+  boundaries, not missing operations.
+* vms_complete_munmap_vmas: Rust keeps vms_clear_ptes out-of-line; GCC inlines
+  the PTE-clearing body.  vma_end_write_all is inlined differently, so the
+  linear metric can show __mm_reset_vma_seqcounts directly.
+* expand_downwards: Rust keeps acct_stack_growth out-of-line; GCC inlines
+  may_expand_vm/mlock_future_ok/security_vm_enough_memory_mm into the parent.
+* do_vmi_align_munmap, do_vmi_munmap, __split_vma, vma_modify, vma_expand,
+  mm_take_all_locks, mm_drop_all_locks, unmapped_area, and
+  unmapped_area_topdown: several differences are linear layout/branch-order
+  artifacts or different inlining of local helpers.  The same logical error
+  edges and calls are present, but a linear diff treats instructions in cold
+  branches as ordered differently even when execution order is correct.
+* vma_link_file/vma_prepare/__remove_shared_vm_struct: is_shared_maywrite is
+  inlined by one compiler and retained as a local exact-name call by the other.
+* signal_pending: rustc fully combines the bit tests in the caller body; the
+  oracle linear sequence still shows calls to test_ti_thread_flag.  Direct
+  machine-code differential tests validate the resulting bit behavior.
+* unlink_file_vma_batch_final and vma_needs_dirty_tracking/writenotify:
+  the linear metric sees direct references to oracle-local helper symbols in
+  Rust because those helpers are deliberately preserved behind exact-name
+  export_name shims; GCC chooses different inlining.  Direct differential
+  matrices validate the behavior.
+
+No conclusion of strict sequence equality is claimed.  The correct reading is:
+the external interface and undefined surface are exact, the machine-visible
+locking/atomic/error-path semantics were reviewed control-flow-aware, targeted
+host machine-code matrices pass, and the full integrated population boot and
+SMP2 stress exercise the mmap/munmap machinery in-kernel.
+
+OLD-TO-NEW CODEGEN CHANGES
+
+Compared with the preceding byte-transcription object, deliberate source fixes
+changed limited codegen:
+
+* vma_fs_can_writeback shrank from 60 to 51 bytes because the erroneous extra
+  !bdi.is_null() guard was removed; inode_to_bdi is now dereferenced exactly as
+  upstream requires.
+* do_brk_flags retained the same size but corrected READ_IMPLIES_EXEC
+  extraction from the erroneous bit-26 shift to the correct bit-22 constant
+  (0x400000).
+* vms_complete_munmap_vmas changed only compiler address/displacement details
+  in otherwise equivalent instruction sequences.
+* Common relocation/call sequences showed no unintended churn after
+  normalizing crate-hash mangling in the final pre-integration comparisons.

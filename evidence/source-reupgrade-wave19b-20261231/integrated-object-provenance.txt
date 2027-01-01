@@ -1,0 +1,44 @@
+wave-19b integrated object provenance — mm/vma.c
+
+canonical-to-tree source byte identity:
+  kernel-rust/mm/vma.c.rs -> mm/vma_rust.rs: canonical=ced241386adbc3107e9c8314706be07d8d18ae032dc72aa0a8fdc555e0ec7d5a tree=ced241386adbc3107e9c8314706be07d8d18ae032dc72aa0a8fdc555e0ec7d5a identical=True
+  kernel-rust/mm/vma_abi.rs -> mm/vma_abi.rs: canonical=ee8ea30a326980d1358a78058896c9ed51f749faddd75b1ed6c860211131caea tree=ee8ea30a326980d1358a78058896c9ed51f749faddd75b1ed6c860211131caea identical=True
+  kernel-rust/mm/vma_merge.rs -> mm/vma_merge.rs: canonical=5420b2384f7ca66aec5f1396903a3418158453234626c68af4fe0e4c4d9ff5c1 tree=5420b2384f7ca66aec5f1396903a3418158453234626c68af4fe0e4c4d9ff5c1 identical=True
+  kernel-rust/mm/vma_munmap.rs -> mm/vma_munmap.rs: canonical=77deaff9aa52701265881a6d2bae369e531c487c1f434512004c4339d98be571 tree=77deaff9aa52701265881a6d2bae369e531c487c1f434512004c4339d98be571 identical=True
+  kernel-rust/mm/vma_mmap.rs -> mm/vma_mmap.rs: canonical=f80c185474cf5d269c18ee87d15433995bcd5eeae229f759a12332e88bc9453e tree=f80c185474cf5d269c18ee87d15433995bcd5eeae229f759a12332e88bc9453e identical=True
+  pristine tree mm/vma.c exists=False (must be false)
+
+objects and text identity:
+  oracle object sha256=06e5485a0a41b88f715f4dbee27b3fd19129297765e158e011992df553f678bd size=27888 text_size=16350 text_sha256=ce799b85f7d51da1b0ab88fb2ff1fc8a0b11eb8374529ed7d3c45d7c13342969
+  standalone localized Rust sha256=7f36aa119d6c63c24d1bba76af0d6ca91fae7669cb392d6561d8d4761f654e96 size=32496 text_size=16485 text_sha256=c8d7df2ee4e30203d9de8063562665136becd7dbe867d34cf592777019d19d4b
+  integrated Rust sha256=e7c7b04f21c73e9d3f826e04632157880cb72cc848163962d171b4147868bc04 size=32520 text_size=16485 text_sha256=c8d7df2ee4e30203d9de8063562665136becd7dbe867d34cf592777019d19d4b
+  standalone/integrated .text byte-identical=True
+
+build command and dependency facts:
+  cmd file=/home/nixon/kernel-build-env/build/mm/.vma_rust.o.cmd exists=True
+  input tree/mm/vma_rust.rs referenced=True
+  dependency references mm/vma_abi.rs=True
+  dependency references mm/vma_merge.rs=True
+  dependency references mm/vma_munmap.rs=True
+  dependency references mm/vma_mmap.rs=True
+  objcopy localization command referenced=True
+  rustc flag --crate-type rlib: True
+  rustc flag -Cpanic=abort: True
+  rustc flag -Ccodegen-units=1: True
+  rustc flag -Csymbol-mangling-version=v0: True
+  rustc flag -Cno-redzone=y: True
+  rustc flag -Ccode-model=kernel: True
+  rustc flag -Copt-level=s: True
+  rustc flag -Coverflow-checks=y: True
+  config dependency ARCH_PKEY_BITS: True
+  config dependency STACK_GROWSUP: True
+  config dependency BUG: True
+  config dependency LOCKDEP: True
+  config dependency DEBUG_VM: True
+  config dependency HUGETLB_PAGE: True
+  config dependency KSM: True
+  config dependency MEM_SOFT_DIRTY: True
+  config dependency SHMEM: True
+  localization list=/home/nixon/kernel-build-env/build/rust-localize/vma_rust.list lines=43 sha256=d18f11c807237a4979f8a8935934761c9a7b975308fd9b9bfed93b243e98e754
+  archive membership entries matching vma_rust.o=['/home/nixon/kernel-build-env/build/mm/vma_rust.o']
+  raw nm undefined count=64 exact versus oracle; relocation-referenced undefined surface=62 exact in verify_artifact (vm_committed_as and vma_dummy_vm_ops are raw undefined data symbols not relocation-code references)

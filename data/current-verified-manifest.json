@@ -4977,12 +4977,35 @@
   {
    "artifact_path": "kernel-rust/mm/vma.c.rs",
    "integrated_path": "mm/vma_rust.rs",
-   "kind": "bulk-transcription",
-   "sha256": "f4d05f54e388bd228896d4122eeff1dd4b5e4729ca8873a46aabe37228939f89",
+   "component_files": [
+    {
+     "artifact_path": "kernel-rust/mm/vma_abi.rs",
+     "integrated_path": "mm/vma_abi.rs",
+     "sha256": "ee8ea30a326980d1358a78058896c9ed51f749faddd75b1ed6c860211131caea"
+    },
+    {
+     "artifact_path": "kernel-rust/mm/vma_merge.rs",
+     "integrated_path": "mm/vma_merge.rs",
+     "sha256": "5420b2384f7ca66aec5f1396903a3418158453234626c68af4fe0e4c4d9ff5c1"
+    },
+    {
+     "artifact_path": "kernel-rust/mm/vma_munmap.rs",
+     "integrated_path": "mm/vma_munmap.rs",
+     "sha256": "77deaff9aa52701265881a6d2bae369e531c487c1f434512004c4339d98be571"
+    },
+    {
+     "artifact_path": "kernel-rust/mm/vma_mmap.rs",
+     "integrated_path": "mm/vma_mmap.rs",
+     "sha256": "f80c185474cf5d269c18ee87d15433995bcd5eeae229f759a12332e88bc9453e"
+    }
+   ],
+   "kind": "c_source",
+   "sha256": "ced241386adbc3107e9c8314706be07d8d18ae032dc72aa0a8fdc555e0ec7d5a",
    "source_path": "mm/vma.c",
-   "paradigm": "object-level-transcription",
-   "reclassified": "content-audit-2026-12-28",
-   "validation_level": "byte-exact-transcription"
+   "paradigm": "source-level-rust",
+   "validation_level": "interface-oracle-match+differential-functional-verified+memory-ordering-reviewed+population-boot+stress",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2026-12-31"
   },
   {
    "artifact_path": "kernel-rust/mm/vmscan.c.rs",

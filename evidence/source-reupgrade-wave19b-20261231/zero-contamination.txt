@@ -1,0 +1,61 @@
+wave-19b zero-contamination scan — mm/vma modular Rust composition
+
+kernel-rust/mm/vma.c.rs:
+  rust_helper: absent
+  include_bytes!: absent
+  include_str!: absent
+  global_asm!: absent (0 occurrences)
+  core::arch::asm! occurrences: 0
+  panic!/unwrap/expect occurrences: panic=0 unwrap=0 expect=0
+kernel-rust/mm/vma_abi.rs:
+  rust_helper: absent
+  include_bytes!: absent
+  include_str!: absent
+  global_asm!: absent (0 occurrences)
+  core::arch::asm! occurrences: 12
+  panic!/unwrap/expect occurrences: panic=0 unwrap=0 expect=0
+kernel-rust/mm/vma_merge.rs:
+  rust_helper: absent
+  include_bytes!: absent
+  include_str!: absent
+  global_asm!: absent (0 occurrences)
+  core::arch::asm! occurrences: 0
+  panic!/unwrap/expect occurrences: panic=0 unwrap=0 expect=0
+kernel-rust/mm/vma_munmap.rs:
+  rust_helper: absent
+  include_bytes!: absent
+  include_str!: absent
+  global_asm!: absent (0 occurrences)
+  core::arch::asm! occurrences: 0
+  panic!/unwrap/expect occurrences: panic=0 unwrap=0 expect=0
+kernel-rust/mm/vma_mmap.rs:
+  rust_helper: absent
+  include_bytes!: absent
+  include_str!: absent
+  global_asm!: present (1 occurrence)
+  core::arch::asm! occurrences: 3
+  panic!/unwrap/expect occurrences: panic=0 unwrap=0 expect=0
+
+assembly sites are deliberate architecture/bit-operation compositions only:
+  vma_abi.rs task_size_max: two x86 LA57 alternative_io mov-immediate blocks with .altinstructions/.altinstr_replacement metadata
+  vma_abi.rs atomic_xadd/cmpxchg/bit-test wrappers: LOCK-prefixed or plain bit instructions matching kernel atomics
+  vma_mmap.rs BUG composition: ud2 for the unreachable upstream BUG() path
+  vma_mmap.rs anonymous_vma root bit0 helpers: deliberately non-LOCKed bts/btr per upstream locking comment
+  vma_mmap.rs vma_mmu_pagesize weak trampoline: jumps to vma_mmu_pagesize_body to preserve the oracle weak-symbol surface
+
+standalone object /home/nixon/linux-kernel-rust-rewrite/evidence/source-reupgrade-wave19b-20261231/oracle-objects/vma-rust-standalone.o:
+  nm rust_helper occurrences=0
+  nm panic-case-insensitive occurrences=0
+  strings rust_helper occurrences=0
+  strings panic-case-insensitive occurrences=0
+  sha256=7f36aa119d6c63c24d1bba76af0d6ca91fae7669cb392d6561d8d4761f654e96
+integrated object /home/nixon/kernel-build-env/build/mm/vma_rust.o:
+  nm rust_helper occurrences=0
+  nm panic-case-insensitive occurrences=0
+  strings rust_helper occurrences=0
+  strings panic-case-insensitive occurrences=0
+  sha256=e7c7b04f21c73e9d3f826e04632157880cb72cc848163962d171b4147868bc04
+
+notes:
+  panic/unwrap/expect counts are lexical source checks; actual production paths use explicit error returns and panic=abort compilation.
+  core::arch::asm!/global_asm! occurrences are machine-composition primitives, not embedded oracle byte payloads; byteverify independently fails strict section-byte equality, proving no reused oracle payload.

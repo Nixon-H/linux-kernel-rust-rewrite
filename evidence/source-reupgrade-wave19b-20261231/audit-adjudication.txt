@@ -1,0 +1,146 @@
+wave-19b audit adjudication — mm/vma.c source re-upgrade
+
+ACTIVE CONFIGURATION SCOPE
+
+The validated translation unit is Linux 7.3.7 mm/vma.c as compiled in the
+migration kernel: x86-64, SMP enabled, NR_CPUS=2, 4 KiB pages, stack grows
+down, ARCH_PKEY_BITS=4, UPROBES disabled, KSM disabled, SHMEM disabled,
+MEM_SOFT_DIRTY disabled, HUGETLB_PAGE disabled, DEBUG_VM/DEBUG_VM_MAPLE_TREE
+disabled, LOCKDEP/PROVE_LOCKING disabled, BUG diagnostic generation inactive,
+and no COMPAT runtime surface claimed.  Constants and control flow implement
+this configuration exactly.  rustc dependency metadata records the relevant
+config wildcards (ARCH_PKEY_BITS, STACK_GROWSUP, BUG, LOCKDEP, DEBUG_VM,
+HUGETLB_PAGE, KSM, MEM_SOFT_DIRTY, SHMEM), so config changes invalidate the
+object rather than silently widening the claim.
+
+PROVENANCE AND INHERITANCE
+
+The pre-existing artifact was an object-level byte-level transcription and was
+not trusted as implementation evidence.  It is preserved byte-for-byte as
+pretranscription-vma.c.rs with sha256
+f4d05f54e388bd228896d4122eeff1dd4b5e4729ca8873a46aabe37228939f89.  The
+pristine upstream source is archived as upstream-vma.c with sha256
+4d8607371a5792de940803a79029a7c73b6a8215c807f8968b674bd40ab4f7c2, and the GCC
+oracle object sha256 is 06e5485a0a41b88f715f4dbee27b3fd19129297765e158e011992df553f678bd.
+
+The replacement is a new modular source-level implementation of 5,260 Rust
+lines: a seven-line crate root plus vma_abi.rs (1,995 lines), vma_merge.rs
+(1,484), vma_munmap.rs (669), and vma_mmap.rs (1,105).  It has no rust_helper
+edge, kernel-C fallback, compatibility table, panic edge, bytecode/ELF/machine
+payload, dummy iterator, or behavioral null implementation.  Inline assembly
+is limited to architecture/atomic composition documented in
+zero-contamination.txt; the maple/VMA logic itself is Rust.
+
+Two concrete defects found during the re-review were fixed before validation:
+mapping_can_writeback now dereferences inode_to_bdi exactly as upstream rather
+than adding an impossible-null guard, and do_brk_flags uses the correct
+READ_IMPLIES_EXEC value 0x400000 (bit 22) rather than the prior bit-26 error.
+VM_STACK_INCOMPLETE_SETUP was also corrected to the upstream composition
+VM_RAND_READ | VM_SEQ_READ | VM_STACK_EARLY; the final term folds to zero on
+x86 because STACK_GROWSUP is off, but the source-level composition is correct.
+
+INTERFACE AND LOCALIZATION
+
+Standalone and integrated oracle-interface comparisons are MATCH: no missing
+defined symbols, no missing or extra semantic undefined symbols, no binding
+mismatches, and no shim contamination.  Oracle defines 73 symbols; Rust defines
+79 because six Rust-mangled crate-internal/compiler artifacts are accepted:
+vms_clear_ptes, acct_stack_growth, vms_abort_munmap_vmas, __mmap_complete,
+vma_mmu_pagesize_body, and one core::array Default body.  The 43 oracle-local
+exact-name symbols are localized by the consumed vma_rust list.  The raw
+undefined set is 64 symbols in both objects; the relocation-referenced semantic
+undefined set verified by verify_artifact is 62 in both, with vm_committed_as
+and vma_dummy_vm_ops accounting for the raw/relocation-only counting difference.
+vma_mmu_pagesize is the single weak symbol in both surfaces, implemented as a
+deliberate weak trampoline to the Rust body.
+
+Standalone verify_artifact passes: exact undefined surface, exact seven
+nonempty-section inventory, panic gate clean, rodata strings clean, weak symbol
+count exact.  Integrated verify_artifact passes the same gates.  Standalone and
+integrated Rust .text are byte-identical (16,485 bytes, sha256
+c8d7df2ee4e30203d9de8063562665136becd7dbe867d34cf592777019d19d4b), so the
+host-tested instructions are the instructions linked into the kernel.
+
+SEMANTIC EVIDENCE
+
+The controlling host evidence is exact-machine-code differential execution,
+not compile success or API similarity.  The harness co-links the GCC oracle
+and genuine Rust object under controlled externs, renames oracle publics only
+in disposable host copies, and compares ordered event transcripts plus semantic
+memory hashes.  Final result for both standalone and integrated objects: 72
+checks, zero failures, rc 0.  The detailed oracle and Rust transcripts are
+byte-identical 482-line/9,871-byte traces with sha256
+5b65a005626d4db5f7f7d511163107938faa22dc4225d6284390f161baccb07d and an empty
+diff.
+
+Coverage includes unlink_file_vma batching/flushing, dirty-tracking and
+writenotify decisions, and direct exposed oracle-local helper matrices for
+split anon-pgoff reconstruction/wraparound, fork-child list shapes, shared
+writable/maywrite bit packing, writeback null/capability paths, thread-flag
+positions including high bits, signal/notify suppression, security capability
+propagation, committed-memory unaccounting arguments, sequence-count increment
+and wrap/reset, VMA write-start fast/slow edges, and detached refcount
+transitions including invalid/saturated input states.  host-coverage.txt states
+the deliberate non-claims; full mmap/munmap/merge validation rests on the
+line-by-line review, interface proof, integrated boot, and stress workload.
+
+MEMORY ORDERING AND ERROR PATHS
+
+memory-ordering-review.txt adjudicates refcount detach/attach ordering,
+sequence-count fence placement, atomic/sticky VMA flag preservation,
+anon-vma publication acquire pairing, all-locks bit atomicity, maple lock-mask
+handling, rmap/i_mmap locking, TLB/unmap ordering, mmap/munmap error unwinding,
+and uprobe config folding.  Key conclusions: the LOCK xadd detach path and
+acquire composition are correct; seqcount begin/end fence placement matches
+upstream; mm all-locks uses LOCKed bitops exactly for mapping flags but
+deliberately non-LOCKed bitops for anon-vma rb_root bit0; merge sticky flags
+preserve VM_MAYBE_GUARD under the VMA write lock; vma_modify_flags writes the
+merged flags back only on VMA_MERGE_SUCCESS; mt_on_stack is a LOCKDEP-only
+no-op in this config; uprobe hooks are no-ops because UPROBES is disabled; and
+mmap/munmap error paths preserve upstream unaccount/fput/reattach/unlock
+ordering exactly.
+
+REPRESENTATION
+
+Strict byteverify fails as expected for an independently compiled LLVM port:
+.altinstr_replacement differs while remaining 20 bytes, .text is 16,350 versus
+16,485 bytes, and relocation count is 183 versus 350.
+representation-comparison.txt maps these to x86 inline-asm register allocation,
+compiler inlining/helper boundaries, and relocation representation.  A strict
+linear call/relocation comparison has 45/74 exact sequences and 29 differing;
+that metric is not control-flow-aware and is explicitly not claimed as equality.
+The differences are dominated by out-of-line Rust helpers that GCC inlines,
+oracle-local helper boundary choices, and linear layout/cold-branch ordering.
+Byteverify failure is evidence against payload reuse, not evidence of a semantic
+substitute.
+
+RUNTIME
+
+The full localized kernel build completed rc 0 and produced bzImage sha256
+0e8bd784c15d45209ceffd97b67a2199a7e7f91cc769169ed3ac3f40441b1b59 (build #193).
+The final population boot used that image and passed both initramfs markers
+with 88 top-level KUnit suites, 651 pass / 0 fail / 7 skip / 658 total, zero
+kernel failure patterns, and a live initramfs.  qemu_rc=124 for the simple boot
+is the normal baseline-harness timeout after completion.
+
+Quick SMP2 stress passed rc 0 in 33 seconds with two activated CPUs, 10 unique
+passes, zero failures, canonical 88/651/0/7/658 KUnit population, clean
+shutdown, and zero anomalies.  The mandatory unshortened 240-second SMP2 soak
+passed rc 0 in 269 seconds end-to-end with two activated CPUs, two passes,
+zero failures, canonical KUnit population, clean shutdown, zero anomalies, and
+mixedsoak duration_s=240 elapsed_ms=240005 errors=0.  That workload executed
+15,093,580 mmap operations, 1,708,324 file operations, 3,839,680 syscall
+operations, 6,171,870 scheduler increments, 57,864 forks, and 2,893 pipe
+rounds.  This directly exercises the mmap/munmap/mprotect/brk-like memory-map
+paths under SMP rather than merely booting the object.
+
+NON-CLAIMS
+
+No claim is made for alternate architectures, stack-grows-up, CONFIG_UPROBES,
+KSM, SHMEM, hugetlb, MEM_SOFT_DIRTY, LOCKDEP/PROVE_LOCKING diagnostic paths,
+DEBUG_VM validation, more than two CPUs, formal weak-memory proof, broad
+production workload diversity, or performance parity.  Host tests use controlled
+extern scaffolding and cannot replace real maple-tree/page-table execution;
+the integrated boot/stress supplies that runtime evidence.  The 240-second SMP2
+soak is strong validation for this configuration but does not create claims for
+inactive configurations.
