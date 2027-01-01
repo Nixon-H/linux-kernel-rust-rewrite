@@ -102,3 +102,50 @@ Loopback-only traffic exercises skbuff/dev/filter partially; rtnetlink needs net
 Measure before converting — if coverage is thin, the net waves need harness extension (e.g. a
 netlink-operation workload in the stress battery) BEFORE conversion starts, since differential+boot
 evidence alone is thin for a subsystem this concurrent. Documented as a wave prerequisite.
+
+## 5. Validation-reality stratification (added by mainline config analysis) — REVISES TIER-A ORDERING
+
+Config analysis of the validation kernel (701 enabled options, 1051 unset) reveals several Tier-A/B
+units are wired but RUNTIME-INERT in this config — conversion evidence for them would rest almost
+entirely on host differential harnesses, with boot/stress providing near-zero execution coverage.
+
+### Confirmed inert or near-inert (REPRIORITIZED DOWN)
+
+- **net core cluster (dev/skbuff/filter/rtnetlink/sock/neighbour ~172KB)**: CONFIG_INET unset,
+  CONFIG_UNIX unset — no socket protocol families exist. skbuff data-path (xmit/receive) never runs.
+  Partially-live surface: loopback netdevice registers at boot (dev core executes), AF_NETLINK is
+  always available under CONFIG_NET — userspace CAN exercise netlink+rtnetlink+skbuff-alloc paths.
+  But the deep concurrent data plane is unreachable. Conversion value is semantic-genuineness only.
+- **net/core/filter.c (48KB, BPF engine)**: CONFIG_BPF_SYSCALL unset — the bpf() syscall does not
+  exist; verifier/JIT paths unreachable from userspace. Near-totally inert.
+- **lib/zstd decompressors (73KB combined)**: runtime users (btrfs/squashfs/initramfs-decompression)
+  absent or boot-time-only. Verify per-unit; treat as low priority until a runtime consumer exists.
+
+### Confirmed live (HIGH PRIORITY UNCHANGED OR RAISED)
+
+- **kernel/sched quartet**: SMP=y, HOTPLUG_CPU=y, soak exercises scheduling hard (schedyield/schedmutex
+  workloads exist). Fully live. NOTE: HIGH_RES_TIMERS/NO_HZ_IDLE unset — tick behavior is simpler;
+  conversion lanes must document config-fold scope like wave-19b did for vma.
+- **kernel/workqueue (in flight), kernel/rcu/tree**: unconditionally live in SMP.
+- **mm/memory, mm/page_alloc, mm/slub**: fully live, hammered by mmapchurn/mempressure.
+- **fs/namei+namespace+dcache**: live — procscan/tmpfsio/forkexec exercise heavily.
+- **kernel/cgroup**: CGROUPS=y but CGROUP_SCHED unset — core live, sched-integration inert.
+- **kernel/events/core (perf)**: PERF_EVENTS=y — live but ZERO soak coverage (no perf workload exists).
+  Harness gap noted; perf is observability with lower corruption blast radius — acceptable ordering.
+
+### Revised Tier-A conversion order
+
+1. kernel/sched quartet (serialized internally per section 1)
+2. kernel/rcu/tree
+3. mm/memory → mm/page_alloc+slub (allocator pair)
+4. fs/namei+namespace+dcache (VFS family)
+5. kernel/cgroup, kernel/printk, kernel/signal
+6. kernel/events/core (consider perf workload harness extension first)
+7. net cluster + filter — ONLY after all live subsystems, or if config evolves to enable INET/UNIX
+8. zstd decompressors — lowest
+
+### Harness-extension scope revision
+
+The net soak workload scope shrinks to netlink-only (viable: AF_NETLINK always present). INET/UNIX
+socket coverage is impossible in this config — a workload emitting skip is correct but low-value.
+Decision deferred: netlink-only harness extension is worthwhile only immediately before net waves.
