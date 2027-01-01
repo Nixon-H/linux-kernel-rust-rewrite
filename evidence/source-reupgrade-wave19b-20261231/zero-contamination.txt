@@ -40,7 +40,7 @@ assembly sites are deliberate architecture/bit-operation compositions only:
   vma_abi.rs task_size_max: two x86 LA57 alternative_io mov-immediate blocks with .altinstructions/.altinstr_replacement metadata
   vma_abi.rs atomic_xadd/cmpxchg/bit-test wrappers: LOCK-prefixed or plain bit instructions matching kernel atomics
   vma_mmap.rs BUG composition: ud2 for the unreachable upstream BUG() path
-  vma_mmap.rs anonymous_vma root bit0 helpers: deliberately non-LOCKed bts/btr per upstream locking comment
+  vma_mmap.rs anon_vma root bit0 helpers: deliberately non-LOCKed bts/btr per upstream locking comment
   vma_mmap.rs vma_mmu_pagesize weak trampoline: jumps to vma_mmu_pagesize_body to preserve the oracle weak-symbol surface
 
 standalone object /home/nixon/linux-kernel-rust-rewrite/evidence/source-reupgrade-wave19b-20261231/oracle-objects/vma-rust-standalone.o:
@@ -58,4 +58,4 @@ integrated object /home/nixon/kernel-build-env/build/mm/vma_rust.o:
 
 notes:
   panic/unwrap/expect counts are lexical source checks; actual production paths use explicit error returns and panic=abort compilation.
-  core::arch::asm!/global_asm! occurrences are machine-composition primitives, not embedded oracle byte payloads; byteverify independently fails strict section-byte equality, proving no reused oracle payload.
+  core::arch::asm!/global_asm! occurrences are machine-composition primitives, not embedded oracle byte payloads; byteverify independently fails strict section-byte equality, proving the oracle object payload was not reused wholesale.

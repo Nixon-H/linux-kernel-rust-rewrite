@@ -3,20 +3,20 @@ wave-19b audit adjudication — mm/vma.c source re-upgrade
 ACTIVE CONFIGURATION SCOPE
 
 The validated translation unit is Linux 7.3.7 mm/vma.c as compiled in the
-migration kernel: x86-64, SMP enabled, NR_CPUS=2, 4 KiB pages, stack grows
-down, ARCH_PKEY_BITS=4, UPROBES disabled, USERFAULTFD disabled, NUMA
-disabled, TRANSPARENT_HUGEPAGE disabled, ANON_VMA_NAME disabled, KSM disabled,
-SHMEM disabled, MEM_SOFT_DIRTY disabled, HUGETLB_PAGE disabled,
-DEBUG_VM/DEBUG_VM_MAPLE_TREE disabled, LOCKDEP/PROVE_LOCKING disabled, BUG
-diagnostic generation inactive, and no COMPAT runtime surface claimed.
-Constants and control flow implement this configuration exactly.  rustc
-dependency metadata records the annotated config wildcards ARCH_PKEY_BITS,
-STACK_GROWSUP, BUG, LOCKDEP, DEBUG_VM, HUGETLB_PAGE, KSM, MEM_SOFT_DIRTY, and
-SHMEM.  It does not record direct vma-object wildcard edges for the inactive
-UPROBES, USERFAULTFD, NUMA, TRANSPARENT_HUGEPAGE, or ANON_VMA_NAME folds;
-those configurations are outside this validation claim and enabling any of
-them requires explicit re-review/rebuild rather than reliance on the current
-artifact.
+migration kernel: x86-64, SMP enabled, PER_VMA_LOCK enabled, NR_CPUS=2, 4 KiB
+pages, stack grows down, X86_USER_SHADOW_STACK disabled, ARCH_PKEY_BITS=4,
+UPROBES disabled, USERFAULTFD disabled, NUMA disabled, TRANSPARENT_HUGEPAGE
+disabled, ANON_VMA_NAME disabled, KSM disabled, SHMEM disabled,
+MEM_SOFT_DIRTY disabled, HUGETLB_PAGE disabled, DEBUG_VM/DEBUG_VM_MAPLE_TREE
+disabled, LOCKDEP/PROVE_LOCKING disabled, BUG diagnostic generation inactive,
+and no COMPAT runtime surface claimed.  Constants and control flow implement
+this configuration exactly.  rustc dependency metadata records the annotated
+config wildcards SMP, PER_VMA_LOCK, NUMA, KSM, USERFAULTFD, UPROBES,
+TRANSPARENT_HUGEPAGE, ANON_VMA_NAME, X86_USER_SHADOW_STACK, ARCH_PKEY_BITS,
+STACK_GROWSUP, BUG, LOCKDEP, DEBUG_VM, HUGETLB_PAGE, MEM_SOFT_DIRTY, and
+SHMEM.  Those edges invalidate the object for rebuild/re-review when the
+configuration changes; they do not by themselves create an alternate-config
+correctness claim.
 
 PROVENANCE AND INHERITANCE
 
@@ -43,6 +43,11 @@ READ_IMPLIES_EXEC value 0x400000 (bit 22) rather than the prior bit-26 error.
 VM_STACK_INCOMPLETE_SETUP was also corrected to the upstream composition
 VM_RAND_READ | VM_SEQ_READ | VM_STACK_EARLY; the final term folds to zero on
 x86 because STACK_GROWSUP is off, but the source-level composition is correct.
+A final build-hygiene correction then added missing CONFIG_* dependency
+annotations in comments only.  The rebuilt integrated object is byte-identical to the pre-repair object
+(sha256 e7c7b04f21c73e9d3f826e04632157880cb72cc848163962d171b4147868bc04),
+and the post-repair targeted differential still passes 72/0, so all runtime
+and machine-code evidence remains exactly applicable.
 
 INTERFACE AND LOCALIZATION
 
@@ -59,6 +64,7 @@ both.  The two-symbol difference is vm_committed_as and vma_dummy_vm_ops: both
 are genuine undefined data symbols with absolute R_X86_64_32S references, but
 32S references are outside that verifier extraction filter.  Oracle/Rust
 surfaces match exactly under either counting method.
+
 vma_mmu_pagesize is the single weak symbol in both surfaces, implemented as a
 deliberate weak trampoline to the Rust body.
 
@@ -139,17 +145,20 @@ zero failures, canonical KUnit population, clean shutdown, zero anomalies, and
 mixedsoak duration_s=240 elapsed_ms=240005 errors=0.  That workload executed
 15,093,580 mmap operations, 1,708,324 file operations, 3,839,680 syscall
 operations, 6,171,870 scheduler increments, 57,864 forks, and 2,893 pipe
-rounds.  This directly exercises the mmap/munmap/mprotect/brk-like memory-map
-paths under SMP rather than merely booting the object.
+rounds.  The combined runtime evidence directly exercises mmap/munmap,
+mprotect, and mremap in mmapchurn plus sustained mmap/munmap allocation and
+teardown in mixedsoak under SMP rather than merely booting the object.  No
+dedicated brk-pattern workload is claimed.
 
 NON-CLAIMS
 
-No claim is made for alternate architectures, stack-grows-up, CONFIG_UPROBES,
-USERFAULTFD, NUMA, TRANSPARENT_HUGEPAGE, ANON_VMA_NAME, KSM, SHMEM, hugetlb,
-MEM_SOFT_DIRTY, LOCKDEP/PROVE_LOCKING diagnostic paths,
-DEBUG_VM validation, more than two CPUs, formal weak-memory proof, broad
-production workload diversity, or performance parity.  Host tests use controlled
-extern scaffolding and cannot replace real maple-tree/page-table execution;
-the integrated boot/stress supplies that runtime evidence.  The 240-second SMP2
-soak is strong validation for this configuration but does not create claims for
+No claim is made for alternate architectures, non-SMP/uniprocessor builds,
+PER_VMA_LOCK-disabled kernels, stack-grows-up, X86_USER_SHADOW_STACK-enabled
+kernels, CONFIG_UPROBES, USERFAULTFD, NUMA, TRANSPARENT_HUGEPAGE,
+ANON_VMA_NAME, KSM, SHMEM, hugetlb, MEM_SOFT_DIRTY, LOCKDEP/PROVE_LOCKING
+diagnostic paths, DEBUG_VM validation, more than two CPUs, formal weak-memory
+proof, broad production workload diversity, or performance parity.  Host tests
+use controlled extern scaffolding and cannot replace real maple-tree/page-table
+execution; the integrated boot/stress supplies that runtime evidence.  The
+240-second SMP2 soak is strong validation for this configuration but does not create claims for
 inactive configurations.

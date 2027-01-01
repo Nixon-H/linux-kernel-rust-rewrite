@@ -9281,19 +9281,24 @@ linkage.
 
 Validation is x86-64 active-config plus oracle-co-linked exact-machine-code
 host evidence, population boot, quick SMP2 stress, and the mandatory SMP2
-soak.  No claim is made for alternate architectures, stack-grows-up,
-UPROBES, USERFAULTFD, NUMA, TRANSPARENT_HUGEPAGE, ANON_VMA_NAME, KSM, SHMEM,
-hugetlb, MEM_SOFT_DIRTY, LOCKDEP/PROVE_LOCKING diagnostic paths,
-DEBUG_VM validation, more than two CPUs, formal weak-memory proof,
-broad production workload diversity, or performance parity.  Host
-tests intentionally do not reimplement the full maple-tree/page-table/TLB/mm
-environment; those paths are validated by line review, exact interface proof,
-and the real in-kernel boot/stress workload.  The vma-object depinfo records
-the annotated ARCH_PKEY_BITS/STACK_GROWSUP/BUG/LOCKDEP/DEBUG_VM/HUGETLB_PAGE/
-KSM/MEM_SOFT_DIRTY/SHMEM wildcards, but not direct wildcard edges for the
-inactive UPROBES/USERFAULTFD/NUMA/TRANSPARENT_HUGEPAGE/ANON_VMA_NAME folds;
-enabling any of those configurations requires explicit re-review/rebuild
-rather than reliance on the current artifact.
+soak.  No claim is made for alternate architectures, non-SMP/uniprocessor
+builds, PER_VMA_LOCK-disabled kernels, stack-grows-up,
+X86_USER_SHADOW_STACK-enabled kernels, UPROBES, USERFAULTFD, NUMA,
+TRANSPARENT_HUGEPAGE, ANON_VMA_NAME, KSM, SHMEM, hugetlb, MEM_SOFT_DIRTY,
+LOCKDEP/PROVE_LOCKING diagnostic paths, DEBUG_VM validation, more than two
+CPUs, formal weak-memory proof, broad production workload diversity, or
+performance parity.  Host tests intentionally do not reimplement the full
+maple-tree/page-table/TLB/mm environment; those paths are validated by line
+review, exact interface proof, and the real in-kernel boot/stress workload.
+A final comment-only CONFIG_* dependency-annotation correction added the
+missing wildcard edges.  The locked object rebuild produced an integrated
+object byte-identical to the pre-repair object, sha256
+e7c7b04f21c73e9d3f826e04632157880cb72cc848163962d171b4147868bc04, and the
+post-repair targeted differential remained 72/0; the vma-object
+depinfo now records SMP, PER_VMA_LOCK, NUMA, KSM, USERFAULTFD, UPROBES,
+TRANSPARENT_HUGEPAGE, ANON_VMA_NAME, X86_USER_SHADOW_STACK, ARCH_PKEY_BITS,
+STACK_GROWSUP, BUG, LOCKDEP, DEBUG_VM, HUGETLB_PAGE, MEM_SOFT_DIRTY, and
+SHMEM wildcard edges.
 
 Wave-cost observations:
 

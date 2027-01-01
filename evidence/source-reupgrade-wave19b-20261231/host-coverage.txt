@@ -21,11 +21,11 @@ Standalone and integrated Rust objects both pass all 72 checks
 against the renamed GCC oracle object.  In addition to the exported helpers
 above, host-only objcopy renaming/globalization exposes the following
 oracle-local exact-name machine-code helpers for direct differential edge
-matrixes: `__linear_anon_page_index`, `vma_is_fork_child`,
+matrices: `__linear_anon_page_index`, `vma_is_fork_child`,
 `is_shared_maywrite`, `vma_is_shared_writable`, `vma_fs_can_writeback`,
 `test_ti_thread_flag`, `signal_pending`,
 `security_vm_enough_memory_mm`, `vm_unacct_memory`, `vma_end_write_all`,
-`vma_start_write`, and `vma_mark_detached`.  Those matrixes cover split
+`vma_start_write`, and `vma_mark_detached`.  Those matrices cover split
 anon-pgoff reconstruction and wraparound, list empty/singular/multi shape,
 shared writable/maywrite bit packing, writeback null/capability paths,
 thread-flag bit positions including high bits, signal/notify suppression,
@@ -50,8 +50,13 @@ Deliberately not claimed host-side:
   unconditionally; the Rust implementation now matches that exactly.  Both
   implementations therefore fault if the kernel invariant is violated, and a
   host test cannot usefully execute the normal return path for that case.
+* Dedicated brk-pattern behavior.  mmapchurn covers mmap/munmap/mprotect/
+  mremap and mixedsoak covers sustained mmap/munmap, but no explicit brk
+  edge-matrix workload is claimed.  do_brk_flags is covered by source-level
+  review, constant probing, interface proof, and incidental in-kernel use.
 * Non-active configurations (UPROBES, USERFAULTFD and userfaultfd write
   protect, KSM, transparent huge pages, NUMA, ANON_VMA_NAME, hugetlb,
-  MEM_SOFT_DIRTY, LOCKDEP, DEBUG_VM, PROC_FS, non-x86, and stack grows-up).
-  Constants and config folds are validated for the active x86-64
+  MEM_SOFT_DIRTY, LOCKDEP, DEBUG_VM, PROC_FS, X86_USER_SHADOW_STACK,
+  PER_VMA_LOCK-disabled/non-SMP composition, non-x86, and stack grows-up).
+  Constants and config folds are validated for the active x86-64 SMP
   configuration only.

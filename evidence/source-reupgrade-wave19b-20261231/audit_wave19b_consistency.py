@@ -43,7 +43,7 @@ check(len(rows) == 1, 'vma exactly one integrated manifest row', len(rows))
 root = f'{REPO}/kernel-rust/mm/vma.c.rs'
 integrated_root = f'{TREE}/mm/vma_rust.rs'
 components = [
-    ('vma_abi.rs', 'ee8ea30a326980d1358a78058896c9ed51f749faddd75b1ed6c860211131caea'),
+    ('vma_abi.rs', 'cf65ab5e275e0b4f5dac166601aa8635dee4083d68fcc7941399a0a1f6db0c69'),
     ('vma_merge.rs', '5420b2384f7ca66aec5f1396903a3418158453234626c68af4fe0e4c4d9ff5c1'),
     ('vma_munmap.rs', '77deaff9aa52701265881a6d2bae369e531c487c1f434512004c4339d98be571'),
     ('vma_mmap.rs', 'f80c185474cf5d269c18ee87d15433995bcd5eeae229f759a12332e88bc9453e'),
@@ -168,6 +168,16 @@ check(open(f'{ED}/compile-vma.rc').read().strip() == '0'
 check(open(f'{ED}/kernel-build.rc').read().strip() == '0'
       and 'Kernel: arch/x86/boot/bzImage is ready  (#193)' in open(f'{ED}/kernel-build.log').read(),
       'integrated kernel build rc0 image #193')
+check(open(f'{ED}/config-dependency-fix/build.rc').read().strip() == '0'
+      and 'RUSTC     mm/vma_rust.o' in open(f'{ED}/config-dependency-fix/build.log').read(),
+      'comment-only dependency repair rebuild rc0')
+check(open(f'{ED}/config-dependency-fix/targeted-differential.rc').read().strip() == '0'
+      and 'checks=72 failures=0' in open(f'{ED}/config-dependency-fix/targeted-differential.log').read(),
+      'post-repair targeted differential rc0 72/0')
+edge_lines = [x for x in open(f'{ED}/config-dependency-fix/depinfo-config-edges.txt').read().splitlines()
+              if x.startswith('include/config/')]
+check(len(edge_lines) == 17 and 'include/config/X86_USER_SHADOW_STACK' in edge_lines,
+      'config dependency edge inventory records exact 17 wildcards', len(edge_lines))
 
 recorded_hash = '5b65a005626d4db5f7f7d511163107938faa22dc4225d6284390f161baccb07d'
 with gzip.open(f'{ED}/host-differential/differential-oracle.trace.gz', 'rb') as f:
@@ -214,7 +224,7 @@ for needle in ('LOCK-prefixed xaddl', 'do_raw_write_seqcount_begin/end',
                'VM_MAYBE_GUARD', 'reusable_anon_vma_exact',
                'non-LOCKed bts/btr', 'MT_FLAGS_LOCK_MASK=0x300',
                'uprobe hooks are no-ops', 'mt_on_stack',
-               'No direct include/config/UPROBES wildcard edge'):
+               'include/config/UPROBES wildcard edge is'):
     check(needle in ordering, f'memory-ordering review covers {needle}')
 
 byteverify = json.load(open(f'{ED}/byteverify.json'))['mm/vma']
@@ -236,13 +246,23 @@ check('standalone/integrated .text byte-identical=True' in provenance
       and 'raw nm undefined count=64 exact versus oracle' in provenance
       and 'verify_artifact PC32/PLT32/GOTPCREL undefined surface=62 exact' in provenance,
       'integrated provenance records text/interface identity')
+for needle in ('config dependency SMP: True', 'config dependency PER_VMA_LOCK: True',
+               'config dependency NUMA: True', 'config dependency USERFAULTFD: True',
+               'config dependency UPROBES: True', 'config dependency TRANSPARENT_HUGEPAGE: True',
+               'config dependency ANON_VMA_NAME: True', 'config dependency X86_USER_SHADOW_STACK: True'):
+    check(needle in provenance, f'provenance records automatic edge {needle}')
+check('integrated object sha256 unchanged=e7c7b04f21c73e9d3f826e04632157880cb72cc848163962d171b4147868bc04' in provenance,
+      'provenance records byte-identical comment-only dependency repair')
 link = open(f'{ED}/link-membership-evidence.txt').read()
 for needle in ('mm/vma_rust.o', 'objcopy --localize-symbols=./rust-localize/vma_rust.list',
                'mm/vma_abi.rs', 'mm/vma_merge.rs', 'mm/vma_munmap.rs', 'mm/vma_mmap.rs'):
     check(needle in link, f'link membership evidence records {needle}')
 cmd_text = open(f'{BUILD}/mm/.vma_rust.o.cmd').read()
-check('include/config/UPROBES' not in cmd_text and 'include/config/USERFAULTFD' not in cmd_text,
-      'depinfo absence of UPROBES/USERFAULTFD wildcard edges matches disclosure')
+for cfg in ('SMP', 'PER_VMA_LOCK', 'NUMA', 'KSM', 'USERFAULTFD', 'UPROBES',
+            'TRANSPARENT_HUGEPAGE', 'ANON_VMA_NAME', 'X86_USER_SHADOW_STACK',
+            'ARCH_PKEY_BITS', 'STACK_GROWSUP', 'BUG', 'LOCKDEP', 'DEBUG_VM',
+            'HUGETLB_PAGE', 'MEM_SOFT_DIRTY', 'SHMEM'):
+    check(f'include/config/{cfg}' in cmd_text, f'depinfo records include/config/{cfg} wildcard edge')
 
 boot = open(f'{ED}/runtime/wave19b-boot-final.audit').read()
 failure_line = next((line for line in boot.splitlines() if line.startswith('QEMU_FAILURE_PATTERNS ')), '')
@@ -276,6 +296,17 @@ for needle in ('mmap_ops=15093580', 'file_ops=1708324', 'syscall_ops=3839680',
                'forks=57864', 'pipes=2893'):
     check(needle in soak_serial, f'soak workload counter {needle}')
 
+adjudication = open(f'{ED}/audit-adjudication.txt').read()
+check('15,093,580 mmap operations' in adjudication and '1,708,324 file operations' in adjudication,
+      'adjudication includes soak counters')
+check('mprotect, and mremap in mmapchurn' in adjudication
+      and 'No\ndedicated brk-pattern workload is claimed' in adjudication,
+      'adjudication precisely distinguishes mmapchurn/mixedsoak workload coverage')
+check('X86_USER_SHADOW_STACK disabled' in adjudication
+      and 'PER_VMA_LOCK enabled' in adjudication
+      and 'do not by themselves create an alternate-config' in adjudication,
+      'adjudication records exact active config/dependency scope')
+
 matrix = open(f'{REPO}/COMPLETION_MATRIX.md').read()
 check('**274 integrated artifacts**' in matrix, 'completion matrix integrated count 274')
 check('**431 integrated explicit byte-exact transcription artifacts**' in matrix,
@@ -296,10 +327,15 @@ check('byte-identical 482-line/9,871-byte traces' in log,
       'implementation log differential result')
 check('duration_s=240' in log and '15,093,580 mmap operations' in log,
       'implementation log soak result')
+check('comment-only CONFIG_* dependency' in log and 'post-repair targeted differential remained 72/0' in log,
+      'implementation log records comment-only dependency repair')
 
 required_files = [
     'README.txt', 'audit-adjudication.txt', 'audit_wave19b_consistency.py',
     'byteverify-input.txt', 'byteverify.json', 'byteverify.log', 'byteverify.rc',
+    'config-dependency-fix/build.log', 'config-dependency-fix/build.rc',
+    'config-dependency-fix/targeted-differential.log', 'config-dependency-fix/targeted-differential.rc',
+    'config-dependency-fix/depinfo-config-edges.txt', 'config-dependency-fix/source-object-hashes.txt',
     'callseq-oracle-rust.txt', 'callseq-pretranscription-rust.txt', 'compare_callseq.py',
     'compile-vma.log', 'compile-vma.rc', 'evidence-index.txt', 'evidence-hashes.txt',
     'host-coverage.txt', 'host-differential/README.txt',

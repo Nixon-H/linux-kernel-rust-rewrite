@@ -69,3 +69,5 @@ vma_start_write
 vms_complete_munmap_vmas
 vms_gather_munmap_vmas
 build_rc=0 finished=2027-01-01T10:09:45+05:30
+
+post-repair note: after this initial integration/build, a comment-only CONFIG_* dependency annotation repair updated vma_abi.rs to sha256 cf65ab5e275e0b4f5dac166601aa8635dee4083d68fcc7941399a0a1f6db0c69 in both canonical and migration-tree copies.  The rebuilt integrated object remained byte-identical at sha256 e7c7b04f21c73e9d3f826e04632157880cb72cc848163962d171b4147868bc04; see config-dependency-fix/.

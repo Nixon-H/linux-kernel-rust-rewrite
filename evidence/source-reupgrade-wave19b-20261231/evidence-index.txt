@@ -12,7 +12,7 @@ interface-vma-integrated.json/.rc — final integrated oracle-interface comparis
 verify-artifact-standalone.log/rc and verify-artifact-integrated.log/rc — exact 62-symbol PC32/PLT32/GOTPCREL verifier undefined surface, exact seven-section inventory, text-size tolerance, clean panic/rodata gates, and exact weak-symbol count
 synthetic-nm-initial.json — initial synthetic-tree symbol inventory used while constructing the modular compile/input composition
 undefined-symbols.txt — raw/semantic undefined-symbol comparison evidence
-integrate-meta.txt / integrated-object-provenance.txt / integrated-object-and-image-hashes.txt / link-membership-evidence.txt / localize.list — canonical-to-migration-tree byte identity, final object/image hashes, exact rustc command, dependency/config edges, 43-symbol localization, archive membership, and standalone/integrated .text identity
+integrate-meta.txt / integrated-object-provenance.txt / integrated-object-and-image-hashes.txt / link-membership-evidence.txt / localize.list — initial integration metadata plus current canonical-to-migration-tree byte identity, final object/image hashes, exact rustc command, dependency/config edges, 43-symbol localization, archive membership, and standalone/integrated .text identity
 oracle-objects/ — preserved GCC oracle object, standalone unlocalized Rust object, standalone localized Rust object, and final integrated Rust object used by interface/host validation
 
 layout/probe.c / rust_probe.rs / c-layout-values.txt / rust-layout-values.txt / private-layout-values.txt — independent C, bindgen-Rust, and private-mirror layout probes
@@ -37,5 +37,6 @@ runtime/wave19b-boot-final.log/.audit/.rc / wave19b-boot-driver.log — final po
 runtime/wave19b-stress-quick.log/.stress.log/-runner.txt/.rc / wave19b-stress-driver.log — quick SMP2 stress PASS rc 0 in 33 seconds, two activated CPUs, 10 unique passes / 0 failures / 4 baseline skips, canonical 88/651/0/7/658 KUnit population, clean shutdown, zero anomalies
 runtime/wave19b-stress-soak240.log/.stress.log/-runner.txt/.rc / wave19b-soak-driver.log — mandatory unshortened 240-second SMP2 soak PASS rc 0 in 269 seconds end-to-end, zero failures, clean shutdown, zero kernel anomalies, canonical KUnit population, mixedsoak duration_s=240 elapsed_ms=240005 errors=0 with 15,093,580 mmap / 1,708,324 file / 3,839,680 syscall operations, 6,171,870 scheduler increments, 57,864 forks, and 2,893 pipe rounds
 
+config-dependency-fix/build.log/.rc / targeted-differential.log/.rc / depinfo-config-edges.txt / source-object-hashes.txt — final comment-only CONFIG_* dependency-annotation repair: locked mm/vma_rust.o rebuild rc 0, integrated object hash unchanged, complete config wildcard edge set, canonical/tree hash identity, and post-repair 72/0 targeted differential
 audit_wave19b_consistency.py / manifest-consistency.txt — reproducible post-bookkeeping audit of manifest counts/row/component hashes, migration-tree identity, localization/interface/artifact gates, layout/host/runtime evidence, matrix/log updates, and evidence presence
 evidence-hashes.txt — sha256 inventory of the final compact evidence files (excluding itself)

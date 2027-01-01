@@ -50,7 +50,7 @@ ATOMIC VMA FLAGS AND STICKY FLAGS
 The active vma_flags representation is one 64-bit word.  Atomic-set-allowed
 and sticky flags both reduce to VM_MAYBE_GUARD (bit 11, mask 0x800) because
 MEM_SOFT_DIRTY is disabled.  propagate_sticky_flags reads sticky bits while the
- VMA write lock is held and ORs them into the merge request; commit_sticky_flags
+VMA write lock is held and ORs them into the merge request; commit_sticky_flags
 (kernel-rust/mm/vma_merge.rs:660) sets those bits on the target before range
 publication/vma_complete, matching upstream's comment that the bits must be
 visible before rmap walkers.  The operation is a write-lock-serialized OR, not
@@ -144,10 +144,9 @@ inline no-ops in this configuration; the uprobe hooks are no-ops, and the Rust
 implementation uses identical no-op helpers while retaining
 skip_vma_uprobe state propagation in the private merge/prepare
 structures.  No uprobe undefined symbols exist in either object;
-raw undefined sets are exact.  No direct include/config/UPROBES wildcard edge
-is present in this object's depinfo; UPROBES is an inactive-config non-claim,
-so enabling it requires deliberate re-review/rebuild rather than reliance on
-the current no-op fold.
+raw undefined sets are exact.  The include/config/UPROBES wildcard edge is
+recorded in depinfo, so enabling it invalidates the object for rebuild and
+re-review rather than silently preserving the current no-op fold.
 
 COMPILER/CPU INTERPRETATION
 

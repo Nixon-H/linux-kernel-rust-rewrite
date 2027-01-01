@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Shared ABI, constants, x86 primitive compositions, and small inline helpers
-//! for the modular source-level `mm/vma.c` conversion.
-//!
-//! The declarations here are deliberately crate-internal.  Exportable upstream
-//! symbols live in the merge/munmap/mmap component modules and in `vma.c.rs`.
-//! Layout-bearing local structures are compile-time checked against the exact
-//! Linux 7.3.7 x86-64 configuration in this tree.
+//! for the modular source-level `mm/vma.c` conversion.  Declarations are
+//! crate-internal; exportable upstream symbols live in component modules and
+//! `vma.c.rs`.  Config-folded dependencies include CONFIG_SMP,
+//! CONFIG_PER_VMA_LOCK, CONFIG_NUMA, CONFIG_KSM, CONFIG_USERFAULTFD,
+//! CONFIG_UPROBES, CONFIG_TRANSPARENT_HUGEPAGE, CONFIG_ANON_VMA_NAME,
+//! CONFIG_X86_USER_SHADOW_STACK.  Layout mirrors are compile-time checked exactly.
 
 #![allow(missing_docs)]
 #![allow(improper_ctypes)]

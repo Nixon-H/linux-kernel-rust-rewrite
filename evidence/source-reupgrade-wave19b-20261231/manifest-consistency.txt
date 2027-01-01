@@ -102,6 +102,9 @@ PASS verify-artifact-standalone.log verify artifact PASS
 PASS verify-artifact-integrated.log verify artifact PASS
 PASS standalone compile rc0 clean
 PASS integrated kernel build rc0 image #193
+PASS comment-only dependency repair rebuild rc0
+PASS post-repair targeted differential rc0 72/0
+PASS config dependency edge inventory records exact 17 wildcards
 PASS compressed oracle trace decompresses to recorded hash
 PASS differential trace is 482 lines and 9871 bytes
 PASS differential diff is empty
@@ -136,7 +139,7 @@ PASS memory-ordering review covers non-LOCKed bts/btr
 PASS memory-ordering review covers MT_FLAGS_LOCK_MASK=0x300
 PASS memory-ordering review covers uprobe hooks are no-ops
 PASS memory-ordering review covers mt_on_stack
-PASS memory-ordering review covers No direct include/config/UPROBES wildcard edge
+PASS memory-ordering review covers include/config/UPROBES wildcard edge is
 PASS strict byteverify expected representation-only failure classes
 PASS representation comparison covers %rax
 PASS representation comparison covers %rcx
@@ -146,13 +149,38 @@ PASS representation comparison covers not control-flow-aware
 PASS representation comparison covers vms_abort_munmap_vmas
 PASS zero-contamination report complete
 PASS integrated provenance records text/interface identity
+PASS provenance records automatic edge config dependency SMP: True
+PASS provenance records automatic edge config dependency PER_VMA_LOCK: True
+PASS provenance records automatic edge config dependency NUMA: True
+PASS provenance records automatic edge config dependency USERFAULTFD: True
+PASS provenance records automatic edge config dependency UPROBES: True
+PASS provenance records automatic edge config dependency TRANSPARENT_HUGEPAGE: True
+PASS provenance records automatic edge config dependency ANON_VMA_NAME: True
+PASS provenance records automatic edge config dependency X86_USER_SHADOW_STACK: True
+PASS provenance records byte-identical comment-only dependency repair
 PASS link membership evidence records mm/vma_rust.o
 PASS link membership evidence records objcopy --localize-symbols=./rust-localize/vma_rust.list
 PASS link membership evidence records mm/vma_abi.rs
 PASS link membership evidence records mm/vma_merge.rs
 PASS link membership evidence records mm/vma_munmap.rs
 PASS link membership evidence records mm/vma_mmap.rs
-PASS depinfo absence of UPROBES/USERFAULTFD wildcard edges matches disclosure
+PASS depinfo records include/config/SMP wildcard edge
+PASS depinfo records include/config/PER_VMA_LOCK wildcard edge
+PASS depinfo records include/config/NUMA wildcard edge
+PASS depinfo records include/config/KSM wildcard edge
+PASS depinfo records include/config/USERFAULTFD wildcard edge
+PASS depinfo records include/config/UPROBES wildcard edge
+PASS depinfo records include/config/TRANSPARENT_HUGEPAGE wildcard edge
+PASS depinfo records include/config/ANON_VMA_NAME wildcard edge
+PASS depinfo records include/config/X86_USER_SHADOW_STACK wildcard edge
+PASS depinfo records include/config/ARCH_PKEY_BITS wildcard edge
+PASS depinfo records include/config/STACK_GROWSUP wildcard edge
+PASS depinfo records include/config/BUG wildcard edge
+PASS depinfo records include/config/LOCKDEP wildcard edge
+PASS depinfo records include/config/DEBUG_VM wildcard edge
+PASS depinfo records include/config/HUGETLB_PAGE wildcard edge
+PASS depinfo records include/config/MEM_SOFT_DIRTY wildcard edge
+PASS depinfo records include/config/SHMEM wildcard edge
 PASS population boot canonical zero-failure KUnit population
 PASS population boot driver rc0
 PASS quick stress PASS with two activated cpus
@@ -170,6 +198,9 @@ PASS soak workload counter file_ops=1708324
 PASS soak workload counter syscall_ops=3839680
 PASS soak workload counter forks=57864
 PASS soak workload counter pipes=2893
+PASS adjudication includes soak counters
+PASS adjudication precisely distinguishes mmapchurn/mixedsoak workload coverage
+PASS adjudication records exact active config/dependency scope
 PASS completion matrix integrated count 274
 PASS completion matrix transcription count 431
 PASS completion matrix paradigm split updated
@@ -180,6 +211,7 @@ PASS completion matrix wave19b soak mmap count
 PASS implementation log wave19b section
 PASS implementation log differential result
 PASS implementation log soak result
+PASS implementation log records comment-only dependency repair
 PASS evidence file present: README.txt
 PASS evidence file present: audit-adjudication.txt
 PASS evidence file present: audit_wave19b_consistency.py
@@ -187,6 +219,12 @@ PASS evidence file present: byteverify-input.txt
 PASS evidence file present: byteverify.json
 PASS evidence file present: byteverify.log
 PASS evidence file present: byteverify.rc
+PASS evidence file present: config-dependency-fix/build.log
+PASS evidence file present: config-dependency-fix/build.rc
+PASS evidence file present: config-dependency-fix/targeted-differential.log
+PASS evidence file present: config-dependency-fix/targeted-differential.rc
+PASS evidence file present: config-dependency-fix/depinfo-config-edges.txt
+PASS evidence file present: config-dependency-fix/source-object-hashes.txt
 PASS evidence file present: callseq-oracle-rust.txt
 PASS evidence file present: callseq-pretranscription-rust.txt
 PASS evidence file present: compare_callseq.py
@@ -257,4 +295,4 @@ PASS evidence file present: verify-artifact-standalone.log
 PASS evidence file present: verify-artifact-standalone.rc
 PASS evidence file present: zero-contamination.txt
 
-wave19b_consistency checks=256 failures=0
+wave19b_consistency checks=294 failures=0

@@ -30,8 +30,8 @@ f_op=8,f_mapping=16,f_ref=152; file_operations mmap=96,mmap_prepare=264;
 address_space host=0,i_mmap_rwsem=120,flags=104; backing_dev_info
 capabilities=68.
 
-The private mm/vma.c structs also match byte-for-byte in size and ordinary
-field offsets:
+The private mm/vma.c structs and the anon-vma mirrors used by them match
+byte-for-byte in size and ordinary field offsets:
 
 * vma_merge_struct size 144: mm=0,vmi=8,prev=16,middle=24,next=32,target=40,
   start=48,end=56,pgoff=64,anon_pgoff=72,vma_flags=80,file=88,anon_vma=96,
