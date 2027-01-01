@@ -168,3 +168,12 @@ obs_kernel_param 24-byte shape (str@0 func@8 early@16). Oracle order in
 functionally order-independent (independent params) but byteverify should
 adjudicate section layout. Records localized in final object; GLOBAL
 INTERFACE RE-VERIFIED EXACT MATCH after additions.
+
+## UPDATE — export-order audit PASSED
+
+The centralized .export_symbol emission in build_utility.c.rs was compared
+against oracle-export-order-full.txt: all 72 records match exactly in order
+AND license string (GPL vs empty). Zero mismatches. Combined with the
+global-symbol exact match and the initcall/__setup record verification, the
+ object's externally-visible interface is verified complete on every
+host-checkable dimension. Remaining validation is integration build + boot.
