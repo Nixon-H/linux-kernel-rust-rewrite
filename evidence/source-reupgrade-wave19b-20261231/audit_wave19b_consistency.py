@@ -213,7 +213,8 @@ ordering = open(f'{ED}/memory-ordering-review.txt').read()
 for needle in ('LOCK-prefixed xaddl', 'do_raw_write_seqcount_begin/end',
                'VM_MAYBE_GUARD', 'reusable_anon_vma_exact',
                'non-LOCKed bts/btr', 'MT_FLAGS_LOCK_MASK=0x300',
-               'uprobe hooks are no-ops', 'mt_on_stack'):
+               'uprobe hooks are no-ops', 'mt_on_stack',
+               'No direct include/config/UPROBES wildcard edge'):
     check(needle in ordering, f'memory-ordering review covers {needle}')
 
 byteverify = json.load(open(f'{ED}/byteverify.json'))['mm/vma']
@@ -239,6 +240,9 @@ link = open(f'{ED}/link-membership-evidence.txt').read()
 for needle in ('mm/vma_rust.o', 'objcopy --localize-symbols=./rust-localize/vma_rust.list',
                'mm/vma_abi.rs', 'mm/vma_merge.rs', 'mm/vma_munmap.rs', 'mm/vma_mmap.rs'):
     check(needle in link, f'link membership evidence records {needle}')
+cmd_text = open(f'{BUILD}/mm/.vma_rust.o.cmd').read()
+check('include/config/UPROBES' not in cmd_text and 'include/config/USERFAULTFD' not in cmd_text,
+      'depinfo absence of UPROBES/USERFAULTFD wildcard edges matches disclosure')
 
 boot = open(f'{ED}/runtime/wave19b-boot-final.audit').read()
 failure_line = next((line for line in boot.splitlines() if line.startswith('QEMU_FAILURE_PATTERNS ')), '')

@@ -9282,12 +9282,18 @@ linkage.
 Validation is x86-64 active-config plus oracle-co-linked exact-machine-code
 host evidence, population boot, quick SMP2 stress, and the mandatory SMP2
 soak.  No claim is made for alternate architectures, stack-grows-up,
-UPROBES, KSM, SHMEM, hugetlb, MEM_SOFT_DIRTY, LOCKDEP/PROVE_LOCKING
-diagnostic paths, DEBUG_VM validation, more than two CPUs, formal weak-memory
-proof, broad production workload diversity, or performance parity.  Host
+UPROBES, USERFAULTFD, NUMA, TRANSPARENT_HUGEPAGE, ANON_VMA_NAME, KSM, SHMEM,
+hugetlb, MEM_SOFT_DIRTY, LOCKDEP/PROVE_LOCKING diagnostic paths,
+DEBUG_VM validation, more than two CPUs, formal weak-memory proof,
+broad production workload diversity, or performance parity.  Host
 tests intentionally do not reimplement the full maple-tree/page-table/TLB/mm
 environment; those paths are validated by line review, exact interface proof,
-and the real in-kernel boot/stress workload.
+and the real in-kernel boot/stress workload.  The vma-object depinfo records
+the annotated ARCH_PKEY_BITS/STACK_GROWSUP/BUG/LOCKDEP/DEBUG_VM/HUGETLB_PAGE/
+KSM/MEM_SOFT_DIRTY/SHMEM wildcards, but not direct wildcard edges for the
+inactive UPROBES/USERFAULTFD/NUMA/TRANSPARENT_HUGEPAGE/ANON_VMA_NAME folds;
+enabling any of those configurations requires explicit re-review/rebuild
+rather than reliance on the current artifact.
 
 Wave-cost observations:
 

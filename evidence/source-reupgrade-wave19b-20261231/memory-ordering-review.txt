@@ -141,11 +141,13 @@ UPROBES
 
 CONFIG_UPROBES is not enabled.  Upstream uprobe_mmap/uprobe_munmap are static
 inline no-ops in this configuration; the uprobe hooks are no-ops, and the Rust
-implementation uses identical no-op helpers while retaining skip_vma_uprobe state propagation in the private
-merge/prepare structures.  No uprobe undefined symbols exist in either object;
-raw undefined sets are exact.  The config dependency is recorded so enabling
-UPROBES would force a rebuild and re-review rather than silently keeping the
-no-op fold.
+implementation uses identical no-op helpers while retaining
+skip_vma_uprobe state propagation in the private merge/prepare
+structures.  No uprobe undefined symbols exist in either object;
+raw undefined sets are exact.  No direct include/config/UPROBES wildcard edge
+is present in this object's depinfo; UPROBES is an inactive-config non-claim,
+so enabling it requires deliberate re-review/rebuild rather than reliance on
+the current no-op fold.
 
 COMPILER/CPU INTERPRETATION
 

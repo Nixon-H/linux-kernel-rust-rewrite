@@ -4,14 +4,19 @@ ACTIVE CONFIGURATION SCOPE
 
 The validated translation unit is Linux 7.3.7 mm/vma.c as compiled in the
 migration kernel: x86-64, SMP enabled, NR_CPUS=2, 4 KiB pages, stack grows
-down, ARCH_PKEY_BITS=4, UPROBES disabled, KSM disabled, SHMEM disabled,
-MEM_SOFT_DIRTY disabled, HUGETLB_PAGE disabled, DEBUG_VM/DEBUG_VM_MAPLE_TREE
-disabled, LOCKDEP/PROVE_LOCKING disabled, BUG diagnostic generation inactive,
-and no COMPAT runtime surface claimed.  Constants and control flow implement
-this configuration exactly.  rustc dependency metadata records the relevant
-config wildcards (ARCH_PKEY_BITS, STACK_GROWSUP, BUG, LOCKDEP, DEBUG_VM,
-HUGETLB_PAGE, KSM, MEM_SOFT_DIRTY, SHMEM), so config changes invalidate the
-object rather than silently widening the claim.
+down, ARCH_PKEY_BITS=4, UPROBES disabled, USERFAULTFD disabled, NUMA
+disabled, TRANSPARENT_HUGEPAGE disabled, ANON_VMA_NAME disabled, KSM disabled,
+SHMEM disabled, MEM_SOFT_DIRTY disabled, HUGETLB_PAGE disabled,
+DEBUG_VM/DEBUG_VM_MAPLE_TREE disabled, LOCKDEP/PROVE_LOCKING disabled, BUG
+diagnostic generation inactive, and no COMPAT runtime surface claimed.
+Constants and control flow implement this configuration exactly.  rustc
+dependency metadata records the annotated config wildcards ARCH_PKEY_BITS,
+STACK_GROWSUP, BUG, LOCKDEP, DEBUG_VM, HUGETLB_PAGE, KSM, MEM_SOFT_DIRTY, and
+SHMEM.  It does not record direct vma-object wildcard edges for the inactive
+UPROBES, USERFAULTFD, NUMA, TRANSPARENT_HUGEPAGE, or ANON_VMA_NAME folds;
+those configurations are outside this validation claim and enabling any of
+them requires explicit re-review/rebuild rather than reliance on the current
+artifact.
 
 PROVENANCE AND INHERITANCE
 
@@ -140,7 +145,8 @@ paths under SMP rather than merely booting the object.
 NON-CLAIMS
 
 No claim is made for alternate architectures, stack-grows-up, CONFIG_UPROBES,
-KSM, SHMEM, hugetlb, MEM_SOFT_DIRTY, LOCKDEP/PROVE_LOCKING diagnostic paths,
+USERFAULTFD, NUMA, TRANSPARENT_HUGEPAGE, ANON_VMA_NAME, KSM, SHMEM, hugetlb,
+MEM_SOFT_DIRTY, LOCKDEP/PROVE_LOCKING diagnostic paths,
 DEBUG_VM validation, more than two CPUs, formal weak-memory proof, broad
 production workload diversity, or performance parity.  Host tests use controlled
 extern scaffolding and cannot replace real maple-tree/page-table execution;

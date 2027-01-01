@@ -50,7 +50,8 @@ Deliberately not claimed host-side:
   unconditionally; the Rust implementation now matches that exactly.  Both
   implementations therefore fault if the kernel invariant is violated, and a
   host test cannot usefully execute the normal return path for that case.
-* Non-active configurations (KSM, THP, NUMA, hugetlb, userfaultfd write
-  protect, MEM_SOFT_DIRTY, LOCKDEP, DEBUG_VM, PROC_FS, non-x86, and stack
-  grows-up).  Constants and config folds are validated for the active x86-64
+* Non-active configurations (UPROBES, USERFAULTFD and userfaultfd write
+  protect, KSM, transparent huge pages, NUMA, ANON_VMA_NAME, hugetlb,
+  MEM_SOFT_DIRTY, LOCKDEP, DEBUG_VM, PROC_FS, non-x86, and stack grows-up).
+  Constants and config folds are validated for the active x86-64
   configuration only.

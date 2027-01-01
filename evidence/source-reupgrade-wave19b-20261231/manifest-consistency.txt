@@ -136,6 +136,7 @@ PASS memory-ordering review covers non-LOCKed bts/btr
 PASS memory-ordering review covers MT_FLAGS_LOCK_MASK=0x300
 PASS memory-ordering review covers uprobe hooks are no-ops
 PASS memory-ordering review covers mt_on_stack
+PASS memory-ordering review covers No direct include/config/UPROBES wildcard edge
 PASS strict byteverify expected representation-only failure classes
 PASS representation comparison covers %rax
 PASS representation comparison covers %rcx
@@ -151,6 +152,7 @@ PASS link membership evidence records mm/vma_abi.rs
 PASS link membership evidence records mm/vma_merge.rs
 PASS link membership evidence records mm/vma_munmap.rs
 PASS link membership evidence records mm/vma_mmap.rs
+PASS depinfo absence of UPROBES/USERFAULTFD wildcard edges matches disclosure
 PASS population boot canonical zero-failure KUnit population
 PASS population boot driver rc0
 PASS quick stress PASS with two activated cpus
@@ -255,4 +257,4 @@ PASS evidence file present: verify-artifact-standalone.log
 PASS evidence file present: verify-artifact-standalone.rc
 PASS evidence file present: zero-contamination.txt
 
-wave19b_consistency checks=254 failures=0
+wave19b_consistency checks=256 failures=0
