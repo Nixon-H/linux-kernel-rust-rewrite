@@ -149,3 +149,12 @@ entirely on host differential harnesses, with boot/stress providing near-zero ex
 The net soak workload scope shrinks to netlink-only (viable: AF_NETLINK always present). INET/UNIX
 socket coverage is impossible in this config — a workload emitting skip is correct but low-value.
 Decision deferred: netlink-only harness extension is worthwhile only immediately before net waves.
+
+## 6. Tier-B/C liveness scan (mainline, config-heuristic)
+
+Bulk stratification of the 348 tier-B/C production units against config enablers: 231 live-core
+(unconditional subsystems), 117 live-conditional, only 3 inert (drivers/net/loopback.c — NETDEVICES
+unset, consistent with the inert net cluster; rtc-mc146818-lib, vgacon). Driver-family distribution:
+tty 26 (console/serial — BOOT-EXECUTED through printk console and ttyS0), input 18, base 16 (driver
+core — boot-executed). Tier-B ordering guidance: drivers/tty+base early (boot execution evidence
+exists), drivers/input+hid mid (device-presence-dependent execution), rest by subsystem affinity.
