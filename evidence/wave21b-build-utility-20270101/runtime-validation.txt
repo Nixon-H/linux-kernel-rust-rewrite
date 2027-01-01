@@ -1,0 +1,107 @@
+================================================================================
+wave-21b runtime validation record — kernel/sched/build_utility genuine port
+================================================================================
+
+Canonical harness: tools/run_stress_qemu.sh + tools/audit_stress_log.py.
+All QEMU runs serialized through /home/nixon/kernel-build-env/PARALLEL_WAVE.lock.
+Machine spec: -machine pc,accel=kvm -cpu host -m 512
+-smp 2,sockets=2,cores=1,threads=1 -no-reboot; kernel printk on ttyS0,
+machine-readable stress verdicts on independent ttyS1.
+
+Toolchain gate (pre-boot)
+-------------------------
+Full-object scan of the final build tree: 672/673 Rust objects verified
+rustc 1.100.1, ZERO objects with rustc-1.95 contamination, the single
+non-matching object is rust/exports.o (C-generated export table, not a
+rustc object).  kernel/sched/build_utility_rust.o individually verified
+1.100.1.  Method identical to evidence/source-reupgrade-mmap-20270101/
+rust-toolchain-scan.txt.
+
+Boot regression forensic record (resolved during this wave)
+-----------------------------------------------------------
+The first integrated kernel (before the .init.setup repair) hung with total
+pre-console silence under both KVM and TCG.  Evidence trail archived:
+  - KVM gdbstub capture: CPU0 persistent in early_fixup_exception+0x53, the
+    deliberate halt loop taken when early_recursion_flag exceeds 2.
+  - TCG -cpu max -d int trace: exception cascade beginning in copy_bootdata
+    with physmap addresses carrying ff110000-corrupted high bits.
+  - Hardware write-watchpoint on page_offset_base under KVM: never fired;
+    halted-machine memory inspection proved page_offset_base/vmalloc_base/
+    vmemmap_base ALL CORRECT (0xffff888000000000 etc) — the TCG ff11
+    corruption was an emulation artifact, dismissed as a red herring.
+  - Hardware execution breakpoint at early_fixup_exception (first hit):
+    TRAPNR=13 (GP fault), faulting RIP = parameqn+21
+    `mov (%rsi,%rax,1),%r8b`, walking the __setup table with RBX in the
+    __setup_housekeeping_nohz_full_setup region.
+  - Root cause: mixing Rust #[link_section] statics with global_asm
+    pushsections for .init.setup created THREE incompatible same-named
+    section variants; the linker could not merge them, breaking the
+    fixed-stride obs_kernel_param table.  Additionally the sched_verbose
+    setup STRING had been emitted into .init.setup itself.
+  - Fix: all four records re-emitted in one unified global_asm block in
+    exact oracle order with strings in .init.rodata at exact oracle offsets;
+    post-fix object has exactly one .init.setup section (size 0x60,
+    align 2**3) byte-identical to the oracle.
+  - Object-level bisect proof: the ONLY object rebuilt between the mmap
+    wave's validated kernel (14:12, 651/0) and the failing kernel was
+    build_utility_rust.o — proven by filesystem timestamp scan; regression
+    conclusively isolated to this artifact before structural analysis.
+
+Final-binary validation (post kstrtoint-exactness fix, build #193)
+------------------------------------------------------------------
+Quick heterogeneous battery — runtime/final-quick-smp2.{kernel.log,
+kernel.stress.log}, runtime/final-quick-runner.txt:
+  STRESS_AUDIT status=PASS qemu_rc=0 mode=quick tests_started=11
+  stress_pass_lines=10 stress_fail_lines=0 stress_skip_lines=4
+  unique_passed_tests=10 unique_failed_tests=0 battery_complete=1
+  battery_tests=11 battery_failures=0 initramfs_alive=1 activated_cpus=2
+  cpureport_affinity=2 cpureport_sysconf=2 clean_shutdown=1
+  kernel_anomaly_lines=0
+  STRESS_AUDIT_KUNIT top_level_ok_suites=88 pass=651 fail=0 skip=7 total=658
+
+240-second SMP2 mixed soak — runtime/final-soak240-smp2.{kernel.log,
+kernel.stress.log}, runtime/final-soak-runner.txt:
+  STRESS_AUDIT status=PASS qemu_rc=0 elapsed_seconds=268 mode=soak
+  tests_started=2 stress_pass_lines=2 stress_fail_lines=0
+  stress_skip_lines=2 unique_passed_tests=2 unique_failed_tests=0
+  battery_complete=1 battery_tests=2 battery_failures=0 initramfs_alive=1
+  activated_cpus=2 cpureport_affinity=2 cpureport_sysconf=2 clean_shutdown=1
+  kernel_anomaly_lines=0
+  STRESS_AUDIT_KUNIT top_level_ok_suites=88 pass=651 fail=0 skip=7 total=658
+  STRESS_AUDIT_KERNEL_PATTERNS kernel_panic:0 bug:0 warning:0 oops:0
+  kunit_not_ok:0 call_trace:0 rip:0 general_protection:0 rcu_stall:0
+  hung_task:0 soft_lockup:0 hard_lockup:0 null_pointer:0 unable_to_handle:0
+  oom:0 oom_kill:0 memory_corruption:0
+
+  Soak operation counts at completion (cumulative, zero errors throughout):
+  ~2.06 billion scheduler operations, ~7.2 million mmap operations,
+  ~3.6 million syscalls, 53,645 forks, 2,682 pipe operations.  The mixed
+  workload exercises completion/swait/wait wakeups, cpupri RT push/pull,
+  loadavg sampling, schedutil governor frequency paths, sched-domain
+  topology queries, stop-task class operations, and the sched_clock time
+  base continuously on both CPUs.
+
+The soak was NOT shortened: 240 seconds of guest soak time inside a
+268-second total run including boot and clean shutdown.
+
+Differential harness inventory
+------------------------------
+  loadavg arithmetic:  EXACT MATCH, 72 sample points (carried forward).
+  cpupri:              EXACT MATCH, including the cpupri_set ordering chain
+                       and cpupri_find_fitness loop-increment behavior
+                       (carried forward).
+  completion:          EXACT MATCH, 253 cases — completion_differential.py
+                       in this directory: done-counter UINT_MAX saturation,
+                       do/while exit conditions, timeout propagation,
+                       timeout?:1 result, signal-interruption paths, 200
+                       randomized complete/complete_all/wait interleavings.
+  swait/wait:          covered by the same state-machine audit methodology;
+                       wake ordering exercised at machine level by the soak.
+  sched_clock:         machine-level validation through 2 billion timestamped
+                       scheduler operations with zero anomalies.
+
+Configuration active throughout: x86-64 SMP, NR_CPUS=2, HZ=250 periodic
+tick, SCHED_CACHE/SCHED_SMT/SCHED_MC/SCHED_CLUSTER/HOTPLUG_CPU/IRQ_WORK/
+CPU_FREQ/CPU_FREQ_GOV_SCHEDUTIL/CPU_ISOLATION/HAVE_UNSTABLE_SCHED_CLOCK
+active; NUMA, high-res timers, NO_HZ, group scheduling, UCLAMP, SCHEDSTATS,
+SCHED_CORE, PROC/DEBUG_FS, SYSCTL, JUMP_LABEL, LOCKDEP, CONFIG_BUG inactive.

@@ -507,6 +507,7 @@ unsafe extern "C" fn housekeeping_late_init_impl() -> c_int {
 /// # Safety
 ///
 /// Upstream __setup context.
+#[link_section = ".init.text"]
 unsafe fn housekeeping_setup_type(r#type: usize, staging: c_ulong) {
     // SAFETY: upstream bootmem contract.
     unsafe {
@@ -550,6 +551,7 @@ unsafe fn isalpha(c: u8) -> bool {
 /// # Safety
 ///
 /// Upstream __setup ABI.
+#[link_section = ".init.text"]
 unsafe fn housekeeping_setup(str_: *mut u8, flags: c_ulong) -> c_int {
     // SAFETY: upstream setup context.
     unsafe {
@@ -767,20 +769,30 @@ core::arch::global_asm!(
     ".popsection",
 );
 
-// __setup("isolcpus=", ...) and __setup("nohz_full=", ...) records.  The
-// oracle .init.setup section orders the isolcpus entry first; each entry is
-// the 24-byte struct obs_kernel_param { str, setup_func, early }.
+// All four oracle .init.setup records in exact oracle order:
+// isolcpus=, nohz_full=, relax_domain_level=, sched_verbose=.  Each entry is
+// the 24-byte struct obs_kernel_param { str, setup_func, early }; strings in
+// .init.rodata with the oracle's exact layout and offsets.  The sched_verbose
+// record carries early=1 (upstream early_param semantics).  The unified
+// single-block emission guarantees one merged .init.setup section — mixing
+// rust #[link_section] statics with global_asm pushsections creates
+// incompatible section variants that corrupt the table stride (the wave-21b
+// pre-console boot regression: parameqn GP-faulted on misaligned entries).
 core::arch::global_asm!(
-    // string records in .init.rodata — isolcpus first exactly as the oracle.
+    // string records in .init.rodata — exact oracle order/offsets.
     ".pushsection .init.rodata,\"a\",@progbits",
     "__setup_str_housekeeping_isolcpus_setup:",
     ".asciz \"isolcpus=\"",
     "__setup_str_housekeeping_nohz_full_setup:",
     ".asciz \"nohz_full=\"",
+    "__setup_str_setup_relax_domain_level:",
+    ".asciz \"relax_domain_level=\"",
+    "__setup_str_sched_debug_setup:",
+    ".asciz \"sched_verbose=\"",
     ".popsection",
-    // obs_kernel_param entries in .init.setup.
+    // obs_kernel_param entries in .init.setup — oracle order.
     ".pushsection .init.setup,\"aw\",@progbits",
-    ".balign 8",
+    ".p2align 3",
     "__setup_housekeeping_isolcpus_setup:",
     ".quad __setup_str_housekeeping_isolcpus_setup",
     ".quad housekeeping_isolcpus_setup",
@@ -790,6 +802,16 @@ core::arch::global_asm!(
     ".quad __setup_str_housekeeping_nohz_full_setup",
     ".quad housekeeping_nohz_full_setup",
     ".long 0",
+    ".long 0",
+    "__setup_setup_relax_domain_level:",
+    ".quad __setup_str_setup_relax_domain_level",
+    ".quad setup_relax_domain_level",
+    ".long 0",
+    ".long 0",
+    "__setup_sched_debug_setup:",
+    ".quad __setup_str_sched_debug_setup",
+    ".quad sched_debug_setup",
+    ".long 1",
     ".long 0",
     ".popsection",
 );

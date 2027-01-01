@@ -4654,12 +4654,15 @@
   {
    "artifact_path": "kernel-rust/kernel/sched/build_utility.c.rs",
    "integrated_path": "kernel/sched/build_utility_rust.rs",
-   "kind": "bulk-transcription",
+   "kind": "genuine-source-port",
    "sha256": "295f0c41a13467c2a2d25f443e5acbb331be8d32a09fa7e14848ef8aca74702a",
    "source_path": "kernel/sched/build_utility.c",
-   "paradigm": "object-level-transcription",
+   "paradigm": "source-level-port",
    "reclassified": "content-audit-2026-12-28",
-   "validation_level": "byte-exact-transcription"
+   "validation_level": "runtime-validated-genuine-port",
+   "wave": "wave-21b",
+   "evidence": "evidence/wave21b-build-utility-20270101/",
+   "validation_detail": "KUnit 651/0 + unshortened 240s SMP2 soak zero-anomaly; byteverify adjudication no-remaining-semantic-deviations"
   },
   {
    "artifact_path": "kernel-rust/kernel/sched/core.c.rs",

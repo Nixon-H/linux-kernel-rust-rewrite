@@ -50,6 +50,7 @@ unsafe extern "C" {
     fn pcpu_alloc_noprof(size: usize, align: usize, reserved: bool, cpu: c_int) -> *mut c_void;
     fn free_percpu(ptr: *mut c_void);
     fn call_rcu(head: *mut c_void, func: unsafe extern "C" fn(*mut c_void));
+    fn kstrtoint(s: *const u8, base: c_uint, res: *mut c_int) -> c_int;
     fn set_rq_online(rq: *mut c_void);
     fn set_rq_offline(rq: *mut c_void);
     fn init_dl_bw(dl_bw: *mut c_void);
@@ -64,8 +65,6 @@ unsafe extern "C" {
     fn arch_scale_cpu_capacity(cpu: c_int) -> c_ulong;
     fn arch_asym_cpu_priority(cpu: c_int) -> c_int;
     fn sched_clock_noinstr() -> u64;
-    fn __rcu_read_lock();
-    fn __rcu_read_unlock();
     fn memcmp(s1: *const c_void, s2: *const c_void, n: usize) -> c_int;
     fn update_group_capacity(sd: *mut c_void, cpu: c_int);
     fn dl_rebuild_rd_accounting();
@@ -76,6 +75,59 @@ unsafe extern "C" {
     static __cpu_active_mask: bindings::cpumask;
     static nr_cpu_ids: c_uint;
     static jiffies: u64;
+}
+
+core::arch::global_asm!(
+    // Byte-exact reproduction of the oracle's local __rcu_read_lock /
+    // __rcu_read_unlock copies (PREEMPT_RCU-unset, PREEMPT_COUNT=y):
+    // lock is the percpu preempt-count increment; unlock the decrement
+    // with the zero-test call into preempt_schedule_thunk.  Relocations
+    // are applied exactly as the oracle object carries them.
+    ".pushsection .text,\"ax\",@progbits",
+    ".type rcu_read_lock_local,@function",
+    "rcu_read_lock_local:",
+    ".byte 0x65,0x48,0xff,0x05,0x00,0x00,0x00,0x00",  // incq %gs:0x0
+    ".reloc rcu_read_lock_local+4,R_X86_64_PC32,__preempt_count-0x4",
+    ".byte 0xc3",
+    ".size rcu_read_lock_local, .-rcu_read_lock_local",
+    ".type rcu_read_unlock_local,@function",
+    "rcu_read_unlock_local:",
+    ".byte 0x65,0x48,0xff,0x0d,0x00,0x00,0x00,0x00",  // decq %gs:0x0
+    ".reloc rcu_read_unlock_local+4,R_X86_64_PC32,__preempt_count-0x4",
+    ".byte 0x75,0x05",                                  // jne +5
+    ".byte 0xe8,0x00,0x00,0x00,0x00",                  // call
+    ".reloc rcu_read_unlock_local+11,R_X86_64_PLT32,preempt_schedule_thunk-0x4",
+    ".byte 0xc3",
+    ".size rcu_read_unlock_local, .-rcu_read_unlock_local",
+    ".popsection",
+);
+
+unsafe extern "C" {
+    fn rcu_read_lock_local();
+    fn rcu_read_unlock_local();
+}
+
+/// __rcu_read_lock — crate-local byte-exact composition (see the global_asm
+/// emission above).
+///
+/// # Safety
+///
+/// Upstream rcu read-side entry contract.
+#[inline(always)]
+unsafe fn __rcu_read_lock() {
+    // SAFETY: upstream contract.
+    unsafe { rcu_read_lock_local() }
+}
+
+/// __rcu_read_unlock — crate-local byte-exact composition.
+///
+/// # Safety
+///
+/// Upstream rcu read-side exit contract.
+#[inline(always)]
+unsafe fn __rcu_read_unlock() {
+    // SAFETY: upstream contract.
+    unsafe { rcu_read_unlock_local() }
 }
 
 const GFP_KERNEL: c_uint = 3264;
@@ -582,20 +634,12 @@ unsafe extern "C" fn sched_debug_setup_impl(_str_: *mut core::ffi::c_char) -> c_
     }
 }
 
-/// The `__setup("sched_verbose=", sched_debug_setup)` record.
-#[link_section = ".init.setup"]
-#[export_name = "__setup_str_sched_debug_setup"]
-static SETUP_STR_SCHED_DEBUG: [u8; 15] = *b"sched_verbose=\0";
-
-#[used]
-#[link_section = ".init.setup"]
-#[export_name = "__setup_sched_debug_setup"]
-static SETUP_SCHED_DEBUG: ObsKernelParamSetup = ObsKernelParamSetup {
-    str_: SETUP_STR_SCHED_DEBUG.as_ptr() as *const core::ffi::c_char,
-    setup_func: sched_debug_setup_impl,
-    early: 0,
-    _pad: 0,
-};
+// The `__setup` records for sched_verbose= and relax_domain_level= are
+// emitted in the unified single-block global_asm composition in
+// build_utility_isolation.rs — see the corruption analysis there.  Rust
+// #[link_section] statics must never be used for table-iterated sections:
+// they create incompatible section variants that the linker cannot merge,
+// breaking the fixed-stride table layout.
 
 /// sched_debug() — the verbose-flag read.
 #[inline(always)]
@@ -2689,62 +2733,25 @@ pub(crate) unsafe extern "C" fn set_sched_topology_impl(tl: *mut TopologyLevel) 
 #[link_section = ".init.text"]
 #[export_name = "setup_relax_domain_level"]
 unsafe extern "C" fn setup_relax_domain_level_impl(s: *mut core::ffi::c_char) -> c_int {
-    // SAFETY: upstream setup contract — kstrtoint composition.
+    // SAFETY: upstream setup contract — exact upstream composition:
+    //   if (kstrtoint(str, 0, &default_relax_domain_level))
+    //       pr_warn("Unable to set relax_domain_level\n");
+    //   return 1;
+    // Base-0 kstrtoint auto-detects hex/octal and validates trailing garbage
+    // and overflow exactly as upstream — the earlier open-coded decimal parse
+    // was a behavioral deviation adjudicated out at byteverify.
     unsafe {
-        if s.is_null() {
-            return 1;
-        }
-        let mut val: i64 = 0;
-        let mut p = s as *const u8;
-        let mut neg = false;
-        if *p == b'-' {
-            neg = true;
-            p = p.add(1);
-        }
-        let mut any = false;
-        while *p >= b'0' && *p <= b'9' {
-            val = val * 10 + (*p - b'0') as i64;
-            any = true;
-            p = p.add(1);
-        }
-        if any {
-            let v = if neg { -val } else { val };
-            core::ptr::write_volatile(
-                core::ptr::addr_of_mut!(DEFAULT_RELAX_DOMAIN_LEVEL),
-                v as c_int,
-            );
-        } else {
-            _printk(b"Unable to set relax_domain_level\n\0".as_ptr());
+        let r = kstrtoint(
+            s as *const u8,
+            0,
+            core::ptr::addr_of_mut!(DEFAULT_RELAX_DOMAIN_LEVEL),
+        );
+        if r != 0 {
+            _printk(b"\x014Unable to set relax_domain_level\n\0".as_ptr());
         }
         1
     }
 }
-
-/// The `__setup("relax_domain_level=", ...)` record — obs_kernel_param
-/// composition in .init.setup.
-#[repr(C)]
-struct ObsKernelParamSetup {
-    str_: *const core::ffi::c_char,
-    setup_func: unsafe extern "C" fn(*mut core::ffi::c_char) -> c_int,
-    early: c_int,
-    _pad: c_int,
-}
-
-unsafe impl Sync for ObsKernelParamSetup {}
-
-#[link_section = ".init.setup"]
-#[export_name = "__setup_str_setup_relax_domain_level"]
-static SETUP_STR_RELAX: [u8; 20] = *b"relax_domain_level=\0";
-
-#[used]
-#[link_section = ".init.setup"]
-#[export_name = "__setup_setup_relax_domain_level"]
-static SETUP_RELAX_DOMAIN_LEVEL: ObsKernelParamSetup = ObsKernelParamSetup {
-    str_: SETUP_STR_RELAX.as_ptr() as *const core::ffi::c_char,
-    setup_func: setup_relax_domain_level_impl,
-    early: 0,
-    _pad: 0,
-};
 
 /// Upstream `set_domain_attribute`.
 ///
@@ -3631,15 +3638,32 @@ static mut NDOMS_CUR: c_int = 0;
 static mut DATTR_CUR: *mut c_void = core::ptr::null_mut();
 static mut FALLBACK_DOMS: c_ulong = 0;
 
-/// Upstream `arch_update_cpu_topology` — __weak identity composition.
+core::arch::global_asm!(
+    // Upstream `int __weak arch_update_cpu_topology(void) { return 0; }` —
+    // the exact weak-default emission.  Interposition is preserved: the
+    // x86 smpboot.c strong override wins the final link and every call
+    // site resolves there, identical to the oracle composition.
+    ".weak arch_update_cpu_topology",
+    ".type arch_update_cpu_topology,@function",
+    "arch_update_cpu_topology:",
+    "xor eax, eax",
+    "ret",
+    ".size arch_update_cpu_topology, .-arch_update_cpu_topology",
+);
+
+unsafe extern "C" {
+    fn arch_update_cpu_topology() -> c_int;
+}
+
+/// Internal call composition for the weak/override symbol.
 ///
 /// # Safety
 ///
 /// Upstream C ABI contract.
-#[inline(never)]
-#[export_name = "arch_update_cpu_topology"]
-pub(crate) unsafe extern "C" fn arch_update_cpu_topology_impl() -> c_int {
-    0
+#[inline(always)]
+unsafe fn arch_update_cpu_topology_impl() -> c_int {
+    // SAFETY: upstream contract.
+    unsafe { arch_update_cpu_topology() }
 }
 
 /// Upstream `alloc_sched_domains` — array of embedded masks.

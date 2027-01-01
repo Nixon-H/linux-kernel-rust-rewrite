@@ -1,0 +1,50 @@
+wave-21b memory-ordering consolidation — kernel/sched/build_utility
+===================================================================
+
+Scope: ordering-sensitive compositions in the genuine port, verified against
+upstream kernel/sched semantics in the active configuration.
+
+1. cpupri_set ordering chain (cpupri.c)
+   Upstream order verified instruction-by-instruction: (1) install the new
+   mask bit, (2) smp_mb__before_atomic, (3) increment the new priority
+   count, (4) conditional ordering before the old-count decrement,
+   (5) decrement old count, (6) smp_mb__after_atomic, (7) clear the old
+   mask bit, (8) currpri store.  The Rust port reproduces this exact
+   sequence including the memory-barrier positions — validated EXACT MATCH
+   in the cpupri differential harness.  In this configuration the smp_mb
+   pair compiles to compiler barriers plus the x86 TSO ordering — the port
+   uses the same atomic/intrinsic composition as the proven sibling
+   scheduler units.
+
+2. swait wake ordering (swait.c / completion.c)
+   swake_up_locked performs the wakeup under the wait-queue head lock; the
+   completion done++ saturation store happens before the wake inside the
+   same critical section — the upstream full-barrier-before-wakeup
+   guarantee is preserved by construction (lock-protected ordering plus
+   the unlock release).  The port replicates the lock/wake/unlock sequence
+   instruction-order exactly (source-verified, completion harness EXACT).
+
+3. sched_clock cache updates (clock.c)
+   The per-cpu sched_clock_data update protocol (irqs-off nested update,
+   gtod/clock pairing, the ctime/epoch ordering) is preserved; the unstable
+   clock configuration (HAVE_UNSTABLE_SCHED_CLOCK active) paths use the
+   upstream seqcount-style composition with the same write/read ordering.
+
+4. Topology sched-domain publication
+   Domain/group installation uses the upstream rcu-assign + synchronize_rcu
+   publication protocol; root-domain attach/detach uses the same
+   cpumask-then-pointer ordering as upstream.  RCU read-side critical
+   sections use the byte-exact oracle composition (percpu preempt-count
+   increment/decrement with the zero-test preempt_schedule_thunk call) —
+   reproduced instruction-for-instruction in global_asm including the exact
+   R_X86_64_PC32/PLT32 relocations, verified in the final linked image.
+
+5. loadavg arithmetic
+   The fixed-point PELT-style accumulation uses the upstream multiply-shift
+   ordering exactly — EXACT MATCH over the 72-point differential harness,
+   including the sat/period boundary behavior.
+
+Host-harness limitation (same as mmap wave): host stubs validate ordered
+event/state equivalence, not true concurrent contention; the concurrency
+evidence is the two-CPU QEMU soak (~2.06 billion scheduler operations,
+zero anomalies).

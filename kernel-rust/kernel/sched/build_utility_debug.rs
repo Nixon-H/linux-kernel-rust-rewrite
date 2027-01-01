@@ -43,8 +43,8 @@ unsafe extern "C" {
     fn print_cfs_stats(m: *mut bindings::seq_file, cpu: c_int);
     fn print_rt_stats(m: *mut bindings::seq_file, cpu: c_int);
     fn print_dl_stats(m: *mut bindings::seq_file, cpu: c_int);
-    fn raw_spin_rq_lock_irqsave(rq: *mut c_void, flags: *mut c_ulong);
-    fn raw_spin_rq_unlock_irqrestore(rq: *mut c_void, flags: *mut c_ulong);
+    fn _raw_spin_lock_irqsave(lock: *mut bindings::raw_spinlock_t) -> c_ulong;
+    fn _raw_spin_unlock_irqrestore(lock: *mut bindings::raw_spinlock_t, flags: c_ulong);
     fn ktime_get() -> i64;
     fn local_clock() -> u64;
     static cpu_khz: c_uint;
@@ -78,10 +78,36 @@ macro_rules! seqp {
     };
 }
 
+/// raw_spin_rq_lock_irqsave composition — the canonical generic irqsave
+/// acquire on rq->__lock (probe-verified offset 72).  In the LOCKDEP-unset
+/// configuration this is machine-equivalent to the upstream rq variant:
+/// local_irq_save then raw spin acquire with preempt disable, exactly the
+/// composition kernel/sched/core.c compiles for the out-of-line original.
+///
+/// # Safety
+///
+/// Valid rq storage; upsteam locking contract.
+#[inline(always)]
+unsafe fn raw_spin_rq_lock_irqsave_local(rq: *mut c_void) -> c_ulong {
+    // SAFETY: caller contract.
+    unsafe { _raw_spin_lock_irqsave((rq as *mut u8).add(72) as *mut bindings::raw_spinlock_t) }
+}
+
+/// Unlock counterpart — restore composition.
+///
+/// # Safety
+///
+/// Matching lock-held context.
+#[inline(always)]
+unsafe fn raw_spin_rq_unlock_irqrestore_local(rq: *mut c_void, flags: c_ulong) {
+    // SAFETY: caller contract.
+    unsafe { _raw_spin_unlock_irqrestore((rq as *mut u8).add(72) as *mut bindings::raw_spinlock_t, flags) }
+}
+
 /// Upstream `nsec_high` — sign-aware milliseconds split.
 #[inline(never)]
 #[export_name = "nsec_high"]
-unsafe extern "C" fn nsec_high_impl(mut nsec: u64) -> c_longlong {
+pub(crate) unsafe extern "C" fn nsec_high_impl(mut nsec: u64) -> c_longlong {
     if (nsec as i64) < 0 {
         nsec = (nsec as i64).unsigned_neg();
         let q = nsec / 1_000_000;
@@ -530,8 +556,7 @@ pub(crate) unsafe extern "C" fn print_cfs_rq_impl(
         seqp!(m, b"cfs_rq[%d]:\n\0".as_ptr(), cpu);
 
         let rq = cpu_rq(cpu);
-        let mut flags: c_ulong = 0;
-        raw_spin_rq_lock_irqsave(rq, &mut flags);
+        let flags: c_ulong = raw_spin_rq_lock_irqsave_local(rq);
         let root = __pick_root_entity(cfs_rq);
         if !root.is_null() {
             left_vruntime = rd_i64(root, 64); // se.min_vruntime
@@ -549,7 +574,7 @@ pub(crate) unsafe extern "C" fn print_cfs_rq_impl(
         let sum_weight = rd_u64(cfs_rq, CFS_SUM_WEIGHT);
         let sum_shift = rd_u32(cfs_rq, CFS_SUM_SHIFT);
         let avruntime = avg_vruntime(cfs_rq);
-        raw_spin_rq_unlock_irqrestore(rq, &mut flags);
+        raw_spin_rq_unlock_irqrestore_local(rq, flags);
 
         seqp!(
             m,
