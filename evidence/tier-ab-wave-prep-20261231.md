@@ -1,0 +1,78 @@
+# Tier-A/B wave preparation analysis — 2026-12-31 (mainline)
+
+Companion to triage-inventory-full-20261231.md. Deep structure analysis performed while waves 20a/20b run,
+to de-risk the two hardest upcoming conversion classes.
+
+## 1. Scheduler mega-wave decomposition (kernel/sched)
+
+The scheduler is NOT one translation unit — it is FOUR separately-compiled units:
+
+| unit | .text bytes | defined text syms | undefined | composition |
+|------|------------|-------------------|-----------|-------------|
+| core.o | 20,219 | 140 | 175 | core.c standalone |
+| fair.o | 28,511 | 139 | 86 | fair.c standalone (CFS proper) |
+| build_policy.o | 32,093 | 253 | 119 | textual inclusion: idle.c, rt.c, cpudeadline.c, pelt.c, cputime.c, deadline.c, syscalls.c |
+| build_utility.o | 35,959 | 210 | 141 | textual inclusion: clock.c, debug.c, loadavg.c, completion.c, swait.c, wait_bit.c, wait.c, cpupri.c, stop_task.c, topology.c |
+
+Total ~117KB — roughly 4x maple_tree. Makefile: `obj-y += core.o fair.o build_policy.o build_utility.o`.
+
+### Cross-unit coupling graph (sched-internal symbols only)
+
+Every pair is CYCLICALLY coupled:
+- core ↔ fair: 10 in / 13 out
+- core ↔ build_policy: 13 in / 24 out
+- core ↔ build_utility: 24 in / 12 out
+- fair ↔ build_policy: 9 in / 3 out (incl. PELT: __update_load_avg_* family exported by build_policy's pelt.c inclusion)
+- fair ↔ build_utility: 4 in / 11 out
+- build_policy ↔ build_utility: 10 in / 8 out
+
+### Conversion implications
+
+1. Cyclic coupling does NOT block independent conversion: ABI boundaries are extern-frozen and
+   oracle-validated per unit. Each unit composes against the others' symbols whether genuine or transcription.
+2. File-disjointness means lanes COULD parallelize units — but DO NOT: a boot regression with two
+   partially-validated scheduler units in the tree is an undebuggable bisect. Serialize all four.
+3. HIGHEST layout risk in the program: struct rq/cfs_rq/sched_entity mirrors are shared through
+   sched.h across all four units. A layout divergence in ANY unit corrupts cross-unit interaction
+   silently. Mandatory: cross-unit layout-consistency audit as part of EACH unit's validation, plus
+   the layout-audit discipline from the crypto/kpp repair wave.
+4. PELT lives inside build_policy textually but its inline machinery (sched-pelt.h) is shared by fair.
+   Shared static-inline composition must be semantically identical across units — diffs invisible to
+   interface validation. The differential harness must exercise PELT paths cross-unit.
+5. Validation leans boot/stress-heavy: host ring-3 cannot meaningfully simulate SMP scheduling.
+   Budget multi-day per unit. rbtree/timer genuine status helps composition reading.
+6. Suggested order: build_utility → build_policy → fair → core (utility-ward to heart). Order affects
+   comprehension value only, not correctness.
+
+## 2. Tier-C batch-conversion feasibility (93 small production units <=1KB)
+
+### Sub-classification discovered
+
+- **Config-folded-empty trap**: several units compile to (near-)empty objects in this config —
+  VERIFIED mm/compaction.c: 3,363 upstream lines, object contains zero symbols (CONFIG_COMPACTION
+  unset). Same suspected for security/device_cgroup.c, drivers/irqchip/irq-pic32-evic.c,
+  drivers/tty/vt/consolemap_deftbl.c. Genuine conversion is busywork UNTIL THE CONFIG CHANGES —
+  deprioritize entirely (transcription of an empty oracle is correct-by-construction). New sub-tier:
+  C0-config-folded. VERIFY PER-UNIT at wave time: zero-byte .text alone is not proof — data-only
+  units (lib/irq_regs.c carries the __irq_regs percpu data symbol + export; init/version-timestamp.c
+  similar) are real tiny conversions, not config-folds.
+- **Batch-prime low-coupling**: 31 units with <=5 externs — lib/math/* (int_log, reciprocal_div, lcm),
+  lib/linear_ranges, lib/win_minmax, lib/memweight, lib/bucket_locks, lib/lwq, lib/memcat_p,
+  lib/list_debug, lib/net_utils etc. Pure leaf-computational. Batch conversion 4-8 per wave realistic
+  using the wave-4/5 template: per-unit interface oracle + small differential matrices.
+- **Mid-coupling small**: 51 units with 6-15 externs — standard small waves, 2-4 per wave.
+- **High-coupling small**: 11 units >15 externs — treat as standard solo/pair conversions.
+
+### Batch methodology note
+
+Small units have proportionally LESS differential-harness cost (small state spaces — several are
+total functions enumerable exhaustively, e.g. int_log over all 2^32 inputs is feasible in ring-3).
+Recommend exhaustive-input validation where input space permits — stronger than oracle sampling.
+
+## 3. Medium-tier note (153 units, 1-4KB)
+
+The medium bulk is where most of the remaining transcription mass sits after Tier-A. Subsystem-affinity
+grouping recommended: net (36), drivers (27), fs (25), lib (22), kernel (15), crypto (10), mm (5).
+Convert in dependency order within each subsystem cluster (leaf-ward: helpers before their consumers)
+to maximize genuine-composition chains. Detailed medium-tier wave planning should follow completion
+of Tier-A — premature now since dependency edges shift as conversions land.
