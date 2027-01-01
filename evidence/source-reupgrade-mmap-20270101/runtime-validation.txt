@@ -1,0 +1,82 @@
+Runtime validation of final mm/mmap Rust conversion
+===================================================
+
+Scope and provenance
+--------------------
+Both runs used the final correct-toolchain, canonical-config integrated kernel
+whose hashes are recorded in build-sha256-final.txt:
+
+- mm/mmap_rust.o sha256 d45269a6fc716d0067ef4a3c78a0a35ae2a1a9bc082d4add3597ec2759cfe93f
+- arch/x86/boot/bzImage sha256 045a7df7fb137213a7fca0b09bac112f107413407b889f3163cddc7dbbc9e9e4
+- vmlinux sha256 18680b263d84a236c6756e55cadfefcb41d7a38131e56e714e0c626c77ee5470
+
+The kernel was built successfully with RUSTUP_TOOLCHAIN=1.100.1 under flock
+/home/nixon/kernel-build-env/PARALLEL_WAVE.lock.  final-bzimage-build.log ends
+with "Kernel: arch/x86/boot/bzImage is ready (#193)"; final-fullmake.log/.rc
+prove that the following full make including the active module set also
+completed rc 0.  config-final-triage.txt records the restored canonical active
+configuration, and rust-toolchain-scan.txt proves zero rustc-1.95 Rust objects
+remain in the final build tree.  QEMU runs were serialized through the same
+parallel-build lock protocol.
+
+The harness was tools/run_stress_qemu.sh.  It creates a static busybox +
+static stress_helper initramfs, sends kernel printk to ttyS0 and
+machine-readable stress verdicts to an independent ttyS1, invokes QEMU with
+-machine pc,accel=kvm -cpu host -m 512 -smp 2,sockets=2,cores=1,threads=1
+-no-reboot, and audits the separated logs with tools/audit_stress_log.py.
+
+Quick heterogeneous battery
+---------------------------
+Artifacts: runtime/stress-quick-smp2.{kernel.log,kernel.stress.log,runner.txt,rc}
+
+Final audit:
+
+STRESS_AUDIT status=PASS qemu_rc=0 elapsed_seconds=33 mode=quick tests_started=11 stress_pass_lines=10 stress_fail_lines=0 stress_skip_lines=4 unique_passed_tests=10 unique_failed_tests=0 battery_complete=1 battery_tests=11 battery_failures=0 initramfs_alive=1 activated_cpus=2 cpureport_affinity=2 cpureport_sysconf=2 cpureport_sysfs_online=unavailable clean_shutdown=1 kernel_anomaly_lines=0
+STRESS_AUDIT_KUNIT top_level_ok_suites=88 pass=651 fail=0 skip=7 total=658
+STRESS_AUDIT_KERNEL_PATTERNS kernel_panic:0 bug:0 warning:0 oops:0 kunit_not_ok:0 call_trace:0 rip:0 general_protection:0 rcu_stall:0 hung_task:0 soft_lockup:0 hard_lockup:0 null_pointer:0 unable_to_handle:0 oom:0 oom_kill:0 memory_corruption:0
+
+Artifact hashes:
+- kernel.log        sha256 5642cb17ecda060371be35f883bd0adcb3b662caa22b1c92ee79bc02d81b2437
+- kernel.stress.log sha256 23760471a02db5ef3b828777cdc7bd389d9617e2cbeb67239788d0246df8a519
+- runner.txt        sha256 fc57ee304104b44fb32795542d0109f5e420ad58b327165b3dcf3e57d6b98b5d
+
+240-second SMP mixed soak (final runtime gate)
+----------------------------------------------
+Artifacts: runtime/stress-soak240-smp2.{kernel.log,kernel.stress.log,runner.txt,rc}
+
+Final audit:
+
+STRESS_AUDIT status=PASS qemu_rc=0 elapsed_seconds=268 mode=soak tests_started=2 stress_pass_lines=2 stress_fail_lines=0 stress_skip_lines=2 unique_passed_tests=2 unique_failed_tests=0 battery_complete=1 battery_tests=2 battery_failures=0 initramfs_alive=1 activated_cpus=2 cpureport_affinity=2 cpureport_sysconf=2 cpureport_sysfs_online=unavailable clean_shutdown=1 kernel_anomaly_lines=0
+STRESS_AUDIT_KUNIT top_level_ok_suites=88 pass=651 fail=0 skip=7 total=658
+STRESS_AUDIT_KERNEL_PATTERNS kernel_panic:0 bug:0 warning:0 oops:0 kunit_not_ok:0 call_trace:0 rip:0 general_protection:0 rcu_stall:0 hung_task:0 soft_lockup:0 hard_lockup:0 null_pointer:0 unable_to_handle:0 oom:0 oom_kill:0 memory_corruption:0
+
+The two started tests were cpureport and mixedsoak.  mount_proc and mount_sysfs
+were skipped because this migration configuration does not provide procfs or
+sysfs in the minimal initramfs; the tmpfs-backed workload itself ran.  The
+mixedsoak implementation deliberately used processes because futex support is
+not present in this configuration.  Its final machine-readable line was:
+
+STRESS_PASS mixedsoak implementation=processes duration_s=240 mmap_ops=7254549 file_ops=815930 syscall_ops=3825600 sched_ops=1949935105 sched_increments=1949935105 forks=55492 pipes=2774 elapsed_ms=240006
+
+Thus the exact final canonical-config kernel sustained approximately 7.25
+million mmap-oriented operations, 0.82 million file operations, 3.83 million
+syscall-loop operations, 55,492 forks, and 2,774 pipe rounds on two activated
+CPUs for the unshortened 240 seconds with zero stress errors, zero KUnit
+failures, and zero audited kernel anomaly lines.  The scheduler counter is
+reported verbatim above but is a workload-internal progress counter rather than
+a conversion pass/fail metric.  This workload heavily exercises dup_mmap(),
+mmap/munmap/brk paths, process teardown, fork-time VMA duplication, atomic file
+references, mmap write/read lock transitions, VMA refcount detachment, and SMP
+memory-ordering behavior in the converted object.
+
+Artifact hashes:
+- kernel.log        sha256 36bd3d9b376870552670d722dc27687d491e48e0b648e9793040e843b3f312d3
+- kernel.stress.log sha256 4c7f4d555bb9044f34702f42607cf89ab4a2270c5fcd3085ea25cf8491e5c089
+- runner.txt        sha256 1ccb97e972e80a44bbccfb0b7cfa75bc0ad22267996a31eb29c8662171aa4f5f
+
+Conclusion
+----------
+Runtime validation of the exact final annotation-fixed, correct-toolchain,
+canonical-config object and kernel is PASS.  Earlier quick/soak logs produced
+while the build tree had accidental stable-toolchain/config drift are superseded
+and are not used as final evidence.

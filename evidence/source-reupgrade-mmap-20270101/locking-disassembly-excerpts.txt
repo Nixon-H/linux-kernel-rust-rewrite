@@ -1,0 +1,292 @@
+Locking/memory-ordering disassembly excerpts (final objects)
+Relocations are shown; PC32/PLT32 spelling differences are representation-only for section-local non-preemptible targets.
+
+===== oracle: /home/nixon/linux-kernel-rust-rewrite/artifacts/mmap/mmap.oracle.o =====
+--- mmap_write_lock_killable ---
+00000000000000c0 <mmap_write_lock_killable>:
+      c0:	push   %rbx
+      c1:	mov    %rdi,%rbx
+      c4:	add    $0x90,%rdi
+      cb:	call   d0 <mmap_write_lock_killable+0x10>	cc: R_X86_64_PLT32	down_write_killable-0x4
+      d0:	test   %eax,%eax
+      d2:	jne    da <mmap_write_lock_killable+0x1a>
+      d4:	incl   0xc8(%rbx)
+      da:	pop    %rbx
+      db:	ret
+      dc:	nopl   0x0(%rax)
+
+--- vma_end_write_all ---
+00000000000001a0 <vma_end_write_all>:
+     1a0:	mov    0x90(%rdi),%rax
+     1a7:	incl   0xc8(%rdi)
+     1ad:	jne    1b4 <vma_end_write_all+0x14>
+     1af:	jmp    1b4 <vma_end_write_all+0x14>	1b0: R_X86_64_PLT32	__mm_reset_vma_seqcounts-0x4
+     1b4:	ret
+     1b5:	data16 cs nopw 0x0(%rax,%rax,1)
+
+--- mmap_write_lock ---
+0000000000000390 <mmap_write_lock>:
+     390:	push   %rbx
+     391:	mov    %rdi,%rbx
+     394:	lea    0x90(%rdi),%rdi
+     39b:	call   3a0 <mmap_write_lock+0x10>	39c: R_X86_64_PLT32	down_write-0x4
+     3a0:	incl   0xc8(%rbx)
+     3a6:	pop    %rbx
+     3a7:	ret
+     3a8:	nopl   0x0(%rax,%rax,1)
+
+--- mmap_write_unlock ---
+00000000000001c0 <mmap_write_unlock>:
+     1c0:	push   %rbx
+     1c1:	mov    %rdi,%rbx
+     1c4:	call   1a0 <vma_end_write_all>
+     1c9:	lea    0x90(%rbx),%rdi
+     1d0:	pop    %rbx
+     1d1:	jmp    1d6 <mmap_write_unlock+0x16>	1d2: R_X86_64_PLT32	up_write-0x4
+     1d6:	cs nopw 0x0(%rax,%rax,1)
+
+--- tear_down_vmas ---
+00000000000002a0 <tear_down_vmas>:
+     2a0:	push   %r14
+     2a2:	or     $0xffffffff,%r14d
+     2a6:	push   %r13
+     2a8:	mov    %rcx,%r13
+     2ab:	push   %r12
+     2ad:	xor    %r12d,%r12d
+     2b0:	push   %rbp
+     2b1:	mov    %rsi,%rbp
+     2b4:	push   %rbx
+     2b5:	mov    0x90(%rdi),%rax
+     2bc:	mov    %rdx,%rbx
+     2bf:	mov    0x8(%rdx),%rax
+     2c3:	xor    %edx,%edx
+     2c5:	movl   $0x1,0x48(%rsi)
+     2cc:	mov    %rdx,0x18(%rsi)
+     2d0:	mov    %rax,0x8(%rsi)
+     2d4:	mov    %rax,0x10(%rsi)
+     2d8:	mov    0x20(%rbx),%rax
+     2dc:	bt     $0x14,%eax
+     2e0:	jae    2f0 <tear_down_vmas+0x50>
+     2e2:	mov    0x8(%rbx),%rax
+     2e6:	sub    (%rbx),%rax
+     2e9:	shr    $0xc,%rax
+     2ed:	add    %rax,%r12
+     2f0:	mov    0x80(%rbx),%eax
+     2f6:	lea    0x80(%rbx),%rdi
+     2fd:	mov    %r14d,%eax
+     300:	lock xadd %eax,0x80(%rbx)
+     308:	cmp    $0x1,%eax
+     30b:	jne    30f <tear_down_vmas+0x6f>
+     30d:	jmp    325 <tear_down_vmas+0x85>
+     30f:	test   %eax,%eax
+     311:	jg     31d <tear_down_vmas+0x7d>
+     313:	mov    $0x3,%esi
+     318:	call   31d <tear_down_vmas+0x7d>	319: R_X86_64_PLT32	refcount_warn_saturate-0x4
+     31d:	mov    %rbx,%rdi
+     320:	call   325 <tear_down_vmas+0x85>	321: R_X86_64_PLT32	__vma_exclude_readers_for_detach-0x4
+     325:	mov    %rbx,%rdi
+     328:	call   32d <tear_down_vmas+0x8d>	329: R_X86_64_PLT32	remove_vma-0x4
+     32d:	or     $0xffffffffffffffff,%rsi
+     331:	mov    %rbp,%rdi
+     334:	call   339 <tear_down_vmas+0x99>	335: R_X86_64_PLT32	mas_find-0x4
+     339:	mov    %rax,%rbx
+     33c:	test   %rax,%rax
+     33f:	je     347 <tear_down_vmas+0xa7>
+     341:	cmp    0x8(%rax),%r13
+     345:	jae    2d8 <tear_down_vmas+0x38>
+     347:	pop    %rbx
+     348:	mov    %r12,%rax
+     34b:	pop    %rbp
+     34c:	pop    %r12
+     34e:	pop    %r13
+     350:	pop    %r14
+     352:	ret
+     353:	data16 cs nopw 0x0(%rax,%rax,1)
+     35e:	xchg   %ax,%ax
+
+--- mmap_read_lock_maybe_expand ---
+0000000000001a20 <mmap_read_lock_maybe_expand>:
+    1a20:	endbr64
+    1a24:	push   %r12
+    1a26:	push   %rbp
+    1a27:	push   %rbx
+    1a28:	mov    %rdi,%rbx
+    1a2b:	test   %cl,%cl
+    1a2d:	je     1a3a <mmap_read_lock_maybe_expand+0x1a>
+    1a2f:	mov    %rsi,%rbp
+    1a32:	mov    %rdx,%r12
+    1a35:	cmp    (%rsi),%rdx
+    1a38:	jb     1a48 <mmap_read_lock_maybe_expand+0x28>
+    1a3a:	lea    0x90(%rbx),%rdi
+    1a41:	call   1a46 <mmap_read_lock_maybe_expand+0x26>	1a42: R_X86_64_PLT32	down_read-0x4
+    1a46:	jmp    1a83 <mmap_read_lock_maybe_expand+0x63>
+    1a48:	mov    0x20(%rsi),%rax
+    1a4c:	bt     $0x8,%eax
+    1a50:	jae    1a6e <mmap_read_lock_maybe_expand+0x4e>
+    1a52:	call   390 <mmap_write_lock>
+    1a57:	mov    %rbp,%rdi
+    1a5a:	mov    %r12,%rsi
+    1a5d:	call   1a62 <mmap_read_lock_maybe_expand+0x42>	1a5e: R_X86_64_PLT32	expand_downwards-0x4
+    1a62:	mov    %rbx,%rdi
+    1a65:	test   %eax,%eax
+    1a67:	je     1a72 <mmap_read_lock_maybe_expand+0x52>
+    1a69:	call   1c0 <mmap_write_unlock>
+    1a6e:	xor    %eax,%eax
+    1a70:	jmp    1a85 <mmap_read_lock_maybe_expand+0x65>
+    1a72:	call   1a0 <vma_end_write_all>
+    1a77:	lea    0x90(%rbx),%rdi
+    1a7e:	call   1a83 <mmap_read_lock_maybe_expand+0x63>	1a7f: R_X86_64_PLT32	downgrade_write-0x4
+    1a83:	mov    $0x1,%al
+    1a85:	pop    %rbx
+    1a86:	pop    %rbp
+    1a87:	pop    %r12
+    1a89:	ret
+    1a8a:	nopw   0x0(%rax,%rax,1)
+
+===== candidate: /home/nixon/kernel-build-env/build/mm/mmap_rust.o =====
+--- mmap_write_lock_killable ---
+0000000000001b14 <mmap_write_lock_killable>:
+    1b14:	endbr64
+    1b18:	push   %rbx
+    1b19:	mov    %rdi,%rbx
+    1b1c:	add    $0x90,%rdi
+    1b23:	call   1b28 <mmap_write_lock_killable+0x14>	1b24: R_X86_64_PLT32	down_write_killable-0x4
+    1b28:	test   %eax,%eax
+    1b2a:	jne    1b32 <mmap_write_lock_killable+0x1e>
+    1b2c:	incl   0xc8(%rbx)
+    1b32:	pop    %rbx
+    1b33:	ret
+
+--- vma_end_write_all ---
+0000000000001f2b <vma_end_write_all>:
+    1f2b:	endbr64
+    1f2f:	mov    0x90(%rdi),%rax
+    1f36:	incl   0xc8(%rdi)
+    1f3c:	cmpl   $0x0,0xc8(%rdi)
+    1f43:	je     1f49 <vma_end_write_all+0x1e>	1f45: R_X86_64_PLT32	__mm_reset_vma_seqcounts-0x4
+    1f49:	ret
+
+--- mmap_write_lock ---
+0000000000001af8 <mmap_write_lock>:
+    1af8:	endbr64
+    1afc:	push   %rbx
+    1afd:	mov    %rdi,%rbx
+    1b00:	add    $0x90,%rdi
+    1b07:	call   1b0c <mmap_write_lock+0x14>	1b08: R_X86_64_PLT32	down_write-0x4
+    1b0c:	incl   0xc8(%rbx)
+    1b12:	pop    %rbx
+    1b13:	ret
+
+--- mmap_write_unlock ---
+0000000000001b34 <mmap_write_unlock>:
+    1b34:	endbr64
+    1b38:	push   %rbx
+    1b39:	mov    0x90(%rdi),%rax
+    1b40:	incl   0xc8(%rdi)
+    1b46:	lea    0x90(%rdi),%rbx
+    1b4d:	cmpl   $0x0,0xc8(%rdi)
+    1b54:	jne    1b5b <mmap_write_unlock+0x27>
+    1b56:	call   1b5b <mmap_write_unlock+0x27>	1b57: R_X86_64_PLT32	__mm_reset_vma_seqcounts-0x4
+    1b5b:	mov    %rbx,%rdi
+    1b5e:	pop    %rbx
+    1b5f:	jmp    1b64 <mt_clear_in_rcu>	1b60: R_X86_64_PLT32	up_write-0x4
+
+--- tear_down_vmas ---
+0000000000001c83 <tear_down_vmas>:
+    1c83:	endbr64
+    1c87:	push   %r15
+    1c89:	push   %r14
+    1c8b:	push   %r12
+    1c8d:	push   %rbx
+    1c8e:	push   %rax
+    1c8f:	mov    %rcx,%rbx
+    1c92:	mov    %rdx,%r12
+    1c95:	mov    %rsi,%r14
+    1c98:	mov    0x90(%rdi),%rax
+    1c9f:	mov    0x8(%rdx),%rax
+    1ca3:	mov    %rax,0x8(%rsi)
+    1ca7:	mov    %rax,0x10(%rsi)
+    1cab:	movl   $0x1,0x48(%rsi)
+    1cb2:	movq   $0x0,0x18(%rsi)
+    1cba:	xor    %r15d,%r15d
+    1cbd:	testb  $0x10,0x22(%r12)
+    1cc3:	je     1cd5 <tear_down_vmas+0x52>
+    1cc5:	mov    0x8(%r12),%rax
+    1cca:	sub    (%r12),%rax
+    1cce:	shr    $0xc,%rax
+    1cd2:	add    %rax,%r15
+    1cd5:	lea    0x80(%r12),%rdi
+    1cdd:	mov    0x80(%r12),%eax
+    1ce5:	mov    $0xffffffff,%eax
+    1cea:	lock xadd %eax,(%rdi)
+    1cee:	cmp    $0x1,%eax
+    1cf1:	jne    1cf5 <tear_down_vmas+0x72>
+    1cf3:	jmp    1d09 <tear_down_vmas+0x86>
+    1cf5:	jge    1d01 <tear_down_vmas+0x7e>
+    1cf7:	mov    $0x3,%esi
+    1cfc:	call   1d01 <tear_down_vmas+0x7e>	1cfd: R_X86_64_PLT32	refcount_warn_saturate-0x4
+    1d01:	mov    %r12,%rdi
+    1d04:	call   1d09 <tear_down_vmas+0x86>	1d05: R_X86_64_PLT32	__vma_exclude_readers_for_detach-0x4
+    1d09:	mov    %r12,%rdi
+    1d0c:	call   1d11 <tear_down_vmas+0x8e>	1d0d: R_X86_64_PLT32	remove_vma-0x4
+    1d11:	mov    %r14,%rdi
+    1d14:	mov    $0xffffffffffffffff,%rsi
+    1d1b:	call   1d20 <tear_down_vmas+0x9d>	1d1c: R_X86_64_PLT32	mas_find-0x4
+    1d20:	test   %rax,%rax
+    1d23:	je     1d2e <tear_down_vmas+0xab>
+    1d25:	mov    %rax,%r12
+    1d28:	cmp    %rbx,0x8(%rax)
+    1d2c:	jbe    1cbd <tear_down_vmas+0x3a>
+    1d2e:	mov    %r15,%rax
+    1d31:	add    $0x8,%rsp
+    1d35:	pop    %rbx
+    1d36:	pop    %r12
+    1d38:	pop    %r14
+    1d3a:	pop    %r15
+    1d3c:	ret
+
+--- mmap_read_lock_maybe_expand ---
+0000000000001a6d <mmap_read_lock_maybe_expand>:
+    1a6d:	endbr64
+    1a71:	push   %r15
+    1a73:	push   %r14
+    1a75:	push   %rbx
+    1a76:	mov    %rdi,%rbx
+    1a79:	test   %ecx,%ecx
+    1a7b:	je     1ab2 <mmap_read_lock_maybe_expand+0x45>
+    1a7d:	mov    %rdx,%r14
+    1a80:	mov    %rsi,%r15
+    1a83:	cmp    (%rsi),%rdx
+    1a86:	jae    1ab2 <mmap_read_lock_maybe_expand+0x45>
+    1a88:	testb  $0x1,0x21(%r15)
+    1a8d:	je     1aae <mmap_read_lock_maybe_expand+0x41>
+    1a8f:	mov    %rbx,%rdi
+    1a92:	call   1a97 <mmap_read_lock_maybe_expand+0x2a>	1a93: R_X86_64_PLT32	mmap_write_lock-0x4
+    1a97:	mov    %r15,%rdi
+    1a9a:	mov    %r14,%rsi
+    1a9d:	call   1aa2 <mmap_read_lock_maybe_expand+0x35>	1a9e: R_X86_64_PLT32	expand_downwards-0x4
+    1aa2:	test   %eax,%eax
+    1aa4:	je     1ac9 <mmap_read_lock_maybe_expand+0x5c>
+    1aa6:	mov    %rbx,%rdi
+    1aa9:	call   1aae <mmap_read_lock_maybe_expand+0x41>	1aaa: R_X86_64_PLT32	mmap_write_unlock-0x4
+    1aae:	xor    %eax,%eax
+    1ab0:	jmp    1ac3 <mmap_read_lock_maybe_expand+0x56>
+    1ab2:	add    $0x90,%rbx
+    1ab9:	mov    %rbx,%rdi
+    1abc:	call   1ac1 <mmap_read_lock_maybe_expand+0x54>	1abd: R_X86_64_PLT32	down_read-0x4
+    1ac1:	mov    $0x1,%al
+    1ac3:	pop    %rbx
+    1ac4:	pop    %r14
+    1ac6:	pop    %r15
+    1ac8:	ret
+    1ac9:	mov    0x90(%rbx),%rax
+    1ad0:	incl   0xc8(%rbx)
+    1ad6:	lea    0x90(%rbx),%r14
+    1add:	cmpl   $0x0,0xc8(%rbx)
+    1ae4:	jne    1aee <mmap_read_lock_maybe_expand+0x81>
+    1ae6:	mov    %rbx,%rdi
+    1ae9:	call   1aee <mmap_read_lock_maybe_expand+0x81>	1aea: R_X86_64_PLT32	__mm_reset_vma_seqcounts-0x4
+    1aee:	mov    %r14,%rdi
+    1af1:	call   1af6 <mmap_read_lock_maybe_expand+0x89>	1af2: R_X86_64_PLT32	downgrade_write-0x4
+    1af6:	jmp    1ac1 <mmap_read_lock_maybe_expand+0x54>
+

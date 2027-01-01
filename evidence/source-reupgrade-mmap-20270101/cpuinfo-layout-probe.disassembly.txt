@@ -1,0 +1,22 @@
+
+/tmp/cpuinfo_layout_probe.o:     file format elf64-x86-64
+
+
+Disassembly of section .text:
+
+0000000000000000 <probe_cap_offset>:
+   0:	endbr64
+   4:	mov    $0x30,%eax
+   9:	ret
+   a:	nopw   0x0(%rax,%rax,1)
+
+0000000000000010 <probe_ospke_byte_offset>:
+  10:	endbr64
+  14:	mov    $0x70,%eax
+  19:	ret
+  1a:	nopw   0x0(%rax,%rax,1)
+
+0000000000000020 <probe_ospke_bit>:
+  20:	endbr64
+  24:	mov    $0x204,%eax
+  29:	ret

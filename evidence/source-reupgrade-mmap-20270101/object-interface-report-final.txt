@@ -1,0 +1,116 @@
+mm/mmap source-level Rust conversion final object interface report
+oracle /home/nixon/linux-kernel-rust-rewrite/evidence/source-reupgrade-mmap-20270101/oracle-objects/mmap-oracle.o
+candidate /home/nixon/kernel-build-env/build/mm/mmap_rust.o
+oracle_sha256 b4f791794c2afc7423700ed5503d05691435b3d4399df213988dc017c1e3f61a
+candidate_sha256 d45269a6fc716d0067ef4a3c78a0a35ae2a1a9bc082d4add3597ec2759cfe93f
+undefined_count_oracle 77
+undefined_count_candidate 77
+undefined_exact_match True
+undefined_missing []
+undefined_extra []
+defined_count_oracle 78
+defined_count_candidate 82
+defined_missing []
+defined_extra_rust_mangled ['_RNvNtCseLuof6G0qIp_9mmap_rust14mmap_lifecycle12EMPTY_SUFFIX', '_RNvNtCseLuof6G0qIp_9mmap_rust14mmap_lifecycle14FMT_MAY_EXPAND', '_RNvNtCseLuof6G0qIp_9mmap_rust14mmap_lifecycle17MAY_EXPAND_SUFFIX', '_RNvNtCseLuof6G0qIp_9mmap_rust9mmap_core20FMT_REMAP_FILE_PAGES']
+defined_extra_unmangled []
+binding_mismatches []
+global_defined_exact_match True
+global_defined_count 35
+global_defined ['__get_unmapped_area', '__x64_sys_brk', '__x64_sys_mmap_pgoff', '__x64_sys_munmap', '__x64_sys_remap_file_pages', '_install_special_mapping', 'do_mmap', 'do_munmap', 'dup_mmap', 'exit_mmap', 'expand_stack', 'expand_stack_locked', 'find_extend_vma_locked', 'find_vma', 'find_vma_intersection', 'find_vma_prev', 'generic_get_unmapped_area', 'generic_get_unmapped_area_topdown', 'ksys_mmap_pgoff', 'may_expand_vm', 'mlock_future_ok', 'mm_get_unmapped_area', 'mm_get_unmapped_area_vmaflags', 'mmap_init', 'mmap_read_lock_maybe_expand', 'mmap_rnd_bits', 'mmap_rnd_bits_max', 'mmap_rnd_bits_min', 'stack_guard_gap', 'vm_brk_flags', 'vm_munmap', 'vm_stat_account', 'vm_unmapped_area', 'vma_is_special_mapping', 'vma_set_page_prot']
+
+fixed metadata/data section sizes:
+section_size __param oracle=40 candidate=40 match=True
+section_size .init.setup oracle=24 candidate=24 match=True
+section_size .initcall4.init oracle=12 candidate=12 match=True
+section_size .export_symbol oracle=64 candidate=64 match=True
+section_size .altinstructions oracle=112 candidate=112 match=True
+section_size .altinstr_replacement oracle=50 candidate=50 match=True
+section_size .altinstr_aux oracle=36 candidate=36 match=True
+section_size .rodata oracle=136 candidate=136 match=True
+section_size .rodata.str1.1 oracle=214 candidate=214 match=True
+section_size .data oracle=8 candidate=8 match=True
+section_size .data..once oracle=2 candidate=2 match=True
+section_size .data..read_mostly oracle=4 candidate=4 match=True
+section_size .data..ro_after_init oracle=4 candidate=4 match=True
+section_size .init.rodata oracle=17 candidate=17 match=True
+section_size .discard.addressable oracle=56 candidate=56 match=True
+
+fixed metadata/data section byte comparison (relocatable payload bytes; relocation targets audited separately):
+section_bytes __param oracle_len=40 candidate_len=40 equal=True oracle_sha256=720cda698c44ebdc9fccd6a2e386fe2751e59fe155e6bb1b5b0fa9c14a4c3a94 candidate_sha256=720cda698c44ebdc9fccd6a2e386fe2751e59fe155e6bb1b5b0fa9c14a4c3a94
+section_bytes .init.setup oracle_len=24 candidate_len=24 equal=True oracle_sha256=9d908ecfb6b256def8b49a7c504e6c889c4b0e41fe6ce3e01863dd7b61a20aa0 candidate_sha256=9d908ecfb6b256def8b49a7c504e6c889c4b0e41fe6ce3e01863dd7b61a20aa0
+section_bytes .initcall4.init oracle_len=12 candidate_len=12 equal=True oracle_sha256=15ec7bf0b50732b49f8228e07d24365338f9e3ab994b00af08e5a3bffe55fd8b candidate_sha256=15ec7bf0b50732b49f8228e07d24365338f9e3ab994b00af08e5a3bffe55fd8b
+section_bytes .export_symbol oracle_len=64 candidate_len=64 equal=True oracle_sha256=f5a5fd42d16a20302798ef6ed309979b43003d2320d9f0e8ea9831a92759fb4b candidate_sha256=f5a5fd42d16a20302798ef6ed309979b43003d2320d9f0e8ea9831a92759fb4b
+section_bytes .altinstructions oracle_len=112 candidate_len=112 equal=False oracle_sha256=3ad780294abcb51bde413e712fff2949561c5923305c19594f21c04030934a98 candidate_sha256=b515f36dec4a777677dfa87707cf4dbd257bacbfe6ac56cf23267ba5fb4258b3
+section_bytes .altinstr_replacement oracle_len=50 candidate_len=50 equal=False oracle_sha256=0362dea977f9e3cf0ba39c1fba8968cd23b6630e8f6edbf55b87c8a71d053b45 candidate_sha256=77492283f3e5250a07be7f27981be202271b48464a1dcf4d505cdd682db77bff
+section_bytes .altinstr_aux oracle_len=36 candidate_len=36 equal=True oracle_sha256=576f799b63e0ed3ab0369901dd0dd4f90668c6d9df7892a6a90ff99fe7dd5832 candidate_sha256=576f799b63e0ed3ab0369901dd0dd4f90668c6d9df7892a6a90ff99fe7dd5832
+section_bytes .rodata oracle_len=136 candidate_len=136 equal=False oracle_sha256=3f5a44b8e01be636847dc5eecd7ee9c386379e9a1a8765ea18481f34c55d5dbe candidate_sha256=89459d038e05b3e5e9c65eb527d27bc46dbe6d5330809cb61d10e9a669b280cf
+section_bytes .rodata.str1.1 oracle_len=214 candidate_len=214 equal=False oracle_sha256=a8e0adc5df0bf5e4a1217543e27c168fe3bc601bfe8cb5a2967ad2f0f1df6f8b candidate_sha256=5620f074f4d82e84b0844503999e104a1c0f75f65995cac813a5bf5876e1bf33
+section_bytes .data oracle_len=8 candidate_len=8 equal=True oracle_sha256=c6e8790d2e2c7e9d9e16dbd7f997d8fcf9f811b555c337a50ebb67de69b62f12 candidate_sha256=c6e8790d2e2c7e9d9e16dbd7f997d8fcf9f811b555c337a50ebb67de69b62f12
+section_bytes .data..once oracle_len=2 candidate_len=2 equal=True oracle_sha256=96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7 candidate_sha256=96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7
+section_bytes .data..read_mostly oracle_len=4 candidate_len=4 equal=True oracle_sha256=b01099398ce27bbcb7ed256854acc338ba75af739e9d73d741dcb13dc4cbfb56 candidate_sha256=b01099398ce27bbcb7ed256854acc338ba75af739e9d73d741dcb13dc4cbfb56
+section_bytes .data..ro_after_init oracle_len=4 candidate_len=4 equal=True oracle_sha256=8d71b3faab8201459ad37ef499beb336ba88bdcfa0f51ee6f0a46ec3192d750a candidate_sha256=8d71b3faab8201459ad37ef499beb336ba88bdcfa0f51ee6f0a46ec3192d750a
+section_bytes .init.rodata oracle_len=17 candidate_len=17 equal=True oracle_sha256=07ac582281627476f4f035b167375fa4292c4baa2b714bf2402c359793e68902 candidate_sha256=07ac582281627476f4f035b167375fa4292c4baa2b714bf2402c359793e68902
+section_bytes .discard.addressable oracle_len=56 candidate_len=56 equal=True oracle_sha256=d4817aa5497628e7c77e6b606107042bbba3130888c5f47a375e6179be789fbb candidate_sha256=d4817aa5497628e7c77e6b606107042bbba3130888c5f47a375e6179be789fbb
+
+export_symbol_relocation_order_exact True
+export_symbol_relocation_order ['mm_get_unmapped_area', 'find_vma_intersection', 'find_vma', 'vm_munmap']
+export_symbol_payload_all_zero_oracle True
+export_symbol_payload_all_zero_candidate True
+special_mapping_vmops_relocation_semantic_order_exact True
+special_mapping_vmops_oracle_order ['special_mapping_close', 'special_mapping_split', 'special_mapping_mremap', 'special_mapping_fault', 'special_mapping_name']
+special_mapping_vmops_candidate_order ['special_mapping_close', 'special_mapping_split', 'special_mapping_mremap', 'special_mapping_fault', 'special_mapping_name']
+rodata_str1_1_nonempty_string_multiset_exact True
+rodata_str1_1_nonempty_string_count_oracle 3
+rodata_str1_1_nonempty_string_count_candidate 3
+
+alt_record_multiset_exact_feature_len_owner True
+alt_records_oracle:
+  entry0: feature=528 instr_len=10 replacement_len=10 owner=__get_unmapped_area target=0x5ba replacement_off=0x0 target_reloc=.text + 5ba replacement_reloc=.altinstr_replacement + 0
+  entry1: feature=528 instr_len=10 replacement_len=10 owner=__get_unmapped_area target=0x646 replacement_off=0xa target_reloc=.text + 646 replacement_reloc=.altinstr_replacement + a
+  entry2: feature=117 instr_len=5 replacement_len=5 owner=do_mmap target=0x78d replacement_off=0x14 target_reloc=.text + 78d replacement_reloc=.altinstr_replacement + 14
+  entry3: feature=516 instr_len=5 replacement_len=0 owner=do_mmap target=0x78d replacement_off=0x19 target_reloc=.text + 78d replacement_reloc=.altinstr_replacement + 19
+  entry4: feature=528 instr_len=10 replacement_len=10 owner=generic_get_unmapped_area target=0xf64 replacement_off=0x19 target_reloc=.text + f64 replacement_reloc=.altinstr_replacement + 19
+  entry5: feature=528 instr_len=10 replacement_len=10 owner=generic_get_unmapped_area_topdown target=0x108e replacement_off=0x23 target_reloc=.text + 108e replacement_reloc=.altinstr_replacement + 23
+  entry6: feature=117 instr_len=5 replacement_len=5 owner=dup_mmap target=0x1dd2 replacement_off=0x2d target_reloc=.text + 1dd2 replacement_reloc=.altinstr_replacement + 2d
+  entry7: feature=516 instr_len=5 replacement_len=0 owner=dup_mmap target=0x1dd2 replacement_off=0x32 target_reloc=.text + 1dd2 replacement_reloc=.altinstr_replacement + 32
+alt_records_candidate:
+  entry0: feature=528 instr_len=10 replacement_len=10 owner=__get_unmapped_area target=0x2b6 replacement_off=0x0 target_reloc=.text + 2b6 replacement_reloc=.altinstr_replacement + 0
+  entry1: feature=528 instr_len=10 replacement_len=10 owner=__get_unmapped_area target=0x344 replacement_off=0xa target_reloc=.text + 344 replacement_reloc=.altinstr_replacement + a
+  entry2: feature=117 instr_len=5 replacement_len=5 owner=do_mmap target=0x80a replacement_off=0x14 target_reloc=.text + 80a replacement_reloc=.altinstr_replacement + 14
+  entry3: feature=516 instr_len=5 replacement_len=0 owner=do_mmap target=0x80a replacement_off=0x19 target_reloc=.text + 80a replacement_reloc=.altinstr_replacement + 19
+  entry4: feature=117 instr_len=5 replacement_len=5 owner=dup_mmap target=0xfcf replacement_off=0x19 target_reloc=.text + fcf replacement_reloc=.altinstr_replacement + 19
+  entry5: feature=516 instr_len=5 replacement_len=0 owner=dup_mmap target=0xfcf replacement_off=0x1e target_reloc=.text + fcf replacement_reloc=.altinstr_replacement + 1e
+  entry6: feature=528 instr_len=10 replacement_len=10 owner=generic_get_unmapped_area target=0x15c3 replacement_off=0x1e target_reloc=.text + 15c3 replacement_reloc=.altinstr_replacement + 1e
+  entry7: feature=528 instr_len=10 replacement_len=10 owner=generic_get_unmapped_area_topdown target=0x16e9 replacement_off=0x28 target_reloc=.text + 16e9 replacement_reloc=.altinstr_replacement + 28
+
+alternative replacement branch relocations (effective target = addend + 4 for the displacement field):
+alt_replacement_branch oracle off=0x15 type=R_X86_64_PC32 raw=.text + 7a7 effective_text_target=0x7ab
+alt_replacement_branch oracle off=0x2e type=R_X86_64_PC32 raw=.text + 1df2 effective_text_target=0x1df6
+alt_replacement_branch candidate off=0x15 type=R_X86_64_PLT32 raw=.text + 80f effective_text_target=0x813
+alt_replacement_branch candidate off=0x1a type=R_X86_64_PLT32 raw=.text + fd4 effective_text_target=0xfd8
+
+altinstr_aux_payload_exact True
+altinstr_aux_boot_cpu_data_relocations_exact True
+altinstr_aux_boot_cpu_data_relocations_oracle [(2, 'R_X86_64_PC32', 107), (20, 'R_X86_64_PC32', 107)]
+altinstr_aux_boot_cpu_data_relocations_candidate [(2, 'R_X86_64_PC32', 107), (20, 'R_X86_64_PC32', 107)]
+
+discard-only objtool annotation metadata (not linked; verdict-checked):
+annotate_data_size oracle=80 candidate=80
+annotate_data_record_count oracle=10 candidate=10
+annotate_data_relocations_oracle [(0, 'R_X86_64_PC32', '.altinstr_replacement', 0), (8, 'R_X86_64_PC32', '.altinstr_replacement', 10), (16, 'R_X86_64_PC32', '.altinstr_replacement', 20), (24, 'R_X86_64_PC32', '.altinstr_replacement', 25), (32, 'R_X86_64_PC32', '.altinstr_aux', 0), (40, 'R_X86_64_PC32', '.altinstr_replacement', 25), (48, 'R_X86_64_PC32', '.altinstr_replacement', 35), (56, 'R_X86_64_PC32', '.altinstr_replacement', 45), (64, 'R_X86_64_PC32', '.altinstr_replacement', 50), (72, 'R_X86_64_PC32', '.altinstr_aux', 18)]
+annotate_data_relocations_candidate [(0, 'R_X86_64_PC32', '.altinstr_replacement', 0), (8, 'R_X86_64_PC32', '.altinstr_replacement', 10), (16, 'R_X86_64_PC32', '.altinstr_replacement', 20), (24, 'R_X86_64_PC32', '.altinstr_replacement', 25), (32, 'R_X86_64_PC32', '.altinstr_aux', 0), (40, 'R_X86_64_PC32', '.altinstr_replacement', 25), (48, 'R_X86_64_PC32', '.altinstr_replacement', 30), (56, 'R_X86_64_PC32', '.altinstr_aux', 18), (64, 'R_X86_64_PC32', '.altinstr_replacement', 30), (72, 'R_X86_64_PC32', '.altinstr_replacement', 40)]
+annotate_data_relocatable_payload_exact True
+annotate_data_relocatable_payload_sha256 oracle=1919bf0602dd38ecd848b5ad13fc66a06a3e39a03f3b7f2ea5cbbc11f7e18741 candidate=1919bf0602dd38ecd848b5ad13fc66a06a3e39a03f3b7f2ea5cbbc11f7e18741
+annotate_data_target_section_counts_exact True
+annotate_data_target_section_counts_oracle {'.altinstr_replacement': 8, '.altinstr_aux': 2}
+annotate_data_target_section_counts_candidate {'.altinstr_replacement': 8, '.altinstr_aux': 2}
+annotate_data_classification complete_record_count;zero_length_empty_OSPKE_entries_present;discard_only;klp_diff_metadata_only;config_livepatch_absent;replacement_pool_offsets_representation_only
+
+representation notes:
+- GCC uses section-relative .text+offset relocation symbols for some oracle-local function pointers; rustc uses localized symbol names. The resolved special_mapping_vmops order is exact.
+- Rust emits R_X86_64_PLT32 where GCC emits R_X86_64_PC32 for local branch targets in alternative replacement records. For section-local/non-preemptible text targets both forms produce the same PC-relative displacement in vmlinux; effective targets are audited above.
+- Independent x86 alternative records are table-driven, so record ordering and replacement-pool packing may differ; feature id, old length, replacement length, and owning function match as an exact multiset.
+- .discard.annotate_data record targets therefore also differ in raw replacement-pool offsets, including whether a zero-length empty replacement shares the next entry's start address. Both objects nevertheless carry the complete 10-record annotation shape and the same target-section distribution.
+- .rodata.str1.1 contains the same nonempty string multiset in different compile-unit emission order; this section is merged as a string table by the linker. Fixed metadata payload sections listed as byte-equal are exact.
+
+VERDICT MATCH

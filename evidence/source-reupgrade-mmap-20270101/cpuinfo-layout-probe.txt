@@ -1,0 +1,21 @@
+cpuinfo_x86 OSPKE layout probe
+==============================
+
+struct cpuinfo_x86 is __randomize_layout in this kernel, so the conversion must
+not guess the byte offset of x86_capability.  cpuinfo-layout-probe.c uses the
+kernel headers and offsetof() directly and was compiled with the oracle's exact
+kernel include/compiler command lineage recorded in
+cpuinfo-layout-probe-build-command.sh.
+
+The disassembly of the compiled probe (cpuinfo-layout-probe.disassembly.txt)
+returns these constants:
+
+  offsetof(struct cpuinfo_x86, x86_capability) = 0x30
+  X86_FEATURE_OSPKE                           = 0x204
+  effective OSPKE capability byte offset      = 0x70
+
+Thus the correct test input is boot_cpu_data+0x70.  This agrees with the oracle
+disassembly, where the same byte feeds both the .altinstr_aux OSPKE alternative
+and the following CR4 OSPKE-bit test.  The initial Rust conversion used +0x7a;
+that was a genuine conversion defect exposed by the targeted host differential
+and corrected before final validation.

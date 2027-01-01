@@ -1,0 +1,19 @@
+x86 alternative records: feature ids and lengths match oracle exactly; ordering differs only because independent patch records are table-driven.
+== oracle
+entry0: feature=528 instr_len=10 replacement_len=10 target=0x5ba owner=(1408, 255, '__get_unmapped_area') replacement_off=0x0
+entry1: feature=528 instr_len=10 replacement_len=10 target=0x646 owner=(1408, 255, '__get_unmapped_area') replacement_off=0xa
+entry2: feature=117 instr_len=5 replacement_len=5 target=0x78d owner=(1664, 1380, 'do_mmap') replacement_off=0x14
+entry3: feature=516 instr_len=5 replacement_len=0 target=0x78d owner=(1664, 1380, 'do_mmap') replacement_off=0x19
+entry4: feature=528 instr_len=10 replacement_len=10 target=0xf64 owner=(3856, 277, 'generic_get_unmapped_area') replacement_off=0x19
+entry5: feature=528 instr_len=10 replacement_len=10 target=0x108e owner=(4144, 395, 'generic_get_unmapped_area_topdown') replacement_off=0x23
+entry6: feature=117 instr_len=5 replacement_len=5 target=0x1dd2 owner=(6800, 1238, 'dup_mmap') replacement_off=0x2d
+entry7: feature=516 instr_len=5 replacement_len=0 target=0x1dd2 owner=(6800, 1238, 'dup_mmap') replacement_off=0x32
+== candidate
+entry0: feature=528 instr_len=10 replacement_len=10 target=0x2b6 owner=(630, 266, '__get_unmapped_area') replacement_off=0x0
+entry1: feature=528 instr_len=10 replacement_len=10 target=0x344 owner=(630, 266, '__get_unmapped_area') replacement_off=0xa
+entry2: feature=117 instr_len=5 replacement_len=5 target=0x80a owner=(1762, 1333, 'do_mmap') replacement_off=0x14
+entry3: feature=516 instr_len=5 replacement_len=0 target=0x80a owner=(1762, 1333, 'do_mmap') replacement_off=0x19
+entry4: feature=117 instr_len=5 replacement_len=5 target=0xfcf owner=(3183, 1348, 'dup_mmap') replacement_off=0x19
+entry5: feature=516 instr_len=5 replacement_len=0 target=0xfcf owner=(3183, 1348, 'dup_mmap') replacement_off=0x1e
+entry6: feature=528 instr_len=10 replacement_len=10 target=0x15c3 owner=(5487, 294, 'generic_get_unmapped_area') replacement_off=0x1e
+entry7: feature=528 instr_len=10 replacement_len=10 target=0x16e9 owner=(5781, 406, 'generic_get_unmapped_area_topdown') replacement_off=0x28

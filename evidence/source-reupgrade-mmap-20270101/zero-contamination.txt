@@ -1,0 +1,54 @@
+Zero-contamination scan for final mm/mmap source-level conversion
+=================================================================
+
+Canonical inputs: kernel-rust/mm/{mmap.c.rs,mmap_abi.rs,mmap_core.rs,mmap_lifecycle.rs}
+
+mmap.c.rs: lines=7 bytes=175
+  rust_helper: 0
+  include_bytes!: 0
+  include_str!: 0
+  panic!: 0
+  unimplemented!: 0
+  todo!: 0
+  object-level Rust transcription: 0
+mmap_abi.rs: lines=2498 bytes=83289
+  rust_helper: 0
+  include_bytes!: 0
+  include_str!: 0
+  panic!: 0
+  unimplemented!: 0
+  todo!: 0
+  object-level Rust transcription: 0
+mmap_core.rs: lines=1146 bytes=35829
+  rust_helper: 0
+  include_bytes!: 0
+  include_str!: 0
+  panic!: 0
+  unimplemented!: 0
+  todo!: 0
+  object-level Rust transcription: 0
+mmap_lifecycle.rs: lines=910 bytes=30042
+  rust_helper: 0
+  include_bytes!: 0
+  include_str!: 0
+  panic!: 0
+  unimplemented!: 0
+  todo!: 0
+  object-level Rust transcription: 0
+
+Assembly-use adjudication:
+- mmap_abi.rs contains inline asm only for x86/current-task/atomic/bitops,
+  cpu-feature alternatives, and task-size alternatives.  Those instructions
+  are handwritten architecture primitives required by the ABI, not copied
+  oracle machine-code payload bytes.
+- mmap_lifecycle.rs has one global_asm block at lines 815-910 containing
+  declarative ELF metadata only: __param, .init.setup, .initcall4.init,
+  .export_symbol, .discard.addressable, and the zero-sized lockdep key
+  symbol.  Its .byte/.2byte/.quad directives encode metadata ABI fields, not
+  executable machine code.
+- Numeric .byte directives in mmap_abi.rs encode x86 alternative-record
+  source/replacement lengths, not machine-code payload bytes.  The additional
+  annotate_data records are metadata labels only; see annotate-data-fix.txt.
+- No large hex byte arrays, ELF images, or copied .text byte strings are
+  present.  Object-level panic scanning is separately clean in
+  verify-artifact-integrated.log.

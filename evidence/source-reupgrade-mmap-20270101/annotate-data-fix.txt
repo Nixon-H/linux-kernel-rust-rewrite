@@ -1,0 +1,79 @@
+OSPKE .discard.annotate_data completion evidence
+=================================================
+
+Defect class: metadata omission, not executable-machine-code divergence.
+The initial Rust composition emitted one ANNOTATE_DATA_SPECIAL record at the
+start of each contiguous OSPKE replacement block, but upstream ALTINSTR_REPLACEMENT
+is instantiated once for the nonempty X86_FEATURE_ALWAYS replacement and once
+for the zero-length empty X86_FEATURE_OSPKE replacement.  Each instantiation
+requires its own annotation, including the empty replacement.  The initial
+candidate therefore had eight records versus ten oracle records: four task-size
+replacement annotations, two nonempty OSPKE annotations, and two .altinstr_aux
+annotations, but no separate annotation for either empty OSPKE replacement.
+
+Fix: kernel-rust/mm/mmap_abi.rs now emits a second numeric-label annotation
+immediately before label 784 (the empty OSPKE replacement) in
+cpu_feature_enabled_ospke().  No instruction byte is added; numeric labels and
+discard-section records do not alter the replacement stream or .text.
+
+pre_fix_object_sha256 8bc49cd31d10ed40f2acf40a96f23b19145bd6c08ee66a0f8e6530d5466b7af0
+pre_fix_object_comment rustc version 1.95.0 (59807616e 2026-04-14) [accidental stable toolchain]
+post_fix_object_sha256 d45269a6fc716d0067ef4a3c78a0a35ae2a1a9bc082d4add3597ec2759cfe93f
+post_fix_object_comment rustc version 1.100.1 (20ddd0171 2026-11-25) [required migration toolchain]
+pre_fix_annotate_data_size 64
+post_fix_annotate_data_size 80
+oracle_annotate_data_size 80
+post_fix_record_count 10
+oracle_record_count 10
+
+Runtime-section byte comparison, pre-fix versus post-fix candidate:
+.text: equal=True len_pre=8164 len_post=8164 sha256_pre=7d5521afef1497bc5faa536a034e6956bedf10abdd70ff0af77b6fae6129f04c sha256_post=7d5521afef1497bc5faa536a034e6956bedf10abdd70ff0af77b6fae6129f04c
+.rodata: equal=True len_pre=136 len_post=136 sha256_pre=89459d038e05b3e5e9c65eb527d27bc46dbe6d5330809cb61d10e9a669b280cf sha256_post=89459d038e05b3e5e9c65eb527d27bc46dbe6d5330809cb61d10e9a669b280cf
+.data: equal=True len_pre=8 len_post=8 sha256_pre=c6e8790d2e2c7e9d9e16dbd7f997d8fcf9f811b555c337a50ebb67de69b62f12 sha256_post=c6e8790d2e2c7e9d9e16dbd7f997d8fcf9f811b555c337a50ebb67de69b62f12
+.altinstructions: equal=True len_pre=112 len_post=112 sha256_pre=b515f36dec4a777677dfa87707cf4dbd257bacbfe6ac56cf23267ba5fb4258b3 sha256_post=b515f36dec4a777677dfa87707cf4dbd257bacbfe6ac56cf23267ba5fb4258b3
+.altinstr_replacement: equal=True len_pre=50 len_post=50 sha256_pre=77492283f3e5250a07be7f27981be202271b48464a1dcf4d505cdd682db77bff sha256_post=77492283f3e5250a07be7f27981be202271b48464a1dcf4d505cdd682db77bff
+.altinstr_aux: equal=True len_pre=36 len_post=36 sha256_pre=576f799b63e0ed3ab0369901dd0dd4f90668c6d9df7892a6a90ff99fe7dd5832 sha256_post=576f799b63e0ed3ab0369901dd0dd4f90668c6d9df7892a6a90ff99fe7dd5832
+
+Additional metadata/init/once-section byte comparison, pre-fix versus post-fix candidate:
+.init.text: equal=True len=113 sha256=9e663385cb79104238242226c70d70bebdb42b6ee48a06359e104ef80dc828f8
+.init.rodata: equal=True len=17 sha256=07ac582281627476f4f035b167375fa4292c4baa2b714bf2402c359793e68902
+.data..once: equal=True len=2 sha256=96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7
+.data..read_mostly: equal=True len=4 sha256=b01099398ce27bbcb7ed256854acc338ba75af739e9d73d741dcb13dc4cbfb56
+.data..ro_after_init: equal=True len=4 sha256=8d71b3faab8201459ad37ef499beb336ba88bdcfa0f51ee6f0a46ec3192d750a
+__param: equal=True len=40 sha256=720cda698c44ebdc9fccd6a2e386fe2751e59fe155e6bb1b5b0fa9c14a4c3a94
+.init.setup: equal=True len=24 sha256=9d908ecfb6b256def8b49a7c504e6c889c4b0e41fe6ce3e01863dd7b61a20aa0
+.initcall4.init: equal=True len=12 sha256=15ec7bf0b50732b49f8228e07d24365338f9e3ab994b00af08e5a3bffe55fd8b
+.export_symbol: equal=True len=64 sha256=f5a5fd42d16a20302798ef6ed309979b43003d2320d9f0e8ea9831a92759fb4b
+
+Post-fix candidate annotation relocations:
+Relocation section '.rela.discard.annotate_data' at offset 0x57f0 contains 10 entries:
+    Offset             Info             Type               Symbol's Value  Symbol's Name + Addend
+0000000000000000  0000001900000002 R_X86_64_PC32          0000000000000000 .altinstr_replacement + 0
+0000000000000008  0000001900000002 R_X86_64_PC32          0000000000000000 .altinstr_replacement + a
+0000000000000010  0000001900000002 R_X86_64_PC32          0000000000000000 .altinstr_replacement + 14
+0000000000000018  0000001900000002 R_X86_64_PC32          0000000000000000 .altinstr_replacement + 19
+0000000000000020  0000001b00000002 R_X86_64_PC32          0000000000000000 .altinstr_aux + 0
+0000000000000028  0000001900000002 R_X86_64_PC32          0000000000000000 .altinstr_replacement + 19
+0000000000000030  0000001900000002 R_X86_64_PC32          0000000000000000 .altinstr_replacement + 1e
+0000000000000038  0000001b00000002 R_X86_64_PC32          0000000000000000 .altinstr_aux + 12
+0000000000000040  0000001900000002 R_X86_64_PC32          0000000000000000 .altinstr_replacement + 1e
+0000000000000048  0000001900000002 R_X86_64_PC32          0000000000000000 .altinstr_replacement + 28
+
+Consumption and linked-image relevance:
+- include/linux/annotate.h defines ANNOTATE_DATA_SPECIAL as a type-1 record in
+  .discard.annotate_data when CONFIG_OBJTOOL=y.
+- arch/x86/include/asm/alternative.h emits that annotation at the beginning of
+  every ALTINSTR_REPLACEMENT instantiation.
+- tools/objtool/klp-diff.c is the only in-tree consumer of annotate_data found
+  by grep; it uses the records to create per-entry fake symbols for livepatch
+  module generation.  Ordinary objtool validation does not consume the section.
+- include/asm-generic/vmlinux.lds.h discards .discard.* at vmlinux link time.
+- CONFIG_LIVEPATCH is absent in the migration configuration.  Nevertheless the
+  conversion now carries the complete oracle-equivalent record count/shape, so
+  the previous metadata omission is fixed rather than merely waived.
+
+Toolchain/config provenance: the final object was rebuilt with
+RUSTUP_TOOLCHAIN=1.100.1 (rustc 1.100.1, 20ddd0171 2026-11-25) after correcting
+the accidental stable-1.95 build-environment drift.  The pre/post executable
+section equality above is therefore also direct evidence that the annotation
+fix did not perturb codegen across that toolchain correction.

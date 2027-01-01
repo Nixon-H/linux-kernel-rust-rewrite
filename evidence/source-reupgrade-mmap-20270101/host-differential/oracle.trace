@@ -1,0 +1,642 @@
+===== vm_stat_account =====
+case vm_stat_account implementation=object
+case vm_stat flags=0 np=3 total=e data=16 exec=21 stack=2c
+case vm_stat flags=0 np=-2 total=9 data=16 exec=21 stack=2c
+case vm_stat flags=0 np=0 total=b data=16 exec=21 stack=2c
+case vm_stat flags=0 np=-7 total=4 data=16 exec=21 stack=2c
+case vm_stat flags=2 np=3 total=e data=19 exec=21 stack=2c
+case vm_stat flags=2 np=-2 total=9 data=14 exec=21 stack=2c
+case vm_stat flags=2 np=0 total=b data=16 exec=21 stack=2c
+case vm_stat flags=2 np=-7 total=4 data=f exec=21 stack=2c
+case vm_stat flags=4 np=3 total=e data=16 exec=24 stack=2c
+case vm_stat flags=4 np=-2 total=9 data=16 exec=1f stack=2c
+case vm_stat flags=4 np=0 total=b data=16 exec=21 stack=2c
+case vm_stat flags=4 np=-7 total=4 data=16 exec=1a stack=2c
+case vm_stat flags=6 np=3 total=e data=19 exec=21 stack=2c
+case vm_stat flags=6 np=-2 total=9 data=14 exec=21 stack=2c
+case vm_stat flags=6 np=0 total=b data=16 exec=21 stack=2c
+case vm_stat flags=6 np=-7 total=4 data=f exec=21 stack=2c
+case vm_stat flags=a np=3 total=e data=16 exec=21 stack=2c
+case vm_stat flags=a np=-2 total=9 data=16 exec=21 stack=2c
+case vm_stat flags=a np=0 total=b data=16 exec=21 stack=2c
+case vm_stat flags=a np=-7 total=4 data=16 exec=21 stack=2c
+case vm_stat flags=102 np=3 total=e data=16 exec=21 stack=2f
+case vm_stat flags=102 np=-2 total=9 data=16 exec=21 stack=2a
+case vm_stat flags=102 np=0 total=b data=16 exec=21 stack=2c
+case vm_stat flags=102 np=-7 total=4 data=16 exec=21 stack=25
+case vm_stat flags=104 np=3 total=e data=16 exec=21 stack=2f
+case vm_stat flags=104 np=-2 total=9 data=16 exec=21 stack=2a
+case vm_stat flags=104 np=0 total=b data=16 exec=21 stack=2c
+case vm_stat flags=104 np=-7 total=4 data=16 exec=21 stack=25
+case vm_stat flags=108 np=3 total=e data=16 exec=21 stack=2f
+case vm_stat flags=108 np=-2 total=9 data=16 exec=21 stack=2a
+case vm_stat flags=108 np=0 total=b data=16 exec=21 stack=2c
+case vm_stat flags=108 np=-7 total=4 data=16 exec=21 stack=25
+events count=0
+===== may_expand_vm =====
+case may_expand_vm implementation=object
+case may_expand i=0 ret=1 once=0 ignore=0
+case may_expand i=1 ret=1 once=0 ignore=0
+case may_expand i=2 ret=1 once=0 ignore=0
+case may_expand i=3 ret=0 once=1 ignore=0
+case may_expand i=4 ret=0 once=1 ignore=0
+case may_expand i=5 ret=1 once=1 ignore=1
+case may_expand i=6 ret=1 once=0 ignore=0
+case may_expand i=7 ret=0 once=1 ignore=0
+case may_expand i=8 ret=1 once=0 ignore=0
+case may_expand i=9 ret=1 once=0 ignore=0
+events count=3
+event[0]=printk(4ce57f24a6e80937,ca5b7707d41a5f09,1092,15000,14000,4128f7c16dd1d817,0,0)
+event[1]=printk(4ce57f24a6e80937,ca5b7707d41a5f09,1092,15000,14000,44bd2bd473ccf799,0,0)
+event[2]=printk(4ce57f24a6e80937,ca5b7707d41a5f09,1092,29000,0,4128f7c16dd1d817,0,0)
+===== lock_helpers =====
+case lock_helpers implementation=object
+write_lock seq0=0 seq1=1
+write_lock_killable_ok seq0=0 ret=0 seq1=1
+write_lock_killable_fail seq0=0 ret=-4 seq1=0
+write_unlock seq0=0 seq1=1
+vma_end_write seq0=0 seq1=1
+write_lock seq0=1 seq1=2
+write_lock_killable_ok seq0=1 ret=0 seq1=2
+write_lock_killable_fail seq0=1 ret=-4 seq1=1
+write_unlock seq0=1 seq1=2
+vma_end_write seq0=1 seq1=2
+write_lock seq0=2 seq1=3
+write_lock_killable_ok seq0=2 ret=0 seq1=3
+write_lock_killable_fail seq0=2 ret=-4 seq1=2
+write_unlock seq0=2 seq1=3
+vma_end_write seq0=2 seq1=3
+write_lock seq0=fffffffe seq1=ffffffff
+write_lock_killable_ok seq0=fffffffe ret=0 seq1=ffffffff
+write_lock_killable_fail seq0=fffffffe ret=-4 seq1=fffffffe
+write_unlock seq0=fffffffe seq1=ffffffff
+vma_end_write seq0=fffffffe seq1=ffffffff
+write_lock seq0=ffffffff seq1=0
+write_lock_killable_ok seq0=ffffffff ret=0 seq1=0
+write_lock_killable_fail seq0=ffffffff ret=-4 seq1=ffffffff
+write_unlock seq0=ffffffff seq1=0
+vma_end_write seq0=ffffffff seq1=0
+events count=22
+event[0]=down_write(3c,0,0,0,0,0,0,0)
+event[1]=down_write_killable(3c,0,0,0,0,0,0,0)
+event[2]=down_write_killable(3c,0,0,0,0,0,0,0)
+event[3]=up_write(3c,0,0,0,0,0,0,0)
+event[4]=down_write(3c,0,0,0,0,0,0,0)
+event[5]=down_write_killable(3c,0,0,0,0,0,0,0)
+event[6]=down_write_killable(3c,0,0,0,0,0,0,0)
+event[7]=up_write(3c,0,0,0,0,0,0,0)
+event[8]=down_write(3c,0,0,0,0,0,0,0)
+event[9]=down_write_killable(3c,0,0,0,0,0,0,0)
+event[10]=down_write_killable(3c,0,0,0,0,0,0,0)
+event[11]=up_write(3c,0,0,0,0,0,0,0)
+event[12]=down_write(3c,0,0,0,0,0,0,0)
+event[13]=down_write_killable(3c,0,0,0,0,0,0,0)
+event[14]=down_write_killable(3c,0,0,0,0,0,0,0)
+event[15]=up_write(3c,0,0,0,0,0,0,0)
+event[16]=down_write(3c,0,0,0,0,0,0,0)
+event[17]=down_write_killable(3c,0,0,0,0,0,0,0)
+event[18]=down_write_killable(3c,0,0,0,0,0,0,0)
+event[19]=reset_vma_seqcounts(3c,0,0,0,0,0,0,0)
+event[20]=up_write(3c,0,0,0,0,0,0,0)
+event[21]=reset_vma_seqcounts(3c,0,0,0,0,0,0,0)
+===== mmap_read_lock_maybe_expand =====
+case mmap_read_lock_maybe_expand implementation=object
+maybe_expand i=0 ret=1 seq=1
+maybe_expand i=1 ret=1 seq=1
+maybe_expand i=2 ret=0 seq=1
+maybe_expand i=3 ret=0 seq=3
+maybe_expand i=4 ret=1 seq=3
+maybe_expand i=5 ret=1 seq=1
+events count=11
+event[0]=down_read(3c,0,0,0,0,0,0,0)
+event[1]=down_read(3c,0,0,0,0,0,0,0)
+event[2]=down_write(3c,0,0,0,0,0,0,0)
+event[3]=expand_downwards(1,1000,0,0,0,0,0,0)
+event[4]=up_write(3c,0,0,0,0,0,0,0)
+event[5]=down_write(3c,0,0,0,0,0,0,0)
+event[6]=expand_downwards(1,1000,0,0,0,0,0,0)
+event[7]=downgrade_write(3c,0,0,0,0,0,0,0)
+event[8]=down_write(3c,0,0,0,0,0,0,0)
+event[9]=expand_downwards(1,1000,0,0,0,0,0,0)
+event[10]=downgrade_write(3c,0,0,0,0,0,0,0)
+===== mt_clear_and_unacct =====
+case mt_clear_and_unacct implementation=object
+mt_clear flags0=0 flags1=0
+mt_clear flags0=2 flags1=0
+mt_clear flags0=302 flags1=300
+mt_clear flags0=102 flags1=100
+mt_clear flags0=202 flags1=200
+events count=8
+event[0]=raw_spin_lock(41,0,0,0,0,0,0,0)
+event[1]=raw_spin_unlock(41,0,0,0,0,0,0,0)
+event[2]=raw_spin_lock(41,0,0,0,0,0,0,0)
+event[3]=raw_spin_unlock(41,0,0,0,0,0,0,0)
+event[4]=raw_spin_lock(41,0,0,0,0,0,0,0)
+event[5]=raw_spin_unlock(41,0,0,0,0,0,0,0)
+event[6]=percpu_counter_add_batch(1,fffffffffffffffb,1d,0,0,0,0,0)
+event[7]=percpu_counter_add_batch(1,7,1d,0,0,0,0,0)
+===== vm_start_gap =====
+case vm_start_gap implementation=object
+start_gap start=0 flags=0 ret=0
+start_gap start=0 flags=100 ret=0
+start_gap start=1000 flags=0 ret=1000
+start_gap start=1000 flags=100 ret=0
+start_gap start=200000 flags=0 ret=200000
+start_gap start=200000 flags=100 ret=100000
+start_gap start=fffffffffffff000 flags=0 ret=fffffffffffff000
+start_gap start=fffffffffffff000 flags=100 ret=ffffffffffeff000
+events count=0
+===== vma_pageprot_and_special =====
+case vma_pageprot_and_special implementation=object
+pageprot i=0 flags=0 prot=8803456789abc0e8
+pageprot i=1 flags=8 prot=8803456789abc8e8
+pageprot i=2 flags=2 prot=8803456789abc0e8
+pageprot i=3 flags=a prot=8803456789abc8e8
+pageprot i=4 flags=5 prot=8803456789abc5e8
+pageprot i=5 flags=e prot=8803456789abcce8
+is_special i=0 ret=1
+is_special i=1 ret=0
+is_special i=2 ret=0
+is_special i=3 ret=0
+install_special ret=10
+events count=16
+event[0]=vm_get_page_prot(0,0,0,0,0,0,0,0)
+event[1]=vma_wants_writenotify(1,8803456789abc0e8,0,0,0,0,0,0)
+event[2]=vm_get_page_prot(8,0,0,0,0,0,0,0)
+event[3]=vma_wants_writenotify(1,8803456789abc8e8,0,0,0,0,0,0)
+event[4]=vm_get_page_prot(0,0,0,0,0,0,0,0)
+event[5]=vm_get_page_prot(2,0,0,0,0,0,0,0)
+event[6]=vma_wants_writenotify(1,8803456789abc0e8,0,0,0,0,0,0)
+event[7]=vm_get_page_prot(a,0,0,0,0,0,0,0)
+event[8]=vma_wants_writenotify(1,8803456789abc8e8,0,0,0,0,0,0)
+event[9]=vm_get_page_prot(2,0,0,0,0,0,0,0)
+event[10]=vm_get_page_prot(5,0,0,0,0,0,0,0)
+event[11]=vma_wants_writenotify(1,8803456789abc5e8,0,0,0,0,0,0)
+event[12]=vm_get_page_prot(e,0,0,0,0,0,0,0)
+event[13]=vma_wants_writenotify(1,8803456789abcce8,0,0,0,0,0,0)
+event[14]=vm_get_page_prot(6,0,0,0,0,0,0,0)
+event[15]=__install_special_mapping(3c,123000,4000,5,ffffffffffffffff,63,0,0)
+===== vm_unmapped_area_dispatch =====
+case vm_unmapped_area_dispatch implementation=object
+vm_unmapped i=0 ret=50000000
+vm_unmapped i=1 ret=58000000
+events count=2
+event[0]=unmapped_area(0,3000,100000,80000000,fff,4000,20000,0)
+event[1]=unmapped_area_topdown(1,3000,100000,80000000,fff,4000,20000,0)
+===== mm_get_unmapped_area =====
+case mm_get_unmapped_area implementation=object
+mm_gua i=0 ret=30000000
+mm_gua i=1 ret=38000000
+mm_gua i=2 ret=111000
+mm_gua i=3 ret=111000
+events count=4
+event[0]=arch_get_unmapped_area(21,111000,4000,7,2,0,0,0)
+event[1]=arch_get_unmapped_area_topdown(21,111000,4000,7,2,0,0,0)
+event[2]=arch_get_unmapped_area(21,111000,4000,7,12,deadbeeff00d1234,0,0)
+event[3]=arch_get_unmapped_area_topdown(21,111000,4000,7,12,deadbeeff00d1234,0,0)
+===== __get_unmapped_area =====
+case __get_unmapped_area implementation=object
+__gua i=0 ret=30000000
+__gua i=1 ret=fffffffffffffff4
+__gua i=2 ret=34000000
+__gua i=3 ret=36000000
+__gua i=4 ret=ffffffffffffffea
+__gua i=5 ret=fffffffffffffff4
+__gua i=6 ret=fffffffffffffff3
+__gua i=7 ret=30000000
+__gua i=8 ret=bfff0000
+events count=14
+event[0]=arch_get_unmapped_area(0,10000000,2000,0,2,0,0,0)
+event[1]=cap_mmap_addr(30000000,0,0,0,0,0,0,0)
+event[2]=shmem_get_unmapped_area(0,0,2000,0,1,0,0,0)
+event[3]=cap_mmap_addr(34000000,0,0,0,0,0,0,0)
+event[4]=file_get_unmapped_area(21,0,2000,9,2,0,0,0)
+event[5]=cap_mmap_addr(36000000,0,0,0,0,0,0,0)
+event[6]=arch_get_unmapped_area(0,0,2000,0,2,0,0,0)
+event[7]=arch_get_unmapped_area(0,0,2000,0,2,0,0,0)
+event[8]=arch_get_unmapped_area(0,0,2000,0,2,0,0,0)
+event[9]=cap_mmap_addr(30000000,0,0,0,0,0,0,0)
+event[10]=arch_get_unmapped_area(0,0,2000,0,2,0,0,0)
+event[11]=cap_mmap_addr(30000000,0,0,0,0,0,0,0)
+event[12]=arch_get_unmapped_area(0,0,2000,0,2,0,0,0)
+event[13]=cap_mmap_addr(bfff0000,0,0,0,0,0,0,0)
+===== generic_unmapped_area =====
+case generic_unmapped_area implementation=object
+generic_gua i=0 ret=20000000
+generic_gua i=1 ret=20001000
+generic_gua i=2 ret=50000000
+generic_gua i=3 ret=50000000
+generic_gua i=4 ret=50000000
+generic_gua i=5 ret=50000000
+generic_gua i=6 ret=fffffffffffffff4
+generic_gua i=7 ret=58000000
+generic_gua i=8 ret=58000001
+generic_gua i=9 ret=20000000
+events count=18
+event[0]=mas_walk(20001000,ffffffffffffffff,0,20001000,0,0,0,0)
+event[1]=mas_prev(20001000,0,ffffffffffffffff,0,20001000,0,0,0)
+event[2]=mas_find(20001000,0,ffffffffffffffff,ffffffffffffffff,0,20001000,0,1)
+event[3]=mas_walk(1000,ffffffffffffffff,0,1000,0,0,0,0)
+event[4]=mas_prev(1000,0,ffffffffffffffff,0,1000,0,0,0)
+event[5]=mas_find(1000,0,ffffffffffffffff,ffffffffffffffff,0,1000,0,1)
+event[6]=unmapped_area(0,2000,40000000,7ffffffff000,0,0,0,0)
+event[7]=mas_walk(20000000,0,1,20000000,20003fff,0,0,0)
+event[8]=mas_prev(20000000,0,ffffffffffffffff,0,20000000,20003fff,0,0)
+event[9]=unmapped_area(0,2000,40000000,7ffffffff000,0,0,0,0)
+event[10]=mas_walk(20003000,ffffffffffffffff,0,20003000,0,0,0,0)
+event[11]=mas_prev(20003000,0,ffffffffffffffff,0,20003000,0,0,0)
+event[12]=mas_find(20003000,0,ffffffffffffffff,0,1,20004000,20007fff,1)
+event[13]=unmapped_area(0,2000,40000000,7ffffffff000,0,0,0,0)
+event[14]=unmapped_area(0,2000,40000000,7ffffffff000,0,0,0,0)
+event[15]=unmapped_area_topdown(1,2000,1000,40000000,0,0,0,0)
+event[16]=unmapped_area_topdown(1,2000,1000,40000000,0,0,0,0)
+event[17]=unmapped_area(0,2000,2aaaaaaab000,7ffffffff000,0,0,0,0)
+===== lookup_functions =====
+case lookup_functions implementation=object
+find_vma addr=500 ret=1
+find_vma addr=1000 ret=1
+find_vma addr=1800 ret=1
+find_vma addr=3000 ret=2
+find_vma addr=4fff ret=2
+find_vma addr=5000 ret=3
+find_vma addr=9000 ret=0
+find_intersection range=0-1000 ret=0
+find_intersection range=0-1001 ret=1
+find_intersection range=1800-2000 ret=1
+find_intersection range=2000-4000 ret=0
+find_intersection range=4fff-6000 ret=2
+find_intersection range=8000-9000 ret=0
+find_vma_prev addr=500 ret=1 prev=0
+find_vma_prev addr=1000 ret=1 prev=0
+find_vma_prev addr=1800 ret=1 prev=0
+find_vma_prev addr=3000 ret=2 prev=1
+find_vma_prev addr=4fff ret=2 prev=1
+find_vma_prev addr=5000 ret=3 prev=2
+find_vma_prev addr=9000 ret=0 prev=3
+events count=31
+event[0]=mt_find(3c,500,ffffffffffffffff,0,1,0,0,0)
+event[1]=mt_find(3c,1000,ffffffffffffffff,0,1,0,0,0)
+event[2]=mt_find(3c,1800,ffffffffffffffff,0,1,0,0,0)
+event[3]=mt_find(3c,3000,ffffffffffffffff,1,2,0,0,0)
+event[4]=mt_find(3c,4fff,ffffffffffffffff,1,2,0,0,0)
+event[5]=mt_find(3c,5000,ffffffffffffffff,2,3,0,0,0)
+event[6]=mt_find(3c,9000,ffffffffffffffff,ffffffffffffffff,0,0,0,0)
+event[7]=mt_find(3c,0,fff,ffffffffffffffff,0,0,0,0)
+event[8]=mt_find(3c,0,1000,0,1,0,0,0)
+event[9]=mt_find(3c,1800,1fff,0,1,0,0,0)
+event[10]=mt_find(3c,2000,3fff,ffffffffffffffff,0,0,0,0)
+event[11]=mt_find(3c,4fff,5fff,1,2,0,0,0)
+event[12]=mt_find(3c,8000,8fff,ffffffffffffffff,0,0,0,0)
+event[13]=mas_walk(500,ffffffffffffffff,0,500,0,0,0,0)
+event[14]=mas_prev(500,0,ffffffffffffffff,0,500,0,0,0)
+event[15]=mas_find(500,0,ffffffffffffffff,0,1,1000,1fff,1)
+event[16]=mas_walk(1000,0,1,1000,1fff,0,0,0)
+event[17]=mas_prev(1000,0,ffffffffffffffff,0,1000,1fff,0,0)
+event[18]=mas_walk(1800,0,1,1000,1fff,0,0,0)
+event[19]=mas_prev(1800,0,ffffffffffffffff,0,1000,1fff,0,0)
+event[20]=mas_walk(3000,ffffffffffffffff,0,3000,0,0,0,0)
+event[21]=mas_prev(3000,0,0,1,1000,1fff,0,0)
+event[22]=mas_find(1000,1fff,ffffffffffffffff,1,2,4000,4fff,1)
+event[23]=mas_walk(4fff,1,2,4000,4fff,0,0,0)
+event[24]=mas_prev(4fff,0,0,1,1000,1fff,0,0)
+event[25]=mas_walk(5000,ffffffffffffffff,0,5000,0,0,0,0)
+event[26]=mas_prev(5000,0,1,2,4000,4fff,0,0)
+event[27]=mas_find(4000,4fff,ffffffffffffffff,2,3,7000,7fff,1)
+event[28]=mas_walk(9000,ffffffffffffffff,0,9000,0,0,0,0)
+event[29]=mas_prev(9000,0,2,3,7000,7fff,0,0)
+event[30]=mas_find(7000,7fff,ffffffffffffffff,ffffffffffffffff,0,7000,7fff,1)
+===== expand_and_find_extend =====
+case expand_and_find_extend implementation=object
+expand_stack_locked i=0 ret=0
+expand_stack_locked i=1 ret=-12
+find_extend i=0 addr=1000 ret=0
+find_extend i=1 addr=3000 ret=1
+find_extend i=2 addr=7000 ret=0
+find_extend i=3 addr=7000 ret=2
+find_extend i=4 addr=9000 ret=2
+events count=10
+event[0]=expand_downwards(1,123000,0,0,0,0,0,0)
+event[1]=expand_downwards(1,123000,0,0,0,0,0,0)
+event[2]=mt_find(3c,1000,ffffffffffffffff,ffffffffffffffff,0,0,0,0)
+event[3]=mt_find(3c,3000,ffffffffffffffff,0,1,0,0,0)
+event[4]=mt_find(3c,7000,ffffffffffffffff,1,2,0,0,0)
+event[5]=expand_downwards(2,7000,0,0,0,0,0,0)
+event[6]=mt_find(3c,7000,ffffffffffffffff,1,2,0,0,0)
+event[7]=expand_downwards(2,7000,0,0,0,0,0,0)
+event[8]=populate_vma_page_range(2,7000,8000,0,0,0,0,0)
+event[9]=mt_find(3c,9000,ffffffffffffffff,1,2,0,0,0)
+===== do_mmap_validation =====
+case do_mmap_validation implementation=object
+do_mmap len0                                 ret=ffffffffffffffea populate=0
+do_mmap anon_private                         ret=30000000 populate=0
+do_mmap anon_shared                          ret=34000000 populate=0
+do_mmap anon_droppable                       ret=30000000 populate=0
+do_mmap invalid_type                         ret=ffffffffffffffea populate=0
+do_mmap noreserve                            ret=30000000 populate=0
+do_mmap populate                             ret=30000000 populate=2000
+do_mmap nonblock_no_populate                 ret=30000000 populate=0
+do_mmap locked                               ret=30000000 populate=2000
+do_mmap locked_denied                        ret=ffffffffffffffff populate=0
+do_mmap fixed_noreplace_free                 ret=24000000 populate=0
+do_mmap fixed_noreplace_collision            ret=ffffffffffffffef populate=0
+do_mmap file_private                         ret=30000000 populate=0
+do_mmap file_shared_write                    ret=30000000 populate=0
+do_mmap file_shared_write_nowrite            ret=fffffffffffffff3 populate=0
+do_mmap file_shared_readonly                 ret=30000000 populate=0
+do_mmap file_noexec_exec                     ret=ffffffffffffffff populate=0
+do_mmap file_noexec_noexecprot               ret=30000000 populate=0
+do_mmap file_no_mmapop                       ret=ffffffffffffffed populate=0
+do_mmap file_both_mmapops                    ret=ffffffffffffffed populate=0
+do_mmap file_prepare_only                    ret=30000000 populate=0
+do_mmap file_shared_validate_sync_denied     ret=ffffffffffffffa1 populate=0
+do_mmap file_shared_validate_sync_allowed    ret=30000000 populate=0
+do_mmap file_shared_plain_sync_ignored       ret=30000000 populate=0
+do_mmap file_append_write                    ret=fffffffffffffff3 populate=0
+do_mmap personality_read_implies_exec        ret=30000000 populate=0
+do_mmap exec_only_no_ospke                   ret=30000000 populate=0
+do_mmap exec_only_ospke                      ret=30000000 populate=0
+do_mmap hint_below_min_rounded               ret=30000000 populate=0
+do_mmap pgoff_overflow                       ret=ffffffffffffffb5 populate=0
+do_mmap mapcount_exceeded                    ret=fffffffffffffff4 populate=0
+do_mmap mmap_region_error                    ret=fffffffffffffff4 populate=0
+events count=93
+event[0]=arch_get_unmapped_area(0,0,1000,0,22,73,0,0)
+event[1]=cap_mmap_addr(30000000,0,0,0,0,0,0,0)
+event[2]=mmap_region(0,30000000,1000,73,30000,40,0,0)
+event[3]=shmem_get_unmapped_area(0,0,3000,0,21,0,0,0)
+event[4]=cap_mmap_addr(34000000,0,0,0,0,0,0,0)
+event[5]=mmap_region(0,34000000,3000,f9,0,40,0,0)
+event[6]=arch_get_unmapped_area(0,22000000,2000,0,28,71,0,0)
+event[7]=cap_mmap_addr(30000000,0,0,0,0,0,0,0)
+event[8]=mmap_region(0,30000000,2000,10006200071,30000,40,0,0)
+event[9]=arch_get_unmapped_area(0,0,2000,0,24,71,0,0)
+event[10]=cap_mmap_addr(30000000,0,0,0,0,0,0,0)
+event[11]=arch_get_unmapped_area(0,0,2000,0,4022,71,0,0)
+event[12]=cap_mmap_addr(30000000,0,0,0,0,0,0,0)
+event[13]=mmap_region(0,30000000,2000,200071,30000,40,0,0)
+event[14]=arch_get_unmapped_area(0,0,2000,0,8022,71,0,0)
+event[15]=cap_mmap_addr(30000000,0,0,0,0,0,0,0)
+event[16]=mmap_region(0,30000000,2000,71,30000,40,0,0)
+event[17]=arch_get_unmapped_area(0,0,2000,0,10022,71,0,0)
+event[18]=cap_mmap_addr(30000000,0,0,0,0,0,0,0)
+event[19]=mmap_region(0,30000000,2000,71,30000,40,0,0)
+event[20]=arch_get_unmapped_area(0,0,2000,0,2022,2071,0,0)
+event[21]=cap_mmap_addr(30000000,0,0,0,0,0,0,0)
+event[22]=can_do_mlock(0,0,0,0,0,0,0,0)
+event[23]=mmap_region(0,30000000,2000,2071,30000,40,0,0)
+event[24]=arch_get_unmapped_area(0,0,2000,0,2022,2071,0,0)
+event[25]=cap_mmap_addr(30000000,0,0,0,0,0,0,0)
+event[26]=can_do_mlock(0,0,0,0,0,0,0,0)
+event[27]=arch_get_unmapped_area(0,24000000,2000,0,100032,71,0,0)
+event[28]=cap_mmap_addr(24000000,0,0,0,0,0,0,0)
+event[29]=mt_find(3c,24000000,24001fff,ffffffffffffffff,0,0,0,0)
+event[30]=mmap_region(0,24000000,2000,71,24000,40,0,0)
+event[31]=arch_get_unmapped_area(0,20000000,2000,0,100032,71,0,0)
+event[32]=cap_mmap_addr(20000000,0,0,0,0,0,0,0)
+event[33]=mt_find(3c,20000000,20001fff,0,1,0,0,0)
+event[34]=arch_get_unmapped_area(21,0,2000,7,2,71,0,0)
+event[35]=cap_mmap_addr(30000000,0,0,0,0,0,0,0)
+event[36]=path_noexec(21,0,0,0,0,0,0,0)
+event[37]=mmap_region(21,30000000,2000,71,7,40,0,0)
+event[38]=arch_get_unmapped_area(21,0,2000,7,1,73,0,0)
+event[39]=cap_mmap_addr(30000000,0,0,0,0,0,0,0)
+event[40]=path_noexec(21,0,0,0,0,0,0,0)
+event[41]=mmap_region(21,30000000,2000,fb,7,40,0,0)
+event[42]=arch_get_unmapped_area(21,0,2000,7,1,73,0,0)
+event[43]=cap_mmap_addr(30000000,0,0,0,0,0,0,0)
+event[44]=arch_get_unmapped_area(21,0,2000,7,1,71,0,0)
+event[45]=cap_mmap_addr(30000000,0,0,0,0,0,0,0)
+event[46]=path_noexec(21,0,0,0,0,0,0,0)
+event[47]=mmap_region(21,30000000,2000,d1,7,40,0,0)
+event[48]=arch_get_unmapped_area(21,0,2000,7,2,75,0,0)
+event[49]=cap_mmap_addr(30000000,0,0,0,0,0,0,0)
+event[50]=path_noexec(21,0,0,0,0,0,0,0)
+event[51]=arch_get_unmapped_area(21,0,2000,7,2,71,0,0)
+event[52]=cap_mmap_addr(30000000,0,0,0,0,0,0,0)
+event[53]=path_noexec(21,0,0,0,0,0,0,0)
+event[54]=mmap_region(21,30000000,2000,31,7,40,0,0)
+event[55]=arch_get_unmapped_area(21,0,2000,7,2,71,0,0)
+event[56]=cap_mmap_addr(30000000,0,0,0,0,0,0,0)
+event[57]=path_noexec(21,0,0,0,0,0,0,0)
+event[58]=arch_get_unmapped_area(21,0,2000,7,2,71,0,0)
+event[59]=cap_mmap_addr(30000000,0,0,0,0,0,0,0)
+event[60]=path_noexec(21,0,0,0,0,0,0,0)
+event[61]=arch_get_unmapped_area(21,0,2000,7,2,71,0,0)
+event[62]=cap_mmap_addr(30000000,0,0,0,0,0,0,0)
+event[63]=path_noexec(21,0,0,0,0,0,0,0)
+event[64]=mmap_region(21,30000000,2000,71,7,40,0,0)
+event[65]=arch_get_unmapped_area(21,0,2000,7,80003,800071,0,0)
+event[66]=cap_mmap_addr(30000000,0,0,0,0,0,0,0)
+event[67]=arch_get_unmapped_area(21,0,2000,7,80003,800071,0,0)
+event[68]=cap_mmap_addr(30000000,0,0,0,0,0,0,0)
+event[69]=path_noexec(21,0,0,0,0,0,0,0)
+event[70]=mmap_region(21,30000000,2000,8000f9,7,40,0,0)
+event[71]=arch_get_unmapped_area(21,0,2000,7,80001,800071,0,0)
+event[72]=cap_mmap_addr(30000000,0,0,0,0,0,0,0)
+event[73]=path_noexec(21,0,0,0,0,0,0,0)
+event[74]=mmap_region(21,30000000,2000,8000f9,7,40,0,0)
+event[75]=arch_get_unmapped_area(21,0,2000,7,1,73,0,0)
+event[76]=cap_mmap_addr(30000000,0,0,0,0,0,0,0)
+event[77]=arch_get_unmapped_area(0,0,2000,0,22,71,0,0)
+event[78]=cap_mmap_addr(30000000,0,0,0,0,0,0,0)
+event[79]=mmap_region(0,30000000,2000,71,30000,40,0,0)
+event[80]=arch_get_unmapped_area(0,0,2000,0,22,74,0,0)
+event[81]=cap_mmap_addr(30000000,0,0,0,0,0,0,0)
+event[82]=mmap_region(0,30000000,2000,74,30000,40,0,0)
+event[83]=execute_only_pkey(3c,0,0,0,0,0,0,0)
+event[84]=arch_get_unmapped_area(0,0,2000,0,22,300000074,0,0)
+event[85]=cap_mmap_addr(30000000,0,0,0,0,0,0,0)
+event[86]=mmap_region(0,30000000,2000,300000074,30000,40,0,0)
+event[87]=arch_get_unmapped_area(0,0,2000,0,22,71,0,0)
+event[88]=cap_mmap_addr(30000000,0,0,0,0,0,0,0)
+event[89]=mmap_region(0,30000000,2000,71,30000,40,0,0)
+event[90]=arch_get_unmapped_area(0,0,2000,0,22,71,0,0)
+event[91]=cap_mmap_addr(30000000,0,0,0,0,0,0,0)
+event[92]=mmap_region(0,30000000,2000,71,30000,40,0,0)
+===== ksys_mmap_pgoff =====
+case ksys_mmap_pgoff implementation=object
+ksys_mmap i=0 ret=77700000
+ksys_mmap i=1 ret=ffffffffffffffea
+ksys_mmap i=2 ret=77700000
+ksys_mmap i=3 ret=fffffffffffffff7
+ksys_mmap i=4 ret=ffffffffffffffea
+events count=7
+event[0]=vm_mmap_pgoff(0,100000,3000,1,22,4,0,0)
+event[1]=fget(9,0,0,0,0,0,0,0)
+event[2]=vm_mmap_pgoff(21,100000,3000,1,2,4,0,0)
+event[3]=fput(21,0,0,0,0,0,0,0)
+event[4]=fget(9,0,0,0,0,0,0,0)
+event[5]=fget(9,0,0,0,0,0,0,0)
+event[6]=fput(21,0,0,0,0,0,0,0)
+===== munmap_wrappers =====
+case munmap_wrappers implementation=object
+vm_munmap ret=-22
+do_munmap ret=-13
+sys_munmap ret=-11
+events count=3
+event[0]=__vm_munmap(123000,4000,0,0,0,0,0,0)
+event[1]=do_vmi_munmap(3c,3c,223000,5000,40,0,223000,0)
+event[2]=__vm_munmap(0,323123,1,0,0,0,0,0)
+===== vm_brk_flags =====
+case vm_brk_flags implementation=object
+vm_brk i=0 ret=0
+vm_brk i=1 ret=0
+vm_brk i=2 ret=-12
+vm_brk i=3 ret=-4
+vm_brk i=4 ret=-12
+vm_brk i=5 ret=-12
+vm_brk i=6 ret=0
+vm_brk i=7 ret=0
+vm_brk i=8 ret=0
+vm_brk i=9 ret=0
+events count=49
+event[0]=down_write_killable(3c,0,0,0,0,0,0,0)
+event[1]=arch_get_unmapped_area(0,40000000,1000,0,10,0,0,0)
+event[2]=cap_mmap_addr(40000000,0,0,0,0,0,0,0)
+event[3]=do_vmi_munmap(3c,3c,40000000,1000,ffffffffffffffff,0,40000000,0)
+event[4]=mas_prev(0,0,ffffffffffffffff,0,40000000,0,0,0)
+event[5]=do_brk_flags(3c,0,40000000,1000,0,40000000,0,0)
+event[6]=up_write(3c,0,0,0,0,0,0,0)
+event[7]=down_write_killable(3c,0,0,0,0,0,0,0)
+event[8]=down_write_killable(3c,0,0,0,0,0,0,0)
+event[9]=arch_get_unmapped_area(0,40000000,2000,0,10,0,0,0)
+event[10]=cap_mmap_addr(40000000,0,0,0,0,0,0,0)
+event[11]=do_vmi_munmap(3c,3c,40000000,2000,ffffffffffffffff,0,40000000,0)
+event[12]=up_write(3c,0,0,0,0,0,0,0)
+event[13]=down_write_killable(3c,0,0,0,0,0,0,0)
+event[14]=arch_get_unmapped_area(0,40000000,2000,0,10,0,0,0)
+event[15]=cap_mmap_addr(40000000,0,0,0,0,0,0,0)
+event[16]=do_vmi_munmap(3c,3c,40000000,2000,ffffffffffffffff,0,40000000,0)
+event[17]=mas_prev(0,0,ffffffffffffffff,0,40000000,0,0,0)
+event[18]=do_brk_flags(3c,0,40000000,2000,0,40000000,0,0)
+event[19]=up_write(3c,0,0,0,0,0,0,0)
+event[20]=down_write_killable(3c,0,0,0,0,0,0,0)
+event[21]=arch_get_unmapped_area(0,40000000,2000,0,10,0,0,0)
+event[22]=cap_mmap_addr(40000000,0,0,0,0,0,0,0)
+event[23]=do_vmi_munmap(3c,3c,40000000,2000,ffffffffffffffff,0,40000000,0)
+event[24]=mas_prev(0,0,ffffffffffffffff,0,40000000,0,0,0)
+event[25]=do_brk_flags(3c,0,40000000,2000,0,40000000,0,0)
+event[26]=up_write(3c,0,0,0,0,0,0,0)
+event[27]=down_write_killable(3c,0,0,0,0,0,0,0)
+event[28]=arch_get_unmapped_area(0,40000000,2000,0,10,0,0,0)
+event[29]=cap_mmap_addr(40000000,0,0,0,0,0,0,0)
+event[30]=do_vmi_munmap(3c,3c,40000000,2000,ffffffffffffffff,0,40000000,0)
+event[31]=mas_prev(0,0,ffffffffffffffff,0,40000000,0,0,0)
+event[32]=do_brk_flags(3c,0,40000000,2000,4,40000000,0,0)
+event[33]=up_write(3c,0,0,0,0,0,0,0)
+event[34]=down_write_killable(3c,0,0,0,0,0,0,0)
+event[35]=arch_get_unmapped_area(0,40000000,2000,0,10,0,0,0)
+event[36]=cap_mmap_addr(40000000,0,0,0,0,0,0,0)
+event[37]=do_vmi_munmap(3c,3c,40000000,2000,ffffffffffffffff,0,40000000,0)
+event[38]=mas_prev(0,0,ffffffffffffffff,0,40000000,0,0,0)
+event[39]=do_brk_flags(3c,0,40000000,2000,0,40000000,0,0)
+event[40]=up_write(3c,0,0,0,0,0,0,0)
+event[41]=__mm_populate(40000000,2000,1,0,0,0,0,0)
+event[42]=down_write_killable(3c,0,0,0,0,0,0,0)
+event[43]=arch_get_unmapped_area(0,40000000,2000,0,10,0,0,0)
+event[44]=cap_mmap_addr(40000000,0,0,0,0,0,0,0)
+event[45]=do_vmi_munmap(3c,3c,40000000,2000,ffffffffffffffff,0,40000000,0)
+event[46]=mas_prev(0,0,ffffffffffffffff,0,40000000,0,0,0)
+event[47]=do_brk_flags(3c,0,40000000,2000,0,40000000,0,0)
+event[48]=up_write(3c,0,0,0,0,0,0,0)
+===== remap_file_pages =====
+case remap_file_pages implementation=object
+remap invalid_prot           ret=ffffffffffffffea
+remap wrap_range             ret=ffffffffffffffea
+remap pgoff_overflow         ret=ffffffffffffffea
+remap read_lock_fail         ret=ffffffffffffffea
+remap no_vma                 ret=ffffffffffffffea
+remap private_vma            ret=ffffffffffffffea
+remap valid_one_vma          ret=ffffffffffffffea
+events count=7
+event[0]=printk(4d0845949b992b8,ca5b7707d41a5f09,1092,0,0,0,0,0)
+event[1]=printk(4d0845949b992b8,ca5b7707d41a5f09,1092,0,0,0,0,0)
+event[2]=printk(4d0845949b992b8,ca5b7707d41a5f09,1092,0,0,0,0,0)
+event[3]=printk(4d0845949b992b8,ca5b7707d41a5f09,1092,0,0,0,0,0)
+event[4]=printk(4d0845949b992b8,ca5b7707d41a5f09,1092,0,0,0,0,0)
+event[5]=printk(4d0845949b992b8,ca5b7707d41a5f09,1092,0,0,0,0,0)
+event[6]=printk(4d0845949b992b8,ca5b7707d41a5f09,1092,0,0,0,0,0)
+===== do_sys_brk =====
+case do_sys_brk implementation=object
+do_sys_brk below_min              ret=11000000 mmbrk=11000000
+do_sys_brk lock_fail              ret=fffffffffffffffc mmbrk=11000000
+do_sys_brk rlimit_fail            ret=11000000 mmbrk=11000000
+do_sys_brk same_page              ret=11000123 mmbrk=11000123
+do_sys_brk shrink_no_vma          ret=11002000 mmbrk=11002000
+do_sys_brk shrink_vma_fail        ret=11002000 mmbrk=11002000
+do_sys_brk shrink_vma_ok          ret=11000000 mmbrk=11000000
+do_sys_brk expand_ok              ret=11002000 mmbrk=11002000
+do_sys_brk expand_exec_populate   ret=11002000 mmbrk=11002000
+do_sys_brk expand_brkflags_fail   ret=11000000 mmbrk=11000000
+events count=44
+event[0]=down_write_killable(3c,0,0,0,0,0,0,0)
+event[1]=up_write(3c,0,0,0,0,0,0,0)
+event[2]=down_write_killable(3c,0,0,0,0,0,0,0)
+event[3]=down_write_killable(3c,0,0,0,0,0,0,0)
+event[4]=up_write(3c,0,0,0,0,0,0,0)
+event[5]=down_write_killable(3c,0,0,0,0,0,0,0)
+event[6]=arch_get_unmapped_area(0,11000000,1000,0,10,0,0,0)
+event[7]=cap_mmap_addr(11000000,0,0,0,0,0,0,0)
+event[8]=mas_find(11000000,11000000,11101fff,ffffffffffffffff,0,11000000,11000000,0)
+event[9]=mas_prev(0,11000000,ffffffffffffffff,0,11000000,11000000,0,0)
+event[10]=do_brk_flags(3c,0,11000000,1000,0,11000000,0,0)
+event[11]=up_write(3c,0,0,0,0,0,0,0)
+event[12]=down_write_killable(3c,0,0,0,0,0,0,0)
+event[13]=mas_find(11000000,11000000,11001fff,ffffffffffffffff,0,11000000,11000000,0)
+event[14]=up_write(3c,0,0,0,0,0,0,0)
+event[15]=down_write_killable(3c,0,0,0,0,0,0,0)
+event[16]=mas_find(11000000,11000000,11001fff,0,1,11000000,11001fff,0)
+event[17]=do_vmi_align_munmap(3c,1,3c,11000000,11002000,ffffffffffffffff,1,11000000)
+event[18]=up_write(3c,0,0,0,0,0,0,0)
+event[19]=down_write_killable(3c,0,0,0,0,0,0,0)
+event[20]=mas_find(11000000,11000000,11001fff,0,1,11000000,11001fff,0)
+event[21]=do_vmi_align_munmap(3c,1,3c,11000000,11002000,ffffffffffffffff,1,11000000)
+event[22]=down_write_killable(3c,0,0,0,0,0,0,0)
+event[23]=arch_get_unmapped_area(0,11000000,2000,0,10,0,0,0)
+event[24]=cap_mmap_addr(11000000,0,0,0,0,0,0,0)
+event[25]=mas_find(11000000,11000000,11102fff,ffffffffffffffff,0,11000000,11000000,0)
+event[26]=mas_prev(0,11000000,ffffffffffffffff,0,11000000,11000000,0,0)
+event[27]=do_brk_flags(3c,0,11000000,2000,0,11000000,0,0)
+event[28]=up_write(3c,0,0,0,0,0,0,0)
+event[29]=down_write_killable(3c,0,0,0,0,0,0,0)
+event[30]=arch_get_unmapped_area(0,11000000,2000,0,10,0,0,0)
+event[31]=cap_mmap_addr(11000000,0,0,0,0,0,0,0)
+event[32]=mas_find(11000000,11000000,11102fff,ffffffffffffffff,0,11000000,11000000,0)
+event[33]=mas_prev(0,11000000,ffffffffffffffff,0,11000000,11000000,0,0)
+event[34]=do_brk_flags(3c,0,11000000,2000,0,11000000,0,0)
+event[35]=up_write(3c,0,0,0,0,0,0,0)
+event[36]=__mm_populate(11000000,2000,1,0,0,0,0,0)
+event[37]=down_write_killable(3c,0,0,0,0,0,0,0)
+event[38]=arch_get_unmapped_area(0,11000000,2000,0,10,0,0,0)
+event[39]=cap_mmap_addr(11000000,0,0,0,0,0,0,0)
+event[40]=mas_find(11000000,11000000,11102fff,ffffffffffffffff,0,11000000,11000000,0)
+event[41]=mas_prev(0,11000000,ffffffffffffffff,0,11000000,11000000,0,0)
+event[42]=do_brk_flags(3c,0,11000000,2000,0,11000000,0,0)
+event[43]=up_write(3c,0,0,0,0,0,0,0)
+===== exit_mmap =====
+case exit_mmap implementation=object
+exit_mmap lockseq=2 ref0=0 ref1=0 ref2=0
+mm total=0 data=0 exec=0 stack=0 locked=0 map_count=1 lockseq=2 flags=200000 def=0 brk=11000000
+events count=17
+event[0]=down_read(3c,0,0,0,0,0,0,0)
+event[1]=mas_find(0,0,ffffffffffffffff,0,1,1000,1fff,0)
+event[2]=tlb_gather_mmu_fullmm(1,3c,0,0,0,0,0,0)
+event[3]=unmap_vmas(1,1,0,0,0,0,0,0)
+event[4]=up_read(3c,0,0,0,0,0,0,0)
+event[5]=down_write(3c,0,0,0,0,0,0,0)
+event[6]=free_pgtables(1,1,0,0,0,0,0,0)
+event[7]=tlb_finish_mmu(1,0,0,0,0,0,0,0)
+event[8]=remove_vma(1,0,0,0,0,0,0,0)
+event[9]=mas_find(2000,2000,ffffffffffffffff,1,2,3000,4fff,0)
+event[10]=remove_vma(2,0,0,0,0,0,0,0)
+event[11]=mas_find(3000,4fff,ffffffffffffffff,2,3,6000,6fff,0)
+event[12]=remove_vma(3,0,0,0,0,0,0,0)
+event[13]=mas_find(6000,6fff,ffffffffffffffff,ffffffffffffffff,0,6000,6fff,0)
+event[14]=__mt_destroy(3c,0,0,0,0,0,0,0)
+event[15]=up_write(3c,0,0,0,0,0,0,0)
+event[16]=percpu_counter_add_batch(1,fffffffffffffffe,20,0,0,0,0,0)
+===== mmap_init =====
+case mmap_init implementation=object
+events count=2
+event[0]=__percpu_counter_init_many(1,0,cc0,1,1,0,0,0)
+event[1]=vma_state_init(0,0,0,0,0,0,0,0)

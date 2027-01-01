@@ -1,0 +1,265 @@
+Locking and memory-ordering review: mm/mmap Rust conversion
+===========================================================
+
+Verdict
+-------
+PASS — no locking or memory-ordering divergence was found in the final
+mm/mmap_rust.o conversion.  The review combined upstream source inspection,
+Rust source inspection, oracle/candidate disassembly, the byte-identical host
+differential transcripts, and the final two-CPU QEMU stress runs.  This is not
+a formal concurrency proof; it is a conversion-equivalence review for the fixed
+x86-64 migration configuration.
+
+Exact inputs
+------------
+- Oracle object: evidence/source-reupgrade-mmap-20270101/oracle-objects/mmap-oracle.o
+  sha256 b4f791794c2afc7423700ed5503d05691435b3d4399df213988dc017c1e3f61a
+- Candidate object: /home/nixon/kernel-build-env/build/mm/mmap_rust.o
+  sha256 d45269a6fc716d0067ef4a3c78a0a35ae2a1a9bc082d4add3597ec2759cfe93f
+- Rust implementation:
+  kernel-rust/mm/mmap_abi.rs       sha256 8c5c26f4234a3344e109288cd39259f21295ee97ba760824f2039c7c34ea9076
+  kernel-rust/mm/mmap_core.rs      sha256 6839353b728af0792b4f33dd4b349bffad1de76e33360d01e03ee7ec945fd055
+  kernel-rust/mm/mmap_lifecycle.rs sha256 ab4da8430e961b19f1ce1319debd117daa0cc84f0044b2154f3b8db0f873d15d
+- Key disassembly excerpts: locking-disassembly-excerpts.txt
+- Host transcripts: host-differential/oracle.trace and rust.trace, byte-identical
+  sha256 47febf34bb8e2ee12cbd812b08fc39e42fbf9c8c447f4bb09274c4ed228f62f0
+- Runtime evidence: runtime-validation.txt
+
+Toolchain/annotation continuity note: the detailed disassembly review was first
+performed on the pre-annotation-fix object.  The final correct-toolchain object
+has byte-identical .text, .init.text, rodata/data/once/read-mostly/ro-after-init,
+alternatives, parameter, initcall, and export payload sections; only the
+discard-only annotate_data metadata and compiler-comment/object packaging changed.
+See annotate-data-fix.txt.  Consequently every instruction-shape and ordering
+conclusion below applies to the final object byte-for-byte, not merely to a
+similar build.
+
+Configuration facts material to the review
+------------------------------------------
+- CONFIG_PER_VMA_LOCK=y.
+- CONFIG_LOCKDEP and CONFIG_DEBUG_LOCK_ALLOC are disabled.  Therefore upstream
+  down_write_nested(mm, SINGLE_DEPTH_NESTING) is exactly down_write(mm), and
+  lockdep maps/annotations generate no runtime behavior.
+- CONFIG_DEBUG_VM and CONFIG_BUG are disabled.  VM_WARN_ON_ONCE_VMA assertions
+  compile away, but WARN_ON/WARN_ON_ONCE expressions still contain volatile
+  atomic/refcount reads; the conversion preserves the reads that remain
+  observable in the oracle rather than inventing diagnostics.
+- CONFIG_USERFAULTFD and several optional subsystems are disabled; their
+  completion callbacks are no-ops in both objects.
+
+mmap write-lock sequence-count protocol
+---------------------------------------
+Upstream include/linux/mmap_lock.h requires:
+
+- mmap_write_lock(): down_write(), then increment mm_lock_seq.
+- mmap_write_lock_killable(): increment mm_lock_seq only when acquisition
+  succeeds.
+- mmap_write_unlock(): vma_end_write_all(), then up_write().
+- mmap_write_downgrade(): vma_end_write_all(), then downgrade_write().
+- vma_end_write_all(): assert write lock, increment mm_lock_seq a second time,
+  and if it wraps to zero call __mm_reset_vma_seqcounts() before releasing or
+  downgrading the rwsem.
+
+Rust implements this at mmap_abi.rs:1473-1488 and 1999-2031.  The begin side
+performs the single-copy sequence increment followed by compiler_fence; the end
+side performs compiler_fence before the increment.  That matches seqlock.h's
+smp_wmb() placement on x86: arch/x86/include/asm/barrier.h defines __smp_wmb()
+as barrier(), so no hardware fence instruction is expected.  The seqcount is
+not atomically incremented because the mmap write rwsem serializes writers;
+both objects use ordinary incl memory operations.
+
+Disassembly confirms the required order:
+
+- oracle mmap_write_lock: call down_write, then incl 0xc8(%rbx)
+- candidate mmap_write_lock: same call then incl 0xc8(%rbx)
+- oracle mmap_write_lock_killable: on zero return incl 0xc8(%rbx); on failure
+  no increment
+- candidate mmap_write_lock_killable: same
+- oracle mmap_write_unlock: vma_end_write_all/reset path before tail-calling
+  up_write
+- candidate mmap_write_unlock: inlined vma_end_write_all/reset path before
+  tail-calling up_write
+
+The only representation difference is that GCC uses the flags left by incl for
+the zero-wrap test whereas rustc emits an explicit cmpl $0 after the increment.
+Both test the post-increment serialized writer state; no ordering or semantic
+difference results.  GCC sometimes calls the local vma_end_write_all helper
+while rustc inlines it; inlining is not an interface or ordering divergence.
+
+Host lock_helpers coverage executes start sequence values 0, 1, 2, 0xfffffffe,
+and 0xffffffff through write-lock, killable success/failure, write-unlock, and
+vma-end paths.  The oracle/Rust transcripts are byte-identical, including the
+two __mm_reset_vma_seqcounts events on wrap and the absence of a sequence
+increment after killable failure.  mmap_read_lock_maybe_expand and expand_stack
+coverage likewise matches read-lock, write-lock, unlock-on-failure, and
+end-write-before-downgrade event order.
+
+VMA attach/detach refcount protocol
+-----------------------------------
+Rust implements vma_mark_attached/vma_mark_detached at mmap_abi.rs:1941-1978.
+The exact upstream ordering is preserved:
+
+- attach: compiler release fence, then volatile/single-copy store of refcount 1;
+  this matches atomic_set_release() on x86 (barrier then WRITE_ONCE).
+- detach: retain the volatile assertion read, then lock xaddl -1.
+- old count 1: successful final detach; compiler Acquire fence in the control-
+  dependent success path, matching smp_acquire__after_ctrl_dep() on x86.
+- old count <= 0: call refcount_warn_saturate(..., REFCOUNT_SUB_UAF=3), then
+  call __vma_exclude_readers_for_detach().
+- old count > 1: call __vma_exclude_readers_for_detach() without a warning.
+
+atomic_fetch_sub_release() is a locked instruction on x86 and therefore already
+has full hardware ordering; no separate pre-fence instruction is expected.  The
+Rust lock xaddl is exactly such a locked instruction.  Its inline asm does not
+use options(nomem), so Rust's conservative default memory visibility applies;
+the final object also shows the required locked instruction at the real site.
+The successful-acquire side needs only a compiler barrier on x86 because the
+locked RMW is already a hardware barrier and upstream's acquire-after-control-
+dependency primitive is compile-ordering-only on this architecture.
+
+Disassembly of tear_down_vmas shows the same structure in both objects:
+a volatile mm lock assertion read, accounting for VM_ACCOUNT, lock xadd of -1
+at the VMA refcount word, equality-to-one success branch, signed warning branch
+for nonpositive old counts, exclusion call otherwise, remove_vma(), then the
+mas_find loop.  Byte-for-byte instruction spelling differs in places because of
+compiler register allocation and flag reuse, but the atomic operation, branch
+predicates, extern-call order, and ordering semantics match.
+
+Locked atomic forms
+-------------------
+A full-object scan found these lock-prefixed operations:
+
+Oracle:
+- special_mapping_fault: lock incl for the 32-bit file reference count
+- tear_down_vmas: lock xadd for VMA detach
+- remap_file_pages/dup_mmap: lock xadd for 64-bit file references
+- dup_mmap: lock incl for i_mmap_writable
+- exit_mmap/dup_mmap: lock orb forms for MMF bit setting
+
+Candidate:
+- special_mapping_fault: lock xaddl for the same 32-bit file reference count
+- tear_down_vmas: lock xaddl for VMA detach
+- remap_file_pages/dup_mmap: lock xaddq for the same 64-bit file references
+- dup_mmap: lock xaddl for i_mmap_writable
+- exit_mmap/dup_mmap: lock bts forms for MMF bit setting
+
+These are equivalent atomic implementations, not missing ordering.  lock incl
+and lock xaddl are both locked read-modify-write operations; lock orb and
+lock bts are both locked atomic bit updates.  All x86 lock-prefixed operations
+are full hardware memory barriers.  The exact instruction spelling and count
+vary because rustc keeps the bit number in a register and inlines different
+copies, while GCC folds constant bits into byte immediates.  Interface parity
+does not require byte-identical instruction selection; it requires semantic and
+ordering equivalence, which is present.
+
+dup_mmap()/fork locking
+-----------------------
+mmap_lifecycle.rs:607-778 matches the upstream nested-lock protocol for this
+configuration:
+
+1. assert the old mm write lock, then write-lock the child mm before copying;
+   with LOCKDEP disabled the nested subclass annotation is exactly down_write;
+2. use vma_start_write_killable()/vma_start_write() sequence checks for old and
+   new VMAs; the candidate passes the same TASK_KILLABLE state value 0x102 to
+   the external __vma_start_write slow path as the oracle;
+3. update the child map count under the child mmap write lock;
+4. get_file() before dropping the read-side protection relied upon by the file
+   reference, using a locked atomic increment;
+5. down_write()/up_write() the file mapping's i_mmap_rwsem around rmap tree
+   insertion, with atomic i_mmap_writable adjustment inside;
+6. on failure, retain the write lock through unmap/teardown, mark MMF_OOM_SKIP
+   and MMF_UNSTABLE with locked bit operations, then unlock the child before
+   flushing and unlocking the old mm in upstream order.
+
+The conversion's direct down_write is exact for this config because
+down_write_nested() compiles to down_write when lockdep is disabled.  It is not
+a hand-rolled bypass of the upstream nesting protocol.
+
+exit_mmap() locking
+-------------------
+mmap_lifecycle.rs:130-175 preserves the upstream two-phase protocol:
+
+- take mmap read lock for initial VMA lookup and unmap_vmas();
+- drop the read lock;
+- set MMF_OOM_SKIP atomically;
+- take the mmap write lock, clear maple-tree RCU visibility, free page tables,
+  finish the mmu gather, and detach/free VMAs;
+- destroy the maple tree;
+- end the write seqcount/reset before up_write();
+- perform final committed-memory unaccounting after unlock.
+
+The host transcript's event order is byte-identical to the oracle:
+down_read, mas_find, tlb gather, unmap_vmas, up_read, down_write,
+free_pgtables, tlb_finish_mmu, repeated remove_vma/mas_find teardown,
+__mt_destroy, up_write, percpu_counter_add_batch.  Sequence-count state moves
+from 0 to 2 exactly as in the oracle.
+
+mmap_read_lock_maybe_expand() and expand_stack()
+------------------------------------------------
+mmap_lifecycle.rs:452-475 and mmap_core.rs:903-939 preserve the upstream lock
+escalation designs:
+
+- mmap_read_lock_maybe_expand() takes a read lock immediately for non-write or
+  non-growdown cases; for growdown write expansion it takes the write lock,
+  unlocks on expansion failure, and otherwise ends the write seqcount before
+  downgrade_write();
+- expand_stack() explicitly drops the caller's read lock, acquires the write
+  lock killably, performs VMA expansion under write protection, unlocks on
+  failure, and ends the write seqcount before downgrading on success.
+
+These are intentional upstream lock-ordering transitions, not accidental
+conversion reordering.  The host transcripts match exactly for success, fatal
+signal, non-growdown, expansion failure, and sequence-wrap cases.
+
+File-reference and syscall-facing locking
+-----------------------------------------
+remap_file_pages() in mmap_core.rs:958-1087 preserves the upstream read-lock
+probe, atomic get_file(), read unlock, killable write lock, identity/flags
+recheck, write unlock, and fput() ordering.  vm_brk_flags() and __do_sys_brk()
+acquire the write lock killably and unlock on every owned path.  In the brk
+shrink path do_vmi_align_munmap(..., unlock=true) owns the unlock on success,
+and the conversion does not unlock a second time; on failure it restores brk and
+unlocks exactly like upstream.  The host do_sys_brk and vm_brk_flags groups are
+byte-identical, including these lock/unlock edge cases.
+
+do_mmap() itself asserts that the caller already holds the mmap write lock; it
+does not take or drop that lock internally.  vm_mmap_pgoff() is outside this
+translation unit and remains responsible for the outer lock acquisition.
+
+Maple-tree RCU clearing
+-----------------------
+mt_clear_in_rcu() in mmap_lifecycle.rs:521-529 preserves upstream behavior:
+with extern locking enabled it writes the flag directly; otherwise it takes the
+maple-tree spinlock, clears the RCU bit, and unlocks.  Both objects use the
+same branch condition and extern-call order.  The host mt_clear_and_unacct
+coverage matches for all four flag combinations.
+
+Non-atomic mm statistics and flags
+----------------------------------
+mm total/exec/stack/data counters are updated as single-copy write-once values
+in Rust.  Upstream uses WRITE_ONCE only for total_vm and ordinary locked-write
+updates for the category counters; those plain writes compile to ordinary mov
+stores under the mmap write lock.  Rust's write-once form is conservative and
+does not weaken ordering or atomicity.  VMA flag word updates are likewise
+performed under the required write-lock/write-seq protocol.  None of these
+fields is represented as a lockless atomic in upstream mm/mmap.c.
+
+Runtime concurrency evidence
+----------------------------
+The exact final object ran the quick heterogeneous battery and a 240-second
+mixed soak on two activated CPUs.  The final canonical-config soak completed
+7,254,549 mmap-oriented operations and 55,492 forks with zero stress failures,
+88/88 top-level KUnit suites OK (651 pass, 0 fail, 7 skip), clean shutdown,
+and zero audited panic,
+BUG, warning, oops, call-trace, RCU-stall, hung-task, lockup, NULL-dereference,
+OOM, or memory-corruption lines.  See runtime-validation.txt.  This does not
+prove absence of rare races, but it directly exercises dup_mmap(), VMA detach,
+file refcounting, mm teardown, and SMP mmap lock transitions in the final
+binary.
+
+Residual review limitation
+--------------------------
+The host stubs do not model parallel host threads, so lock ordering there is
+validated as ordered event/state equivalence rather than true concurrent
+contention.  True concurrency evidence comes from the two-CPU QEMU workload.
+No additional locking defect was identified by source or disassembly review.

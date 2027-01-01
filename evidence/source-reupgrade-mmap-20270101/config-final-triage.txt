@@ -1,0 +1,50 @@
+Final canonical configuration evidence
+=====================================
+
+build_config_sha256 9a8daafa517be4c9983f63d74fb7d2cf63dc56485e68dd5917fb84c0269c17e7
+normalization_toolchain rustc 1.100.1 (20ddd0171 2026-11-25)
+
+Key active/inactive values:
+  CONFIG_CC_VERSION_TEXT="gcc (Debian 14.2.0-19) 14.2.0"
+  CONFIG_SMP=y
+  CONFIG_PREEMPTION=y
+  CONFIG_PREEMPT_COUNT=y
+  CONFIG_MMU=y
+  CONFIG_PGTABLE_LEVELS=5
+  CONFIG_X86_INTEL_MEMORY_PROTECTION_KEYS=y
+  CONFIG_ARCH_PKEY_BITS=4
+  CONFIG_LIST_HARDENED=y
+  CONFIG_DEBUG_LIST=y
+  CONFIG_XARRAY_MULTI=y
+  CONFIG_INTERVAL_TREE_SPAN_ITER=y
+  CONFIG_TEST_XARRAY=y
+  CONFIG_SCANF_KUNIT_TEST=y
+  CONFIG_STRING_KUNIT_TEST=y
+  CONFIG_KUNIT=y
+  # CONFIG_HUGETLBFS is not set
+  # CONFIG_MEMFD_CREATE is not set
+  # CONFIG_NUMA is not set
+  # CONFIG_TRANSPARENT_HUGEPAGE is not set
+  # CONFIG_KSM is not set
+  # CONFIG_USERFAULTFD is not set
+  CONFIG_LOCKDEP <absent>
+  # CONFIG_DEBUG_VM is not set
+  CONFIG_LIVEPATCH <absent>
+  CONFIG_RUSTC_VERSION_TEXT="rustc 1.100.1 (20ddd0171 2026-11-25)"
+
+Restoration note:
+The mmap object rebuild exposed accidental build-environment drift: an earlier
+object rebuild had used the host default stable rustc 1.95.0 instead of the
+migration toolchain rustc 1.100.1, and the accompanying kconfig synchronization
+had degraded several built-in test/hardening symbols.  Some stale .config copies
+elsewhere in the build workspace still record unrelated experimental states
+(including clang or HUGETLBFS/MEMFD-enabled states); they are not the active
+oracle lineage.  The controlling evidence is the oracle object itself: its
+.comment is GCC 14.2.0 and it imports no hugetlb/memfd helpers, exactly matching
+the fixed conversion composition.  The final migration configuration therefore
+uses GCC 14.2.0, explicitly disables HUGETLBFS/MEMFD_CREATE, and is normalized
+with RUSTUP_TOOLCHAIN=1.100.1.  The resulting key values match the conversion
+evidence: DEBUG_LIST/LIST_HARDENED active, XARRAY_MULTI active, built-in KUnit
+tests active, hugetlb/memfd/NUMA/USERFAULTFD/LOCKDEP/DEBUG_VM/LIVEPATCH inactive.
+All integrated Rust objects were then rebuilt with rustc 1.100.1; a post-build
+scan found zero rustc-1.95 objects.

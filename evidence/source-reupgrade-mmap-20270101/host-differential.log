@@ -1,0 +1,22 @@
+PASS vm_stat_account
+PASS may_expand_vm
+PASS lock_helpers
+PASS mmap_read_lock_maybe_expand
+PASS mt_clear_and_unacct
+PASS vm_start_gap
+PASS vma_pageprot_and_special
+PASS vm_unmapped_area_dispatch
+PASS mm_get_unmapped_area
+PASS __get_unmapped_area
+PASS generic_unmapped_area
+PASS lookup_functions
+PASS expand_and_find_extend
+PASS do_mmap_validation
+PASS ksys_mmap_pgoff
+PASS munmap_wrappers
+PASS vm_brk_flags
+PASS remap_file_pages
+PASS do_sys_brk
+PASS exit_mmap
+PASS mmap_init
+MMAP_TARGETED_DIFFERENTIAL checks=21 failures=0

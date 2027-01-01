@@ -1,0 +1,132 @@
+make: Entering directory '/home/nixon/kernel-build-env/tree'
+make[1]: Entering directory '/home/nixon/kernel-build-env/build'
+  DESCEND objtool
+  RUSTC [M] lib/crc/crc4_rust.o
+  RUSTC [M] lib/math/cordic_rust.o
+  RUSTC [M] lib/crc/crc7_rust.o
+  RUSTC [M] lib/crc/crc8_rust.o
+warning: struct `CordicModule` is never constructed
+  --> /home/nixon/kernel-build-env/tree/lib/math/cordic_rust.rs:86:8
+   |
+86 | struct CordicModule;
+   |        ^^^^^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+  RUSTC [M] lib/crc/crc16_rust.o
+warning: struct `Crc4Module` is never constructed
+  --> /home/nixon/kernel-build-env/tree/lib/crc/crc4_rust.rs:54:8
+   |
+54 | struct Crc4Module;
+   |        ^^^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: struct `Crc7Module` is never constructed
+  --> /home/nixon/kernel-build-env/tree/lib/crc/crc7_rust.rs:68:8
+   |
+68 | struct Crc7Module;
+   |        ^^^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+  RUSTC [M] lib/crc/crc_ccitt_rust.o
+warning: struct `Crc8Module` is never constructed
+   --> /home/nixon/kernel-build-env/tree/lib/crc/crc8_rust.rs:120:8
+    |
+120 | struct Crc8Module;
+    |        ^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: 1 warning emitted
+
+warning: 1 warning emitted
+
+warning: 1 warning emitted
+
+  RUSTC [M] lib/math/polynomial_rust.o
+  RUSTC [M] lib/math/rational_rust.o
+  LD [M]  lib/math/cordic.o
+warning: 1 warning emitted
+
+  RUSTC [M] lib/crc/crc_itu_t_rust.o
+warning: struct `Crc16Module` is never constructed
+  --> /home/nixon/kernel-build-env/tree/lib/crc/crc16_rust.rs:69:8
+   |
+69 | struct Crc16Module;
+   |        ^^^^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+  RUSTC [M] lib/crc/crc-t10dif-main_rust.o
+warning: struct `PolynomialModule` is never constructed
+  --> /home/nixon/kernel-build-env/tree/lib/math/polynomial_rust.rs:59:8
+   |
+59 | struct PolynomialModule;
+   |        ^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: 1 warning emitted
+
+  RUSTC [M] lib/crc/crc64-main_rust.o
+  LD [M]  lib/crc/crc4.o
+warning: struct `RationalModule` is never constructed
+   --> /home/nixon/kernel-build-env/tree/lib/math/rational_rust.rs:105:8
+    |
+105 | struct RationalModule;
+    |        ^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+  LD [M]  lib/crc/crc7.o
+warning: 1 warning emitted
+
+  LD [M]  lib/crc/crc8.o
+  LD [M]  lib/math/polynomial.o
+  LD [M]  lib/crc/crc16.o
+  LD [M]  lib/crc/crc-ccitt.o
+  LD [M]  lib/crc/crc-t10dif.o
+warning: 1 warning emitted
+
+  LD [M]  lib/math/rational.o
+  LD [M]  lib/crc/crc64.o
+  LD [M]  lib/crc/crc-itu-t.o
+  MODPOST Module.symvers
+  CC [M]  lib/math/tests/polynomial_kunit_rust.mod.o
+  CC [M]  .module-common.o
+  CC [M]  lib/math/tests/rational_kunit_rust.mod.o
+  CC [M]  lib/math/cordic.mod.o
+  CC [M]  lib/math/polynomial.mod.o
+  CC [M]  lib/math/rational.mod.o
+  CC [M]  lib/crc/tests/crc_kunit_rust.mod.o
+Kernel: arch/x86/boot/bzImage is ready  (#193)
+  CC [M]  lib/crc/crc4.mod.o
+  CC [M]  lib/crc/crc7.mod.o
+  CC [M]  lib/crc/crc8.mod.o
+  CC [M]  lib/crc/crc16.mod.o
+  CC [M]  lib/crc/crc-ccitt.mod.o
+  CC [M]  lib/crc/crc-itu-t.mod.o
+  CC [M]  lib/crc/crc-t10dif.mod.o
+  CC [M]  lib/crc/crc64.mod.o
+  CC [M]  lib/test_objpool_rust.mod.o
+  CC [M]  drivers/tty/serial/imx_rust.mod.o
+  LD [M]  lib/math/tests/polynomial_kunit_rust.ko
+  LD [M]  lib/math/tests/rational_kunit_rust.ko
+  LD [M]  lib/math/cordic.ko
+  LD [M]  lib/math/polynomial.ko
+  LD [M]  lib/math/rational.ko
+  LD [M]  lib/crc/tests/crc_kunit_rust.ko
+  LD [M]  lib/crc/crc4.ko
+  LD [M]  lib/crc/crc7.ko
+  LD [M]  lib/crc/crc8.ko
+  LD [M]  lib/crc/crc16.ko
+  LD [M]  lib/crc/crc-itu-t.ko
+  LD [M]  lib/crc/crc-ccitt.ko
+  LD [M]  lib/crc/crc64.ko
+  LD [M]  lib/test_objpool_rust.ko
+  LD [M]  lib/crc/crc-t10dif.ko
+  LD [M]  drivers/tty/serial/imx_rust.ko
+make[1]: Leaving directory '/home/nixon/kernel-build-env/build'
+make: Leaving directory '/home/nixon/kernel-build-env/tree'

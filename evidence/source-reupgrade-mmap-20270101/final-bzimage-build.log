@@ -1,0 +1,570 @@
+make: Entering directory '/home/nixon/kernel-build-env/tree'
+make[1]: Entering directory '/home/nixon/kernel-build-env/build'
+  SYNC    include/config/auto.conf
+  DESCEND objtool
+  CC      kernel/bounds.s
+  CC      arch/x86/kernel/asm-offsets.s
+  CC      kernel/sched/rq-offsets.s
+  CC      rust/helpers/helpers.o
+  BINDGEN rust/bindings/bindings_generated.rs
+  BINDGEN rust/bindings/bindings_helpers_generated.rs
+  BINDGEN rust/uapi/uapi_generated.rs
+  EXPORTS rust/exports_helpers_generated.h
+  RUSTC L rust/uapi.o
+  RUSTC L rust/bindings.o
+  EXPORTS rust/exports_bindings_generated.h
+  RUSTC L rust/kernel.o
+  EXPORTS rust/exports_kernel_generated.h
+  RUSTC     security/min_addr_rust.o
+  CC      arch/x86/realmode/init.o
+  CC      arch/x86/boot/startup/gdt_idt.o
+  RUSTC     mm/mempool_rust.o
+  RUSTC     fs/bad_inode_rust.o
+  CC      arch/x86/events/core.o
+  CC      arch/x86/entry/syscall_64.o
+  RUSTC     kernel/exec_domain_rust.o
+  RUSTC     kernel/capability_rust.o
+  AR      security/built-in.a
+  CC      arch/x86/entry/common.o
+  RUSTC     kernel/umh_rust.o
+  RUSTC     mm/fadvise_rust.o
+  RUSTC     fs/stack_rust.o
+  CC      arch/x86/boot/startup/map_kernel.o
+  RUSTC     mm/maccess_rust.o
+  RUSTC     kernel/pid_rust.o
+  RUSTC     mm/folio_compat_rust.o
+  AR      arch/x86/realmode/built-in.a
+  RUSTC     fs/fs_pin_rust.o
+  CC      arch/x86/events/probe.o
+  OBJCOPY arch/x86/boot/startup/gdt_idt.pi.o
+  OBJCOPY arch/x86/boot/startup/map_kernel.pi.o
+  AR      arch/x86/boot/startup/built-in.a
+  CC      arch/x86/events/utils.o
+  RUSTC     mm/readahead_rust.o
+  RUSTC     kernel/task_work_rust.o
+  RUSTC     crypto/cipher_rust.o
+  RUSTC     mm/folio_rust.o
+  RUSTC     kernel/extable_rust.o
+  RUSTC     crypto/scatterwalk_rust.o
+  CC      arch/x86/entry/vdso/vma.o
+  RUSTC     kernel/nsproxy_rust.o
+  RUSTC     fs/fs_dirent_rust.o
+  CC      arch/x86/kernel/head64.o
+  RUSTC     crypto/aead_rust.o
+  RUSTC     mm/truncate_rust.o
+  RUSTC     kernel/nstree_rust.o
+warning: function `preempt_schedule_thunk` is never used
+   --> /home/nixon/kernel-build-env/tree/kernel/nstree_rust.rs:147:8
+    |
+147 |     fn preempt_schedule_thunk();
+    |        ^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+  CC      arch/x86/entry/vsyscall/vsyscall_64.o
+  RUSTC     crypto/kpp_rust.o
+  RUSTC     fs/binfmt_script_rust.o
+warning: 1 warning emitted
+
+  RUSTC     kernel/nscommon_rust.o
+  AR      crypto/built-in.a
+  CC      arch/x86/entry/vdso/extable.o
+  RUSTC     mm/shrinker_rust.o
+  RUSTC     kernel/ksysfs_rust.o
+  RUSTC     mm/util_rust.o
+  RUSTC     kernel/range_rust.o
+  CC      arch/x86/kernel/ebda.o
+  RUSTC     fs/ramfs/file-mmu_rust.o
+  CC      arch/x86/events/amd/core.o
+  CC      arch/x86/events/amd/lbr.o
+  RUSTC     kernel/smpboot_rust.o
+  AR      fs/ramfs/built-in.a
+  RUSTC     mm/mmzone_rust.o
+  AR      fs/built-in.a
+  RUSTC     kernel/ucount_rust.o
+  AR      arch/x86/entry/vsyscall/built-in.a
+  CC      arch/x86/events/amd/ibs.o
+  RUSTC     mm/show_mem_rust.o
+  CC      arch/x86/entry/vdso/vdso64/vclock_gettime.o
+  CC      arch/x86/kernel/platform-quirks.o
+  RUSTC     kernel/regset_rust.o
+  CC      rust/exports.o
+  RUSTC     mm/interval_tree_rust.o
+  RUSTC     kernel/ksyms_common_rust.o
+  RUSTC     kernel/locking/semaphore_rust.o
+  RUSTC     mm/list_lru_rust.o
+  VDSO    arch/x86/entry/vdso/vdso64/vdso64.so.dbg
+  OBJCOPY arch/x86/entry/vdso/vdso64/vdso64.so
+  VDSO2C  arch/x86/entry/vdso/vdso64/vdso64-image.c
+  CC      arch/x86/entry/vdso/vdso64/vdso64-image.o
+  RUSTC     kernel/locking/rwsem_rust.o
+  CC      arch/x86/kernel/process_64.o
+  RUSTC     mm/debug_rust.o
+  AR      rust/built-in.a
+  RUSTC     lib/cmdline_rust.o
+  CC      arch/x86/mm/init.o
+  RUSTC     mm/mmap_lock_rust.o
+  AR      arch/x86/entry/vdso/vdso64/built-in.a
+  AR      arch/x86/entry/vdso/built-in.a
+  AR      arch/x86/entry/built-in.a
+  RUSTC     lib/cpumask_rust.o
+  RUSTC     lib/ctype_rust.o
+  RUSTC     kernel/locking/percpu-rwsem_rust.o
+  CC      arch/x86/lib/copy_mc.o
+  RUSTC     kernel/locking/spinlock_rust.o
+  RUSTC     mm/vma_init_rust.o
+  CC      arch/x86/kernel/signal.o
+  RUSTC     kernel/locking/osq_lock_rust.o
+  RUSTC     lib/dec_and_lock_rust.o
+  RUSTC     mm/mincore_rust.o
+  RUSTC     kernel/locking/qspinlock_rust.o
+  RUSTC     lib/decompress_inflate_rust.o
+  RUSTC     mm/mlock_rust.o
+  AR      kernel/locking/built-in.a
+  CC      arch/x86/lib/cpu.o
+  RUSTC     kernel/power/qos_rust.o
+  AR      arch/x86/events/amd/built-in.a
+  CC      arch/x86/events/msr.o
+  RUSTC     lib/decompress_unlz4_rust.o
+  RUSTC     lib/dump_stack_rust.o
+  AR      kernel/power/built-in.a
+  RUSTC     kernel/irq/dummychip_rust.o
+  RUSTC     mm/mmap_rust.o
+  RUSTC     lib/extable_rust.o
+  CC      arch/x86/kernel/signal_64.o
+  CC      arch/x86/mm/init_64.o
+  RUSTC     kernel/irq/devres_rust.o
+  CC      arch/x86/lib/csum-wrappers_64.o
+  CC      arch/x86/lib/delay.o
+  RUSTC     kernel/irq/kexec_rust.o
+  RUSTC     mm/mmu_gather_rust.o
+  RUSTC     kernel/irq/autoprobe_rust.o
+  CC      arch/x86/lib/insn-eval.o
+  RUSTC     lib/idr_rust.o
+  CC      arch/x86/kernel/traps.o
+  RUSTC     kernel/irq/migration_rust.o
+  RUSTC     mm/msync_rust.o
+  CC      arch/x86/events/intel/core.o
+  RUSTC     lib/iomem_copy_rust.o
+  RUSTC     kernel/irq/matrix_rust.o
+  RUSTC     lib/min_heap_rust.o
+  RUSTC     mm/page_vma_mapped_rust.o
+  RUSTC     lib/nmi_backtrace_rust.o
+warning: function `preempt_schedule_thunk` is never used
+   --> /home/nixon/kernel-build-env/tree/mm/page_vma_mapped_rust.rs:191:8
+    |
+191 |     fn preempt_schedule_thunk();
+    |        ^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+  AR      kernel/irq/built-in.a
+  RUSTC     kernel/rcu/rcu_segcblist_rust.o
+warning: 1 warning emitted
+
+  RUSTC     mm/pagewalk_rust.o
+  CC      arch/x86/mm/fault.o
+  AR      kernel/rcu/built-in.a
+  RUSTC     kernel/dma/mapping_rust.o
+  CC      arch/x86/lib/pc-conf-reg.o
+  RUSTC     mm/pgtable-generic_rust.o
+  RUSTC     kernel/dma/direct_rust.o
+  RUSTC     lib/objpool_rust.o
+  CC      arch/x86/lib/usercopy.o
+  RUSTC     mm/vma_rust.o
+  CC      arch/x86/kernel/idt.o
+  RUSTC     kernel/dma/remap_rust.o
+  AR      kernel/dma/built-in.a
+  RUSTC     kernel/entry/common_rust.o
+  RUSTC     kernel/entry/syscall_common_rust.o
+  CC      arch/x86/lib/usercopy_64.o
+  RUSTC     lib/plist_rust.o
+  AR      kernel/entry/built-in.a
+  RUSTC     kernel/time/time_rust.o
+  RUSTC     kernel/time/timer_rust.o
+  CC      arch/x86/mm/ioremap.o
+  CC      arch/x86/crypto/aesni-intel_glue.o
+  RUSTC     lib/radix_tree_rust.o
+  RUSTC     mm/vma_exec_rust.o
+  RUSTC     kernel/time/sleep_timeout_rust.o
+  CC      arch/x86/kernel/irq.o
+  RUSTC     mm/mseal_rust.o
+  RUSTC     kernel/time/jiffies_rust.o
+  CC      arch/x86/lib/msr-smp.o
+  RUSTC     mm/page_frag_cache_rust.o
+  RUSTC     kernel/time/timer_list_rust.o
+  RUSTC     mm/init_mm_rust.o
+  CC      arch/x86/lib/cache-smp.o
+  RUSTC     mm/dmapool_rust.o
+  RUSTC     kernel/time/timeconv_rust.o
+  RUSTC     lib/radix_tree_support_rust.o
+  CC      arch/x86/mm/extable.o
+  CC      arch/x86/lib/msr.o
+  RUSTC     lib/rbtree_rust.o
+  RUSTC     mm/sparse_rust.o
+  RUSTC     mm/early_ioremap_rust.o
+  RUSTC     lib/siphash_rust.o
+  CC      arch/x86/kernel/irq_64.o
+  AR      mm/built-in.a
+  CC      arch/x86/kernel/dumpstack_64.o
+  RUSTC     kernel/time/alarmtimer_rust.o
+  CC      arch/x86/lib/msr-reg-export.o
+  RUSTC     lib/string_rust.o
+  AR      arch/x86/crypto/built-in.a
+  CC      arch/x86/mm/mmap.o
+  RUSTC     kernel/time/posix-stubs_rust.o
+  CC      arch/x86/lib/iomem.o
+  RUSTC     lib/timerqueue_rust.o
+  RUSTC     kernel/time/clockevents_rust.o
+  RUSTC     lib/union_find_rust.o
+  CC      arch/x86/mm/pgtable.o
+  CC      arch/x86/kernel/time.o
+  AR      arch/x86/lib/lib.a
+  CC      arch/x86/mm/physaddr.o
+  AR      arch/x86/lib/built-in.a
+  CC      arch/x86/mm/tlb.o
+  RUSTC     kernel/dma_rust.o
+  RUSTC     kernel/time/tick-common_rust.o
+  RUSTC     lib/vsprintf_rust.o
+  RUSTC     kernel/time/tick-broadcast_rust.o
+  CC      arch/x86/kernel/ioport.o
+  CC      arch/x86/kernel/dumpstack.o
+  RUSTC     kernel/time/vsyscall_rust.o
+  CC      arch/x86/mm/cpu_entry_area.o
+  AR      kernel/time/built-in.a
+  RUSTC     kernel/kallsyms_rust.o
+  RUSTC     drivers/video/console/dummycon_rust.o
+  CC      arch/x86/events/intel/bts.o
+  RUSTC     lib/xarray_rust.o
+  AR      drivers/video/console/built-in.a
+  CC      arch/x86/mm/maccess.o
+  RUSTC     lib/lockref_rust.o
+  AR      drivers/video/built-in.a
+  CC      arch/x86/kernel/nmi.o
+  RUSTC     lib/bcd_rust.o
+  CC      arch/x86/events/intel/ds.o
+  RUSTC     kernel/irq_work_rust.o
+  RUSTC     drivers/tty/tty_mutex_rust.o
+  RUSTC     lib/random32_rust.o
+  CC      arch/x86/mm/pgprot.o
+  RUSTC     kernel/static_call_rust.o
+  RUSTC     kernel/static_call_inline_rust.o
+  RUSTC     kernel/events/callchain_rust.o
+  RUSTC     drivers/tty/tty_baudrate_rust.o
+  AR      kernel/events/built-in.a
+  AR      kernel/built-in.a
+  CC      arch/x86/events/intel/knc.o
+  CC      arch/x86/events/zhaoxin/core.o
+  RUSTC     lib/bust_spinlocks_rust.o
+  CC      arch/x86/events/intel/lbr.o
+  CC      arch/x86/mm/pat/set_memory.o
+  CC      arch/x86/kernel/setup.o
+  RUSTC     lib/bitmap_rust.o
+  RUSTC     drivers/tty/n_null_rust.o
+  CC      drivers/tty/vt/defkeymap.o
+  RUSTC     drivers/tty/serial/serial_ctrl_rust.o
+  RUSTC     lib/scatterlist_rust.o
+  AR      arch/x86/events/zhaoxin/built-in.a
+  RUSTC     lib/sort_rust.o
+  RUSTC     drivers/tty/vt/ucs_rust.o
+  AR      drivers/tty/serial/built-in.a
+  RUSTC     lib/uuid_rust.o
+  RUSTC     lib/iov_iter_rust.o
+  CC      arch/x86/events/intel/p4.o
+  CC      arch/x86/events/intel/p6.o
+  RUSTC     lib/clz_ctz_rust.o
+  CC      arch/x86/events/intel/pt.o
+  RUSTC     net/devres_rust.o
+  CC      arch/x86/kernel/x86_init.o
+  AR      drivers/tty/vt/built-in.a
+  AR      drivers/tty/built-in.a
+  RUSTC     net/core/secure_seq_rust.o
+  CC      arch/x86/mm/pat/memtype.o
+  RUSTC     net/core/netevent_rust.o
+  RUSTC     lib/bsearch_rust.o
+  CC      arch/x86/kernel/i8259.o
+  RUSTC     lib/find_bit_rust.o
+  RUSTC     drivers/base/driver_rust.o
+  RUSTC     lib/llist_rust.o
+  RUSTC     net/core/hotdata_rust.o
+  RUSTC     net/core/netdev_config_rust.o
+  RUSTC     lib/kfifo_rust.o
+  CC      arch/x86/mm/pkeys.o
+  RUSTC     drivers/base/class_rust.o
+  AR      arch/x86/mm/pat/built-in.a
+  CC      arch/x86/kernel/irqinit.o
+  RUSTC     lib/percpu-refcount_rust.o
+  AR      arch/x86/events/intel/built-in.a
+  AR      arch/x86/events/built-in.a
+  CC      arch/x86/kernel/irq_work.o
+  CC      arch/x86/kernel/probe_roms.o
+  RUSTC     lib/rhashtable_rust.o
+  CC      arch/x86/kernel/sys_x86_64.o
+  AR      net/core/built-in.a
+  AR      arch/x86/mm/built-in.a
+  RUSTC     net/ipv6/exthdrs_core_rust.o
+  RUSTC     lib/base64_rust.o
+  RUSTC     drivers/base/firmware_rust.o
+  RUSTC     net/ipv6/ip6_checksum_rust.o
+  RUSTC     lib/list_sort_rust.o
+  CC      arch/x86/kernel/bootflag.o
+  RUSTC     lib/once_rust.o
+  CC      arch/x86/kernel/e820.o
+  RUSTC     drivers/base/container_rust.o
+  RUSTC     drivers/base/property_rust.o
+  RUSTC     lib/refcount_rust.o
+  RUSTC     lib/rcuref_rust.o
+  AR      net/ipv6/built-in.a
+  CC      arch/x86/kernel/pci-dma.o
+  RUSTC     lib/usercopy_rust.o
+  AR      net/built-in.a
+  RUSTC     lib/errseq_rust.o
+  CC      arch/x86/kernel/quirks.o
+  RUSTC     lib/generic_radix_tree_rust.o
+  CC      arch/x86/kernel/kdebugfs.o
+  CC      arch/x86/kernel/alternative.o
+  CC      arch/x86/kernel/i8253.o
+  AR      drivers/base/built-in.a
+  RUSTC     lib/string_helpers_rust.o
+  RUSTC     lib/hexdump_rust.o
+  RUSTC     drivers/input/input-compat_rust.o
+  CC      arch/x86/kernel/hw_breakpoint.o
+  RUSTC     lib/test_hexdump_rust.o
+  CC      arch/x86/kernel/tsc.o
+  CC      arch/x86/kernel/tsc_msr.o
+  RUSTC     lib/kstrtox_rust.o
+  CC      arch/x86/kernel/io_delay.o
+  RUSTC     lib/test_kstrtox_rust.o
+  RUSTC     drivers/input/touchscreen_rust.o
+  RUSTC     drivers/rtc/lib_rust.o
+  RUSTC     drivers/input/vivaldi-fmap_rust.o
+  RUSTC     lib/test_bitmap_rust.o
+  CC      arch/x86/kernel/rtc.o
+  RUSTC     lib/test_xarray_rust.o
+  AR      drivers/input/built-in.a
+  RUSTC     lib/test_memcat_p_rust.o
+  RUSTC     lib/kunit/user_alloc_rust.o
+  RUSTC     lib/math/div64_rust.o
+  RUSTC     lib/math/gcd_rust.o
+  RUSTC     lib/kunit/assert_rust.o
+  AR      drivers/rtc/built-in.a
+  RUSTC     lib/kunit/try-catch_rust.o
+warning: function `mul_u64_u64_add_u64` is never used
+   --> /home/nixon/kernel-build-env/tree/lib/math/div64_rust.rs:329:4
+    |
+329 | fn mul_u64_u64_add_u64(p_lo: &mut u64, a: u64, b: u64, c: u64) -> u64 {
+    |    ^^^^^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: constant `BITS_PER_ITER` is never used
+   --> /home/nixon/kernel-build-env/tree/lib/math/div64_rust.rs:366:7
+    |
+366 | const BITS_PER_ITER: u32 = 32;
+    |       ^^^^^^^^^^^^^
+
+warning: function `mul_u64_long_add_u64` is never used
+   --> /home/nixon/kernel-build-env/tree/lib/math/div64_rust.rs:371:4
+    |
+371 | fn mul_u64_long_add_u64(p_lo: &mut u64, a: u64, b: c_ulong, c: u64) -> c_ulong {
+    |    ^^^^^^^^^^^^^^^^^^^^
+
+warning: function `add_u64_long` is never used
+   --> /home/nixon/kernel-build-env/tree/lib/math/div64_rust.rs:376:4
+    |
+376 | fn add_u64_long(a: u64, b: c_ulong) -> u64 {
+    |    ^^^^^^^^^^^^
+
+warning: function `div64_u64_local` is never used
+   --> /home/nixon/kernel-build-env/tree/lib/math/div64_rust.rs:395:4
+    |
+395 | fn div64_u64_local(dividend: u64, divisor: u64) -> u64 {
+    |    ^^^^^^^^^^^^^^^
+
+warning: function `div_u128_ref` is never used
+   --> /home/nixon/kernel-build-env/tree/lib/math/div64_rust.rs:424:8
+    |
+424 |     fn div_u128_ref(n: u128, d: u128) -> u128 {
+    |        ^^^^^^^^^^^^
+
+  RUSTC     lib/kunit/device_rust.o
+warning: 6 warnings emitted
+
+  CC      arch/x86/kernel/static_call.o
+  RUSTC     lib/math/int_pow_rust.o
+  RUSTC     lib/crc/crc32-main_rust.o
+  CC      arch/x86/kernel/process.o
+  RUSTC     lib/crypto/memneq_rust.o
+  RUSTC     lib/math/int_sqrt_rust.o
+  RUSTC     drivers/cpufreq/freq_table_rust.o
+  RUSTC     lib/kunit/fwnode_rust.o
+  AR      lib/crc/built-in.a
+  RUSTC     lib/kunit/bug_rust.o
+  AR      lib/math/built-in.a
+  RUSTC     lib/tests/base64_kunit_rust.o
+  RUSTC     lib/tests/bitops_kunit_rust.o
+  RUSTC     lib/vdso/datastore_rust.o
+  RUSTC     lib/tests/bitfield_kunit_rust.o
+  RUSTC     lib/tests/test_bits_rust.o
+  AR      lib/kunit/built-in.a
+  CC      arch/x86/kernel/ptrace.o
+  CC      arch/x86/kernel/fpu/init.o
+  RUSTC     lib/crypto/utils_rust.o
+  RUSTC     lib/tests/hashtable_test_rust.o
+  AR      lib/vdso/built-in.a
+  RUSTC     drivers/cpufreq/cpufreq_performance_rust.o
+  RUSTC     lib/tests/test_linear_ranges_rust.o
+  CC      arch/x86/kernel/fpu/core.o
+  CC      arch/x86/kernel/fpu/regset.o
+  RUSTC     lib/tests/min_heap_kunit_rust.o
+warning: struct `LibCryptoUtils` is never constructed
+   --> /home/nixon/kernel-build-env/tree/lib/crypto/utils_rust.rs:348:8
+    |
+348 | struct LibCryptoUtils;
+    |        ^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+  RUSTC     lib/tests/overflow_kunit_rust.o
+warning: 1 warning emitted
+
+  RUSTC     drivers/cpufreq/cpufreq_governor_attr_set_rust.o
+  RUSTC     lib/crypto/chacha-block-generic_rust.o
+  RUSTC     lib/crypto/gf128hash_rust.o
+  RUSTC     lib/tests/scanf_kunit_rust.o
+  RUSTC     lib/tests/siphash_kunit_rust.o
+  AR      drivers/cpufreq/built-in.a
+  RUSTC     lib/tests/string_kunit_rust.o
+  RUSTC     drivers/hid/hid-generic_rust.o
+  RUSTC     lib/tests/string_helpers_kunit_rust.o
+  CC      arch/x86/kernel/step.o
+  CC      arch/x86/kernel/fpu/signal.o
+  RUSTC     lib/tests/test_ratelimit_rust.o
+  CC      arch/x86/kernel/i8237.o
+  AR      lib/tests/built-in.a
+  CC      arch/x86/kernel/stacktrace.o
+  AR      drivers/hid/built-in.a
+  AR      lib/crypto/built-in.a
+  RUSTC     lib/iomap_copy_rust.o
+  AR      drivers/built-in.a
+  RUSTC     lib/interval_tree_rust.o
+  CC      arch/x86/kernel/cpu/cacheinfo.o
+  CC      arch/x86/kernel/cpu/scattered.o
+  CC      arch/x86/kernel/cpu/topology_common.o
+  CC      arch/x86/kernel/cpu/topology_ext.o
+  RUSTC     lib/list_debug_rust.o
+  RUSTC     lib/bitrev_rust.o
+  CC      arch/x86/kernel/fpu/xstate.o
+  CC      arch/x86/kernel/cpu/topology_amd.o
+  CC      arch/x86/kernel/reboot.o
+  RUSTC     lib/linear_ranges_rust.o
+  CC      arch/x86/kernel/cpu/common.o
+  CC      arch/x86/kernel/smp.o
+  RUSTC     lib/xxhash_rust.o
+  RUSTC     lib/zlib_inflate/infutil_rust.o
+  AR      lib/zlib_inflate/built-in.a
+  CC      arch/x86/kernel/cpu/match.o
+  RUSTC     lib/lz4/lz4_decompress_rust.o
+  CC      arch/x86/kernel/cpu/bugs.o
+  CC      arch/x86/kernel/smpboot.o
+  AR      lib/lz4/built-in.a
+  RUSTC     lib/percpu_counter_rust.o
+  CC      arch/x86/kernel/tsc_sync.o
+  CC      arch/x86/kernel/cpu/aperfmperf.o
+  CC      arch/x86/kernel/cpu/cpuid-deps.o
+  AR      arch/x86/kernel/fpu/built-in.a
+  CC      arch/x86/kernel/setup_percpu.o
+  RUSTC     lib/glob_rust.o
+  RUSTC     lib/dim/dim_rust.o
+  CC      arch/x86/kernel/cpu/cpuid_0x2_table.o
+  CC      arch/x86/kernel/mpparse.o
+  CC      arch/x86/kernel/apic/apic.o
+  CC      arch/x86/kernel/apic/apic_common.o
+  CC      arch/x86/kernel/cpu/umwait.o
+  CC      arch/x86/kernel/apic/apic_noop.o
+  AR      lib/dim/built-in.a
+  RUSTC     lib/strncpy_from_user_rust.o
+  CC      arch/x86/kernel/apic/ipi.o
+  CC      arch/x86/kernel/apic/vector.o
+  RUSTC     lib/strnlen_user_rust.o
+  CC      arch/x86/kernel/apic/init.o
+  CC      arch/x86/kernel/apic/hw_nmi.o
+  RUSTC     lib/rbtree_test_rust.o
+  RUSTC     lib/interval_tree_test_rust.o
+  AR      lib/lib.a
+  AR      lib/built-in.a
+  CC      arch/x86/kernel/cpu/topology.o
+  CC      arch/x86/kernel/cpu/feat_ctl.o
+  CC      arch/x86/kernel/rethook.o
+  CC      arch/x86/kernel/cpu/intel.o
+  CC      arch/x86/kernel/cpu/tsx.o
+  CC      arch/x86/kernel/kprobes/core.o
+  CC      arch/x86/kernel/module.o
+  CC      arch/x86/kernel/kprobes/opt.o
+  CC      arch/x86/kernel/hpet.o
+  CC      arch/x86/kernel/perf_regs.o
+  CC      arch/x86/kernel/apic/io_apic.o
+  CC      arch/x86/kernel/cpu/amd.o
+  CC      arch/x86/kernel/apic/apic_flat_64.o
+  CC      arch/x86/kernel/apic/probe_64.o
+  CC      arch/x86/kernel/itmt.o
+  AR      arch/x86/kernel/kprobes/built-in.a
+  CC      arch/x86/kernel/unwind_guess.o
+  CC      arch/x86/kernel/cpu/hygon.o
+  CC      arch/x86/kernel/cpu/centaur.o
+  CC      arch/x86/kernel/cpu/zhaoxin.o
+  CC      arch/x86/kernel/cpu/microcode/core.o
+  CC      arch/x86/kernel/cpu/perfctr-watchdog.o
+  CC      arch/x86/kernel/cet.o
+  CC      arch/x86/kernel/cpu/microcode/intel.o
+  CC      arch/x86/kernel/vsmp_64.o
+  CC      arch/x86/kernel/cpu/microcode/amd.o
+  AR      arch/x86/kernel/apic/built-in.a
+  AR      arch/x86/kernel/cpu/microcode/built-in.a
+  AR      arch/x86/kernel/cpu/built-in.a
+  AR      arch/x86/kernel/built-in.a
+  AR      arch/x86/built-in.a
+  AR      built-in.a
+  AR      built-in-fixup.a
+  COPY    vmlinux.a
+  LD      vmlinux.o
+vmlinux.o: warning: objtool: file already has .ibt_endbr_seal, skipping
+  MODPOST vmlinux.symvers
+  CC      .vmlinux.export.o
+  KSYMS   .tmp_vmlinux0.kallsyms.S
+  AS      .tmp_vmlinux0.kallsyms.o
+  LD      .tmp_vmlinux1
+  NM      .tmp_vmlinux1.syms
+  KSYMS   .tmp_vmlinux1.kallsyms.S
+  AS      .tmp_vmlinux1.kallsyms.o
+  LD      .tmp_vmlinux2
+  NM      .tmp_vmlinux2.syms
+  KSYMS   .tmp_vmlinux2.kallsyms.S
+  AS      .tmp_vmlinux2.kallsyms.o
+  LD      vmlinux.unstripped
+  NM      System.map
+  SORTTAB vmlinux.unstripped
+  OBJCOPY vmlinux
+  GEN     modules.builtin.modinfo
+  GEN     modules.builtin
+  VOFFSET arch/x86/boot/compressed/../voffset.h
+  CC      arch/x86/boot/compressed/cmdline.o
+  CC      arch/x86/boot/compressed/error.o
+  OBJCOPY arch/x86/boot/compressed/vmlinux.bin
+  CC      arch/x86/boot/compressed/ident_map_64.o
+  CC      arch/x86/boot/compressed/idt_64.o
+  CC      arch/x86/boot/compressed/pgtable_64.o
+  XZKERN  arch/x86/boot/compressed/vmlinux.bin.xz
+  CC      arch/x86/boot/compressed/misc.o
+  MKPIGGY arch/x86/boot/compressed/piggy.S
+  AS      arch/x86/boot/compressed/piggy.o
+  LD      arch/x86/boot/compressed/vmlinux
+  ZOFFSET arch/x86/boot/zoffset.h
+  OBJCOPY arch/x86/boot/vmlinux.bin
+  AS      arch/x86/boot/header.o
+  LD      arch/x86/boot/setup.elf
+  OBJCOPY arch/x86/boot/setup.bin
+  BUILD   arch/x86/boot/bzImage
+Kernel: arch/x86/boot/bzImage is ready  (#193)
+make[1]: Leaving directory '/home/nixon/kernel-build-env/build'
+make: Leaving directory '/home/nixon/kernel-build-env/tree'

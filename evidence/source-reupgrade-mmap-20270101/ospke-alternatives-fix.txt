@@ -1,0 +1,51 @@
+OSPKE alternatives targeted-differential finding and correction
+================================================================
+
+Finding
+-------
+The host-side targeted differential harness initially reported exactly one
+semantic mismatch, in do_mmap_validation/exec_only_ospke.  The Rust object
+invoked the execute_only_pkey stub while the C oracle did not when the harness
+set the byte originally believed to be the X86_FEATURE_OSPKE capability byte.
+
+Root cause
+----------
+struct cpuinfo_x86 is __randomize_layout in this kernel.  A probe compiled
+with the same kernel compiler invocation as mm/mmap.o shows:
+
+  offsetof(struct cpuinfo_x86, x86_capability) = 0x30
+  X86_FEATURE_OSPKE                              = 516 (0x204)
+  effective capability byte address              = boot_cpu_data + 0x70
+
+The earlier Rust inline assembly used boot_cpu_data+0x6b.  That value was a
+misread of the ELF relocation addend, not the architectural byte address.  For
+the x86 instruction
+
+  testb $0x10, boot_cpu_data+0x70(%rip)
+
+GNU as emits a relocation addend of boot_cpu_data+0x6b because the test's imm8
+byte follows the displacement field; the RIP-relative target is still
+boot_cpu_data+0x70 at execution.  Both oracle and corrected Rust object now
+have exactly the same .altinstr_aux payload bytes and the same boot_cpu_data
+relocation addends at offsets 2 and 20.
+
+Correction
+----------
+kernel-rust/mm/mmap_abi.rs now tests boot_cpu_data+0x70.  The host harness
+scenario was also corrected to set byte 0x70.  After rebuilding mm/mmap_rust.o,
+the targeted differential result is:
+
+  MMAP_TARGETED_DIFFERENTIAL checks=21 failures=0
+
+Evidence files
+--------------
+- cpuinfo-layout-probe.c: authoritative kernel-layout probe source.
+- cpuinfo-layout-probe-build-command.sh: probe compile command derived from
+  build/mm/.mmap.o.cmd, preserving the kernel's randomized-layout compiler
+  environment.
+- cpuinfo-layout-probe.o / cpuinfo-layout-probe.disassembly.txt: compiled
+  proof that the capability byte offset is 0x70.
+- host-differential.log plus host-differential/oracle.trace and rust.trace:
+  post-fix 21/21-pass differential transcripts.
+- object-interface-report-final.txt: includes explicit .altinstr_aux payload
+  and boot_cpu_data relocation parity checks.

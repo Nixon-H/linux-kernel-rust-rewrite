@@ -1,0 +1,113 @@
+Host-side targeted differential validation: mm/mmap.c oracle vs Rust
+====================================================================
+
+Harness and method
+------------------
+Harness: mmap_targeted_differential.c, built and run by
+run_mmap_targeted_differential.sh.  The harness links the complete pristine C
+oracle object and the complete integrated localized Rust object into one host
+executable.  Oracle global names are host-only renamed so both objects coexist.
+Recording stubs replace external kernel dependencies and log ordered calls,
+arguments normalized to stable object labels, return values, output state, and
+selected object-local state.  The stubs are validation scaffolding only; no
+stub or renamed object feeds back into the kernel build.
+
+Translation-unit-local production helpers are not reimplemented.  Host-only
+objcopy aliases expose exact object-local production machine code and exact
+object-local once/param state so the scenarios can invoke and reset them.
+This includes vma_end_write_all, mmap_write_lock variants, vm_start_gap,
+mt_clear_in_rcu, vm_unacct_memory, __do_sys_brk, special_mapping_vmops,
+ignore_rlimit_data, and the two __already_done once bytes.
+
+Final result
+------------
+MMAP_TARGETED_DIFFERENTIAL checks=21 failures=0
+
+The post-fix oracle and rust semantic transcripts are byte-identical:
+- host-differential/oracle.trace: 30,687 bytes, 642 lines,
+  sha256 47febf34bb8e2ee12cbd812b08fc39e42fbf9c8c447f4bb09274c4ed228f62f0
+- host-differential/rust.trace: same length and same sha256
+- cmp(1) result: identical
+
+Across the 21 case groups the common transcript contains 238 scenario/result
+lines and 361 recorded extern-event observations.  The groups are:
+
+  vm_stat_account                  33 scenario/result lines,   0 extern events
+  may_expand_vm                    11 scenario/result lines,   3 extern events
+  lock_helpers                     26 scenario/result lines,  22 extern events
+  mmap_read_lock_maybe_expand       7 scenario/result lines,  11 extern events
+  mt_clear_and_unacct               6 scenario/result lines,   8 extern events
+  vm_start_gap                      9 scenario/result lines,   0 extern events
+  vma_pageprot_and_special         12 scenario/result lines,  16 extern events
+  vm_unmapped_area_dispatch         3 scenario/result lines,   2 extern events
+  mm_get_unmapped_area              5 scenario/result lines,   4 extern events
+  __get_unmapped_area              10 scenario/result lines,  14 extern events
+  generic_unmapped_area            11 scenario/result lines,  18 extern events
+  lookup_functions                 21 scenario/result lines,  31 extern events
+  expand_and_find_extend            8 scenario/result lines,  10 extern events
+  do_mmap_validation               33 scenario/result lines,  93 extern events
+  ksys_mmap_pgoff                   6 scenario/result lines,   7 extern events
+  munmap_wrappers                   4 scenario/result lines,   3 extern events
+  vm_brk_flags                     11 scenario/result lines,  49 extern events
+  remap_file_pages                  8 scenario/result lines,   7 extern events
+  do_sys_brk                       11 scenario/result lines,  44 extern events
+  exit_mmap                         3 scenario/result lines,  17 extern events
+  mmap_init                         0 scenario/result lines,   2 extern events
+
+Behavioral coverage highlights
+------------------------------
+- accounting: total/data/exec/stack/pinned/locked/hugetlb accounting, randomize
+  arithmetic, committed-memory batching, and negative/overflow-shaped inputs;
+- overcommit policy: strict/non-strict may_expand_vm decisions, RLIMIT_AS and
+  RLIMIT_DATA, ignore_rlimit_data, CAP_SYS_ADMIN paths, once-only diagnostic
+  state, and shared/growdown/write accounting bit selection;
+- mmap locking: write lock/killable-lock/unlock/vma_end_write_all event order,
+  sequence increments, failure paths, and sequence-count wrap values
+  0xfffffffe/0xffffffff including __mm_reset_vma_seqcounts;
+- mmap_read_lock_maybe_expand read/write locking, stack expansion success and
+  failure, and wrap behavior;
+- maple-tree RCU clearing and vm_unacct_memory batching;
+- vm_start_gap growdown/growsup/shadow-stack guard composition;
+- vm_page_prot/WRITE/SHARED/EXEC/PFNMAP/IO/special-mapping policy composition;
+- all unmapped-area dispatch modes: topdown, bottomup, file/shmem/custom ops,
+  hints, fixed mappings, collisions, and error propagation;
+- lookup functions: mt_find/mas_walk/mas_prev/mtree_load state motion,
+  intersections, next/previous/prev-limited lookup behavior;
+- expand_downwards/upwards plus find_extend_vma stack interaction;
+- do_mmap validation: len/type/personality/exec-only/noexec/file ops/mmap_sync,
+  append-only rejection, accounting, populate, lockability, map-count and
+  pgoff-overflow failures, MAP_FIXED_NOREPLACE collisions, mlock denial,
+  execute-only pkey dispatch, mmap_region error propagation, and exact ordered
+  calls to arch/shmem/file get_unmapped_area, cap_mmap_addr, path_noexec,
+  can_do_mlock, execute_only_pkey, mt_find, and mmap_region;
+- syscall-facing wrappers: ksys_mmap_pgoff and old_mmap_pgoff offsets/sign
+  extension, vm_munmap/vm_munmap_locked, vm_brk_flags, vm_brk, do_brk_munmap,
+  remap_file_pages, do_sys_brk/brk/init_brk/mmap_init;
+- lifecycle teardown: exit_mmap ordering, tear_down_vmas detach/close/free
+  behavior, mmu_gather interaction, seqcount/final accounting effects.
+
+Validation-loop finding
+-----------------------
+The first complete run of this harness found one genuine mismatch, not a
+normalization artifact: do_mmap exec_only_ospke dispatched differently because
+the Rust pre-patch alternatives fallback tested boot_cpu_data+0x6b rather than
+the randomized-layout-correct effective capability byte boot_cpu_data+0x70.
+The conversion was corrected, the object was rebuilt, the object-interface
+audit was extended to compare .altinstr_aux payload bytes and boot_cpu_data
+relocation targets explicitly, and the final result is 21/21 PASS.  See
+ospke-alternatives-fix.txt and cpuinfo-layout-probe.*.
+
+Limits of the claim
+-------------------
+This is targeted host-side machine-code differential validation, not a full
+kernel emulator and not a proof of absence of all concurrency or integration
+errors.  External dependencies are modeled by recording stubs; therefore the
+harness verifies the converted unit's branch decisions, state transformations,
+and ordered interaction sequence for curated inputs, but not the internal
+correctness of maple-tree, file, mmu_gather, security, or architecture helpers.
+It does not replace the object-interface audit, KUnit population boot, or SMP
+runtime stress.  Its strength is that both sides execute their complete real
+production object code for the mm/mmap translation unit, including compiler
+inlining, layout-sensitive structure access, atomics, alternatives fallback
+code, once state, and error paths, rather than comparing reimplementations or
+source-level approximations.

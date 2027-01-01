@@ -4434,12 +4434,30 @@
   {
    "artifact_path": "kernel-rust/mm/mmap.c.rs",
    "integrated_path": "mm/mmap_rust.rs",
-   "kind": "bulk-transcription",
-   "sha256": "96f39cd3539d730b92d880c4a5793b751ee999d830b3d00cdedc76e134e21f94",
+   "component_files": [
+    {
+     "artifact_path": "kernel-rust/mm/mmap_abi.rs",
+     "integrated_path": "mm/mmap_abi.rs",
+     "sha256": "8c5c26f4234a3344e109288cd39259f21295ee97ba760824f2039c7c34ea9076"
+    },
+    {
+     "artifact_path": "kernel-rust/mm/mmap_core.rs",
+     "integrated_path": "mm/mmap_core.rs",
+     "sha256": "6839353b728af0792b4f33dd4b349bffad1de76e33360d01e03ee7ec945fd055"
+    },
+    {
+     "artifact_path": "kernel-rust/mm/mmap_lifecycle.rs",
+     "integrated_path": "mm/mmap_lifecycle.rs",
+     "sha256": "ab4da8430e961b19f1ce1319debd117daa0cc84f0044b2154f3b8db0f873d15d"
+    }
+   ],
+   "kind": "c_source",
+   "sha256": "69a9695b1d20e6f0f6f5662f18e4858a09f12324b8738572fe8f854fb91ea065",
    "source_path": "mm/mmap.c",
-   "paradigm": "object-level-transcription",
-   "reclassified": "content-audit-2026-12-28",
-   "validation_level": "byte-exact-transcription"
+   "paradigm": "source-level-rust",
+   "validation_level": "interface-oracle-match+differential-functional-verified+memory-ordering-reviewed+population-boot+stress",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-01"
   },
   {
    "artifact_path": "kernel-rust/mm/page-writeback.c.rs",
@@ -294431,11 +294449,11 @@
  "tarball_sha256": "c4cbb90c12f90d59e49320b9ab0b5e7b7de0c15dd56ede5bc0c81ba16b30e59d",
  "summary": {
   "paradigm_rollup": {
+   "source-level-genuine-validated": 275,
+   "object-level-transcription": 26366,
    "source-level-rust-unvalidated": 21,
-   "source-level-genuine-validated": 273,
-   "object-level-transcription": 26375,
    "source-level-rust": 4
   },
-  "rollup_note": "inventory-wide legacy heuristic rollup, not a semantic genuine-port census; object-level transcriptions are byte-exact scaffolding/oracle material, not genuine source-level Rust authorship. source-level-genuine-validated is legacy tier/validation accounting and must not be equated with the pre-pilot 216-artifact semantic genuine-source-level-port census in evidence/semantic-reclassification-20261229; after the 2026-12-29 bsearch/sort pilots plus the llist/hweight/cpumask/list_sort, rbtree/int_pow/int_sqrt/gcd, errseq/timerqueue/interval_tree/plist, find_bit/bitmap, and 2026-12-30 kstrtox/cmdline/glob/base64 plus xarray, wave-7 idr/bcd/check_signature/clz_ctz, and wave-8 lockref/dec_and_lock/ucs2_string/iomap_copy plus wave-9 maple_tree plus wave-10 siphash/refcount/mm-interval_tree, wave-11a hexdump/kfifo/uuid/xxhash, wave-11b rcuref/task_work/irq_work, wave-12a scatterlist/string_helpers, wave-12b once/mincore/percpu_counter, wave-13a mm/pagewalk+mm/readahead, wave-13b kernel/locking/semaphore+lib/percpu-refcount re-upgrade waves, the wave-14a mm/folio+mm/truncate re-upgrade wave, and the wave-14b kernel/pid+mm/util re-upgrade wave, the wave-15a kernel/time/timer re-upgrade wave, the wave-16a lib/rhashtable re-upgrade wave, the wave-17a lib/iov_iter re-upgrade wave, and the wave-16b lib/vsprintf re-upgrade wave, the corresponding integrated semantic count is 273, though the census artifact itself remains a historical pre-pilot snapshot; hweight is genuine but platform-config-dead on x86 because GENERIC_HWEIGHT is not selected; the four residual source-level-rust rows are the zero-length coverage-only iio placeholders identified there. The xarray, maple_tree, iov_iter, and vsprintf rows are crate roots of single upstream-source artifacts; their machine-readable component_files entries name xarray_encoding.rs/xarray_xas.rs/xarray_api.rs, maple_tree_encoding.rs/maple_tree_core.rs/maple_tree_write.rs/maple_tree_walk.rs/maple_tree_api.rs, iov_iter_machine.rs/iov_iter_core.rs/iov_iter_copy.rs/iov_iter_import.rs/iov_iter_extract.rs, and vsprintf_core.rs/vsprintf_pointer.rs/vsprintf_scan.rs as sibling component files of those same objects rather than separate manifest artifacts or integration-control files."
+  "rollup_note": "inventory-wide legacy heuristic rollup, not a semantic genuine-port census; object-level transcriptions are byte-exact scaffolding/oracle material, not genuine source-level Rust authorship. source-level-genuine-validated is legacy tier/validation accounting and must not be equated with the pre-pilot 216-artifact semantic genuine-source-level-port census in evidence/semantic-reclassification-20261229; after the 2026-12-29 bsearch/sort pilots plus the llist/hweight/cpumask/list_sort, rbtree/int_pow/int_sqrt/gcd, errseq/timerqueue/interval_tree/plist, find_bit/bitmap, and 2026-12-30 kstrtox/cmdline/glob/base64 plus xarray, wave-7 idr/bcd/check_signature/clz_ctz, and wave-8 lockref/dec_and_lock/ucs2_string/iomap_copy plus wave-9 maple_tree plus wave-10 siphash/refcount/mm-interval_tree, wave-11a hexdump/kfifo/uuid/xxhash, wave-11b rcuref/task_work/irq_work, wave-12a scatterlist/string_helpers, wave-12b once/mincore/percpu_counter, wave-13a mm/pagewalk+mm/readahead, wave-13b kernel/locking/semaphore+lib/percpu-refcount re-upgrade waves, the wave-14a mm/folio+mm/truncate re-upgrade wave, and the wave-14b kernel/pid+mm/util re-upgrade wave, the wave-15a kernel/time/timer re-upgrade wave, the wave-16a lib/rhashtable re-upgrade wave, the wave-17a lib/iov_iter re-upgrade wave, the wave-16b lib/vsprintf re-upgrade wave, the wave-19b mm/vma re-upgrade wave, and the wave-20a mm/mmap re-upgrade wave, the corresponding integrated semantic count is 275, though the census artifact itself remains a historical pre-pilot snapshot; hweight is genuine but platform-config-dead on x86 because GENERIC_HWEIGHT is not selected; the four residual source-level-rust rows are the zero-length coverage-only iio placeholders identified there. The xarray, maple_tree, iov_iter, vsprintf, vma, and mmap rows are crate roots of single upstream-source artifacts; their machine-readable component_files entries name xarray_encoding.rs/xarray_xas.rs/xarray_api.rs, maple_tree_encoding.rs/maple_tree_core.rs/maple_tree_write.rs/maple_tree_walk.rs/maple_tree_api.rs, iov_iter_machine.rs/iov_iter_core.rs/iov_iter_copy.rs/iov_iter_import.rs/iov_iter_extract.rs, vsprintf_core.rs/vsprintf_pointer.rs/vsprintf_scan.rs, vma_abi.rs/vma_merge.rs/vma_munmap.rs/vma_mmap.rs, and mmap_abi.rs/mmap_core.rs/mmap_lifecycle.rs as sibling component files of those same objects rather than separate manifest artifacts or integration-control files."
  }
 }

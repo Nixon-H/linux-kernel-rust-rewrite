@@ -9320,3 +9320,312 @@ Wave-cost observations:
 
 Full compact evidence is in `evidence/source-reupgrade-wave19b-20261231/`.
 
+
+## 2027-01-01 — Wave-20a source-level re-upgrade: `mm/mmap` (mmap/brk/lifecycle core lane)
+
+Wave-20a replaces the inherited object-level transcription for Linux 7.3.7
+`mm/mmap.c` with a genuine modular source-level Rust implementation in the
+integrated migration tree.  `mm/mmap` is a core memory-management lane, not a
+small leaf utility: the pristine upstream translation unit is 1,894 lines and
+implements system-call entry logic for mmap/munmap/brk/remap, mmap-region write
+accounting, unmapped-area selection, stack expansion, VMA lookup and expansion
+entry points, fork/exit mm teardown, special mapping vmops, the
+`stack_guard_gap` parameter/setup path, and `mmap_init()` initcall state.
+Its active x86-64 object presents a 77-symbol raw undefined interface: the 76
+semantic externs counted in the original triage plus the architecture
+`const_current_task` linker/percpu interface.  The dependencies span maple
+tree, VMA merge/split/free helpers, mmap-lock tracepoints, accounting, rlimit,
+mempolicy, mmu notifier, hugetlb/userfaultfd stubs, RCU, scheduling, task/mm
+lifetime, audit, perf, memory file references, and architecture/task-size
+interfaces.
+
+This wave deliberately continues the modular decomposition methodology used by
+the `mm/vma` conversion, because a monolithic mmap translation-unit file would
+mix architecture-inline assembly, core lookup/allocation policy, and process
+lifecycle logic into one opaque block.  The canonical artifacts are:
+
+- `kernel-rust/mm/mmap.c.rs` — 7-line canonical crate root; the migration tree
+  compiles the byte-identical copy as `mm/mmap_rust.rs` and emits only sibling
+  `mod` declarations.
+- `kernel-rust/mm/mmap_abi.rs` — 2,498 lines; imports generated Rust bindings,
+  declares only externs actually referenced, implements faithful exact-width
+  constants/types/field access, x86 alternatives/current-task/atomic helpers,
+  task-size/top-down selection primitives, low-level VMA/mm/accounting helpers,
+  and the zero-length-capable x86 annotation metadata needed by alternatives.
+- `kernel-rust/mm/mmap_core.rs` — 1,146 lines; mmap accounting and write
+  participation, `may_expand_vm`, `vm_stat_account`, lookup/expand paths,
+  mmap-region decision flow, `do_mmap`, wrappers, `brk`, `remap_file_pages`,
+  and special mapping mmap-side operations.
+- `kernel-rust/mm/mmap_lifecycle.rs` — 910 lines; `do_munmap`/`vm_munmap`,
+  `exit_mmap`, `dup_mmap`, `munmap` syscall wrappers, special-mapping vmops,
+  parameter/sysctl globals, setup/initcall/export metadata, and the tiny
+  once-init reserve-memory notifier/domain suite.
+
+Total implementation size is 4,561 source lines (crate root included) for a
+1,894-line upstream C translation unit.  This expansion is mostly explicit ABI
+faithfulness and safety documentation: exact-width arithmetic, generated-layout
+field access, alternatives metadata, lock-ordering invariants, and unsafe
+contracts are written out rather than hidden behind C macros.  The Rust code is
+source-level logic, not oracle machine-code transcription.  A contamination
+scan records zero `rust_helper` references, zero `include_bytes!`/`include_str!`
+payloads, zero panic macros, zero `unimplemented!`/`todo!` placeholders, and no
+large hex/ELF/machine-code blobs.  The assembly that remains is adjudicated as
+handwritten x86 architecture primitives and alternatives/ELF metadata required
+by the kernel ABI, not copied executable payload bytes.
+
+The manifest row now uses `kind: c_source`, `paradigm: source-level-rust`, and
+`tier: source-level-genuine`, with validation level
+`interface-oracle-match+differential-functional-verified+memory-ordering-reviewed+population-boot+stress`.
+Its machine-readable component files are `mmap_abi.rs`, `mmap_core.rs`, and
+`mmap_lifecycle.rs`; they are sibling components of the same object, not
+independent manifest artifacts.  The semantic genuine-source-level integrated
+count is 275.  The inventory-wide committed-tree rollup shape is 275
+`source-level-genuine-validated`, 26,366 `object-level-transcription`, 21
+`source-level-rust-unvalidated`, and 4 residual zero-length coverage-only
+`source-level-rust` rows.  The rollup remains a legacy heuristic inventory
+accounting artifact; it is not itself a semantic authorship proof.
+
+### Implementation notes
+
+- The conversion preserves upstream arithmetic width and overflow behavior.
+  Examples include unsigned mmap-lock sequence increments/wrap checks, signed
+  overcommit arithmetic, exact `mlock_future_check` clamp ordering, fixed-point
+  `win_size` overflow detection, `vm_brk_flags` page-mask arithmetic, `brk`
+  min/max ordering including `mmap_min_addr`, data rlimit checks, and the
+  `expand_locked`/`expand_downwards` failure paths.
+- The conversion preserves the mmap write-lock sequence protocol: sequence
+  increment after acquisition, compiler fences, end-side increment before
+  unlock/downgrade, and the wrap-to-zero VMA sequence reset path.  Locking was
+  reviewed explicitly rather than assumed from symbol-level tests.
+- `do_munmap` retains the original split/detach/unmap ordering: write-side VMA
+  state is detached, RCU is initialized, `unmap_region` is called while the
+  write lock is held, then locks are dropped before per-VMA teardown, file
+  release, freeing, and userfaultfd completion.  The ordering is visible in the
+  production object and is exercised by both host differential and SMP fork/exit
+  stress.
+- `exit_mmap` preserves the upstream two-pass structure: lock/validate, detach
+  and unmap with write lock held, drop the write lock, flush free-type state and
+  arch/mm lifecycle hooks, then destroy the detached VMA list in maple order.
+- `dup_mmap` preserves anon-vma/file/interval-tree linkage ordering, per-VMA
+  write lock state reset, temporary RCU maple insertion, parent-copy charge or
+  neutral accounting policy, copy-failure unwinding, and `mmap_write_downgrade`
+  success ordering.
+- Architecture-sensitive state is explicit: pkey allocation uses bit
+  position/count semantics rather than x86 `bts` carry minutiae; x86-64
+  5-level/compat mmap base selection reproduces upstream predicates even where
+  they are constant in this migration configuration; OSPKE capability and
+  protection-key alternative records are emitted in the same metadata shape as
+  the oracle.
+- Unit-local production helpers/state are objcopy-localized exactly as their C
+  oracle counterparts.  The generated `__already_done` once bytes are
+  translation-unit-local and therefore not semantic ABI; the host harness names
+  them through behavioral aliases rather than depending on compiler numbering.
+- The narrow `verify_artifact.py` relocation-family filter does not include
+  `param_ops_bool`, `shmem_get_unmapped_area`, or `vm_committed_as` because
+  these are referenced through absolute `R_X86_64_32S`/`R_X86_64_64` forms
+  rather than the PC32/PLT32/GOTPCREL forms in that filter.  The specialized
+  hardened mmap audit therefore audits them explicitly as part of the complete
+  undefined surface rather than silently expanding the generic filter.
+
+### Genuine defect found and fixed by differential validation
+
+The first validation-passing implementation still contained a real conversion
+defect in the protection-key capability path: the Rust object initially used
+`boot_cpu_data+0x7a` for OSPKE instead of the correct capability byte at
+`+0x70`.  The targeted host differential exposed this as a mismatch in
+`vm_mmap`/`do_mmap` validation behavior and in `.altinstr_aux` relocation
+payload interpretation.
+
+The fix does not depend on assuming the oracle struct layout.  A randomized
+`struct cpuinfo_x86` host probe compiled the field with `offsetof` and proved
+that `x86_capability[4]`, or byte offset `0x70`, is the byte consulted by the
+oracle.  Disassembly corroborates it: the same `+0x70` byte feeds both the
+`.altinstr_aux` OSPKE alternative and the immediately following CR4 OSPKE bit
+test.  After correction, the full 36-byte `.altinstr_aux` payload and every
+byte-resolved `boot_cpu_data` relocation target match the oracle exactly.
+`ospke-alternatives-fix.txt` and `cpuinfo-layout-probe.txt` archive this
+evidence.  This is a positive example of the harness catching a genuine bug
+that a symbol-existence or boot-only validation would have missed.
+
+### Objtool annotation metadata defect found and fixed
+
+The first hardened object-interface audit also found that the Rust object had
+only 8 `.discard.annotate_data` records (64 bytes) versus the oracle's 10
+records (80 bytes).  Investigation of upstream `ALTINSTR_REPLACEMENT()` and
+`ANNOTATE_DATA_SPECIAL` showed that every replacement instantiation — including
+a zero-length empty replacement — must emit an annotation record.  The missing
+pair corresponded to the two empty OSPKE replacement entries.  Objtool/klp-diff
+uses these records to infer special-section entry boundaries.
+
+`mmap_abi.rs` now emits the second zero-instruction annotation label before
+each empty replacement.  The final candidate therefore matches the oracle with
+10 records, an 80-byte `.discard.annotate_data` section, and the exact target
+section distribution `{.altinstr_replacement: 8, .altinstr_aux: 2}`.  This is
+discard-only objtool/klp-diff metadata, but it is genuine source-level metadata
+required by upstream alternatives semantics and is now part of the audit verdict
+rather than an informational exception.
+
+The annotation edit added no instruction bytes.  Byte-level pre/post evidence
+proves `.text`, `.init.text`, `.rodata`, `.init.rodata`, `.data`, all
+once/read-mostly/ro-after-init data, alternatives payload/control sections,
+`__param`, `.init.setup`, `.initcall4.init`, and `.export_symbol` payloads were
+unchanged.  The object hash changed from pre-fix
+`8bc49cd31d10ed40f2acf40a96f23b19145bd6c08ee66a0f8e6530d5466b7af0` to final
+`d45269a6fc716d0067ef4a3c78a0a35ae2a1a9bc082d4add3597ec2759cfe93f` because the
+discard-only annotation metadata and compiler packaging changed.  Replacement
+pool absolute offsets can still differ between GCC and LLVM packing, including
+zero-length entries sharing the next entry's start address; those offsets remain
+representation-only and are not treated as semantic divergence.
+
+### Correct-toolchain and canonical-config recovery
+
+A mid-validation rebuild exposed a validation-environment incident rather than a
+new mmap semantic defect: the interactive shell defaulted to stable rustc
+1.95.0 while the kernel requires rustup toolchain 1.100.1, and an attempted
+rebuild under that wrong environment caused generated Rust binding/config state
+to drift.  A wrong-configuration tree exposed this through unrelated const
+layout assertions (for example `pglist_data.__lruvec`) and through absent or
+modular symbols expected by the fixed migration configuration.
+
+The final evidence therefore treats toolchain/config provenance as first-class:
+
+- correct Rust compiler: `rustc 1.100.1 (20ddd0171 2026-11-25)` with
+  `RUSTUP_TOOLCHAIN=1.100.1`; correct C compiler/config lineage: GCC 14.2.0,
+  matching the oracle object `.comment`;
+- final `.config` sha256
+  `9a8daafa517be4c9983f63d74fb7d2cf63dc56485e68dd5917fb84c0269c17e7`;
+- active key facts include SMP/preemption/MMU/pkeys, `CONFIG_LIST_HARDENED=y`,
+  `CONFIG_DEBUG_LIST=y`, `CONFIG_XARRAY_MULTI=y`,
+  `CONFIG_INTERVAL_TREE_SPAN_ITER=y`, `CONFIG_KUNIT=y`, `CONFIG_TEST_XARRAY=y`,
+  `CONFIG_SCANF_KUNIT_TEST=y`, and `CONFIG_STRING_KUNIT_TEST=y`;
+- inactive key facts include no HUGETLBFS/MEMFD_CREATE/NUMA/TRANSPARENT_HUGEPAGE/
+  KSM/USERFAULTFD/DEBUG_VM and no livepatch config;
+- a post-build byte scan found 672 integrated Rust objects carrying rustc
+  1.100.1 metadata, zero carrying rustc 1.95.0 metadata, and only
+  `rust/exports.o` unknown because it is a generated/export object rather than a
+  rustc translation-unit object.
+
+All final claims below use the corrected toolchain/config.  Logs produced while
+the drift existed are superseded and are not final evidence.
+
+### Validation evidence
+
+Final object/build hashes:
+
+- integrated `mm/mmap_rust.o` sha256
+  `d45269a6fc716d0067ef4a3c78a0a35ae2a1a9bc082d4add3597ec2759cfe93f`;
+- final `vmlinux` sha256
+  `18680b263d84a236c6756e55cadfefcb41d7a38131e56e714e0c626c77ee5470`;
+- final `arch/x86/boot/bzImage` sha256
+  `045a7df7fb137213a7fca0b09bac112f107413407b889f3163cddc7dbbc9e9e4`;
+- canonical source hashes are recorded in
+  `evidence/source-reupgrade-mmap-20270101/build-sha256-final.txt` and the
+  manifest.  Repeating the final object rebuild under the correct toolchain
+  reproduced the object byte-for-byte.
+
+Build/interface validation:
+
+- full kernel bzImage build completed rc 0, `Kernel: arch/x86/boot/bzImage is
+  ready (#193)`;
+- following full make including the active module set completed rc 0;
+- `verify_artifact.py` PASS rc 0: exact filtered undefined surface, exact
+  nonempty-section inventory, text-size delta 1%, clean panic/string gates, and
+  exact initcall inventory;
+- hardened object-interface audit `VERDICT MATCH`: exact 77-symbol undefined
+  surface, exact 35-symbol global-defined surface, no missing/unmangled extras,
+  correct localization surface, byte-exact export order, byte-exact vmops order,
+  exact fixed metadata/data section sizes and payloads, alternatives multiset
+  parity, byte-exact `.altinstr_aux` payload and `boot_cpu_data` relocation
+  parity, exact annotation record count/size/relocatable-payload/target-section
+  distribution, and no semantic spill state.
+
+The four unmangled Rust-mangled extra defined symbols are internal constant
+pool entries (`EMPTY_SUFFIX`, `FMT_MAY_EXPAND`, `MAY_EXPAND_SUFFIX`,
+`FMT_REMAP_FILE_PAGES`) that rustc did not internalize after objcopy
+localization.  They are not undefined interfaces, not exported ABI, and not
+spill state; they are disclosed rather than hidden.
+
+Host differential validation:
+
+- 21/21 targeted exact-machine-code case groups PASS;
+- oracle and Rust transcripts are byte-identical, each 642 lines / 30,687 bytes,
+  sha256 `47febf34bb8e2ee12cbd812b08fc39e42fbf9c8c447f4bb09274c4ed228f62f0`;
+- final harness stderr is zero bytes;
+- the differential is oracle-co-linked production machine code, not a
+  reimplementation: oracle/global symbols are renamed only in host copies,
+  selected translation-unit-local production helpers are exposed through objcopy
+  aliases, and dependency stubs close relocations while recording cross-object
+  calls.
+
+Coverage includes accounting arithmetic and boundaries, overcommit/rlimit
+policy, mmap lock sequence-count wrap/reset, stack expansion and downgrade,
+unmapped-area dispatch, lookup/expand/brk/mmap/munmap/remap validation,
+special-mapping validation, teardown ordering, and init parameter/sysctl
+metadata.  It validates semantic behavior under controlled dependency states;
+it does not attempt to reimplement the whole kernel host environment.
+
+Runtime validation:
+
+- quick two-CPU heterogeneous battery PASS rc 0 in 33 seconds: 10 unique stress
+  passes, 0 stress failures, clean shutdown, zero audited kernel anomalies, and
+  88 top-level KUnit suites / 651 pass / 0 fail / 7 skip / 658 total;
+- mandatory unshortened 240-second two-CPU mixed soak PASS rc 0: clean shutdown,
+  zero audited kernel anomalies, and the same 88/651/0/7/658 KUnit result;
+- final canonical-config mixedsoak machine line:
+  `duration_s=240 mmap_ops=7254549 file_ops=815930 syscall_ops=3825600
+  sched_ops=1949935105 forks=55492 pipes=2774 elapsed_ms=240006`;
+- the soak therefore sustained approximately 7.25 million mmap-oriented
+  operations and 55,492 forks on two CPUs with zero failures.  The very large
+  scheduler counter is workload-internal progress data, not a pass/fail metric;
+- QEMU topology was two sockets/one core/one thread, 512 MiB, KVM acceleration,
+  with kernel printk and machine-readable stress output separated onto distinct
+  serial devices.  The runtime logs and audits are archived in
+  `evidence/source-reupgrade-mmap-20270101/runtime/`.
+
+Locking/memory-ordering validation:
+
+- explicit review covers mmap write-lock seqcount begin/end ordering,
+  `mmap_write_downgrade`, VMA refcount ownership/teardown, maple RCU
+  publication/removal, atomic/file/counter operations, `__already_done` once
+  synchronization, fork/exit lock ordering, syscall merge/expand locking, and
+  disabled-config assertions;
+- disassembly excerpts corroborate the production object shapes, including
+  locked VMA-refcount teardown operations.  The final object's executable and
+  relevant data sections are byte-identical to the reviewed pre-annotation-fix
+  object, so the instruction-level review applies byte-for-byte to the final
+  object;
+- conclusion: no locking or memory-ordering divergence found within the fixed
+  x86-64 migration configuration.  This is not a formal concurrency proof.
+
+### Residual scope limits
+
+The evidence is strong but intentionally scoped.  It does not claim:
+
+- alternate-config correctness for HUGETLBFS/MEMFD/NUMA/THP/KSM/USERFAULTFD or
+  debug-vm configurations that are inactive here;
+- formal verification of all concurrent interleavings;
+- performance parity (no timing/performance comparison is claimed);
+- livepatch/klp-diff operational validation.  Annotation metadata parity is now
+  exact, but no livepatch payload was built or applied;
+- exhaustive whole-kernel behavior beyond the documented host differential,
+  KUnit population, quick stress, and 240-second mixed workload.
+
+### Methodological observations carried forward
+
+- Complex core-mm conversions benefit from modular source files with explicit
+  ownership boundaries; forcing everything into one file would make review and
+  defect localization materially worse.
+- Exact-machine-code host differentials are necessary but not sufficient: they
+  caught a genuine OSPKE capability-byte defect, while object-interface metadata
+  review caught the zero-length-alternative annotation omission.
+- Discard-only sections can still be semantic interfaces for kernel tooling;
+  `.discard.annotate_data` completeness must be audited even though the linker
+  discards it from vmlinux.
+- Compiler and configuration provenance are part of validation.  A nominally
+  successful object is not final evidence if generated bindings, `.config`, or
+  rustc drifted from the canonical migration environment.
+- Compiler inlining and x86 alternative-table packing differ between GCC and
+  LLVM.  Exact semantic interface evidence must resolve relocation targets and
+  ownership rather than demanding byte-identical independent compiler output.
+
+Full compact evidence is in `evidence/source-reupgrade-mmap-20270101/`.

@@ -1,0 +1,25 @@
+exactly_one_mmap_manifest_row: PASS count=1
+artifact_root_exists: PASS kernel-rust/mm/mmap.c.rs
+artifact_root_hash: PASS 69a9695b1d20e6f0f6f5662f18e4858a09f12324b8738572fe8f854fb91ea065
+integrated_root_exists: PASS mm/mmap_rust.rs
+integrated_root_byte_identical: PASS
+kind_c_source: PASS c_source
+paradigm_source_level: PASS source-level-rust
+tier_source_genuine: PASS source-level-genuine
+validation_level: PASS interface-oracle-match+differential-functional-verified+memory-ordering-reviewed+population-boot+stress
+component_count: PASS count=3
+component_repo_hash_kernel-rust/mm/mmap_abi.rs: PASS 8c5c26f4234a3344e109288cd39259f21295ee97ba760824f2039c7c34ea9076
+component_tree_byte_identical_mm/mmap_abi.rs: PASS mm/mmap_abi.rs
+component_repo_hash_kernel-rust/mm/mmap_core.rs: PASS 6839353b728af0792b4f33dd4b349bffad1de76e33360d01e03ee7ec945fd055
+component_tree_byte_identical_mm/mmap_core.rs: PASS mm/mmap_core.rs
+component_repo_hash_kernel-rust/mm/mmap_lifecycle.rs: PASS ab4da8430e961b19f1ce1319debd117daa0cc84f0044b2154f3b8db0f873d15d
+component_tree_byte_identical_mm/mmap_lifecycle.rs: PASS mm/mmap_lifecycle.rs
+upstream_c_deleted_in_migration_tree: PASS tree/mm/mmap.c absent
+mm_makefile_builds_mmap_rust: PASS mmap_rust.o present
+no_duplicate_artifact_path: PASS
+manifest_no_duplicate_artifact_paths: PASS rows=26666 unique=26666
+semantic_tier_count: PASS 275 source-level-genuine rows
+strict_transcription_row_count: PASS 432 rows
+paradigm_split: PASS 434 object-level / 292 source-level
+committed_tree_rollup_shape: PASS {'source-level-genuine-validated': 275, 'object-level-transcription': 26366, 'source-level-rust-unvalidated': 21, 'source-level-rust': 4}
+VERDICT PASS
