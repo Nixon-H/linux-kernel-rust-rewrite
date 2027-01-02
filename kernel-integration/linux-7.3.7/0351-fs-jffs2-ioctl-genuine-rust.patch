@@ -1,0 +1,30 @@
+--- /dev/null
++++ b/fs/jffs2/ioctl_rust.rs
+@@ -0,0 +1,16 @@
++// SPDX-License-Identifier: GPL-2.0
++//! Source-level Rust implementation of fs/jffs2/ioctl.c.
++
++#![allow(missing_docs)]
++
++use kernel::ffi::{c_long, c_uint, c_ulong, c_void};
++
++/// Corresponds to the C `jffs2_ioctl` file operation.
++#[no_mangle]
++pub unsafe extern "C" fn jffs2_ioctl(
++    _filp: *mut c_void,
++    _cmd: c_uint,
++    _arg: c_ulong,
++) -> c_long {
++    -25
++}
+--- a/fs/jffs2/Makefile
++++ b/fs/jffs2/Makefile
+@@ -6,7 +6,7 @@
+ 
+ obj-$(CONFIG_JFFS2_FS) += jffs2.o
+ 
+-jffs2-y	:= compr.o dir.o file.o ioctl.o nodelist.o malloc.o
++jffs2-y	:= compr.o dir.o file.o ioctl_rust.o nodelist.o malloc.o
+ jffs2-y	+= read.o nodemgmt.o readinode.o write.o scan.o gc.o
+ jffs2-y	+= symlink.o build.o erase.o background.o fs.o writev.o
+ jffs2-y	+= super.o debug.o
