@@ -293946,6 +293946,20 @@
    "tier": "source-level-genuine",
    "tier_upgrade_date": "2027-01-02",
    "paradigm": "source-level-rust"
+  },
+  {
+   "artifact_path": "kernel-rust/net/6lowpan/nhc_fragment.c.rs",
+   "integrated_path": "net/6lowpan/nhc_fragment_rust.rs",
+   "kind": "bulk-transcription",
+   "reference_obj": "net/6lowpan/nhc_fragment.o",
+   "reference_obj_sha256": "df287351af44fa7f82e78da4454e37a2998f475ac92b22c11d9dcc0493578ef8",
+   "sha256": "ddf94dde925d1aff91cdcd94df29ea0be1005935357917ffc7cdf793af6e63a8",
+   "source_path": "net/6lowpan/nhc_fragment.c",
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; modinfo/initcall/addressable metadata parity; zero panic/unwrap relocations",
+   "wave": "c-net-6lowpan",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02",
+   "paradigm": "source-level-rust"
   }
  ],
  "control_files": {
@@ -295698,7 +295712,8 @@
   "0439-drivers-base-topology-genuine-rust.patch",
   "0440-init-version-genuine-rust.patch",
   "0441-net-batman-adv-version-genuine-rust.patch",
-  "0442-kernel-locking-irqflag-debug-genuine-rust.patch"
+  "0442-kernel-locking-irqflag-debug-genuine-rust.patch",
+  "0443-net-6lowpan-nhc-fragment-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",

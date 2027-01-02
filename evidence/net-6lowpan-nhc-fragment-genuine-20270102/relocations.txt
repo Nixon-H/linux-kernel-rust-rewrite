@@ -1,0 +1,30 @@
+
+/tmp/nhc_fragment_rust.o:     file format elf64-x86-64
+
+RELOCATION RECORDS FOR [.initcall6.init]:
+OFFSET           TYPE              VALUE
+0000000000000000 R_X86_64_PC32     nhc_fragment_init
+
+
+RELOCATION RECORDS FOR [.discard.addressable]:
+OFFSET           TYPE              VALUE
+0000000000000000 R_X86_64_64       nhc_fragment_init
+
+
+RELOCATION RECORDS FOR [.rodata]:
+OFFSET           TYPE              VALUE
+0000000000000000 R_X86_64_64       .Lnhc_fragment_name
+
+
+RELOCATION RECORDS FOR [.exit.text]:
+OFFSET           TYPE              VALUE
+0000000000000007 R_X86_64_32S      .rodata
+000000000000000c R_X86_64_PLT32    lowpan_nhc_del-0x0000000000000004
+
+
+RELOCATION RECORDS FOR [.init.text]:
+OFFSET           TYPE              VALUE
+0000000000000007 R_X86_64_32S      .rodata
+000000000000000c R_X86_64_PLT32    lowpan_nhc_add-0x0000000000000004
+
+
