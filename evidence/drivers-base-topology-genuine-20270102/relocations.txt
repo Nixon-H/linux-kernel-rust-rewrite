@@ -1,0 +1,56 @@
+
+/tmp/topology_rust.o:     file format elf64-x86-64
+
+RELOCATION RECORDS FOR [.text]:
+OFFSET           TYPE              VALUE
+000000000000000d R_X86_64_PLT32    get_cpu_device-0x0000000000000004
+000000000000001c R_X86_64_32S      .data
+0000000000000021 R_X86_64_PLT32    device_create_file-0x0000000000000004
+0000000000000036 R_X86_64_PLT32    get_cpu_device-0x0000000000000004
+0000000000000045 R_X86_64_32S      .data
+000000000000004a R_X86_64_PLT32    device_remove_file-0x0000000000000004
+0000000000000066 R_X86_64_32S      .rodata.str1.1+0x000000000000000d
+0000000000000072 R_X86_64_32S      cpu_capacity_sysctl_add
+0000000000000079 R_X86_64_32S      cpu_capacity_sysctl_remove
+0000000000000081 R_X86_64_PLT32    __cpuhp_setup_state-0x0000000000000004
+000000000000008f R_X86_64_PLT32    get_cpu_device-0x0000000000000004
+00000000000000a1 R_X86_64_32S      __per_cpu_offset
+00000000000000a8 R_X86_64_32S      cpu_scale
+
+
+RELOCATION RECORDS FOR [.export_symbol]:
+OFFSET           TYPE              VALUE
+0000000000000008 R_X86_64_64       cpu_scale
+
+
+RELOCATION RECORDS FOR [.discard.addressable]:
+OFFSET           TYPE              VALUE
+0000000000000000 R_X86_64_64       topology_sysfs_init
+0000000000000008 R_X86_64_64       cpu_scale
+0000000000000010 R_X86_64_64       register_cpu_capacity_sysctl
+
+
+RELOCATION RECORDS FOR [.initcall6.init]:
+OFFSET           TYPE              VALUE
+0000000000000000 R_X86_64_PC32     topology_sysfs_init
+
+
+RELOCATION RECORDS FOR [.initcall4.init]:
+OFFSET           TYPE              VALUE
+0000000000000000 R_X86_64_PC32     register_cpu_capacity_sysctl
+
+
+RELOCATION RECORDS FOR [.data]:
+OFFSET           TYPE              VALUE
+0000000000000000 R_X86_64_64       .Lcpu_capacity_name
+0000000000000010 R_X86_64_64       cpu_capacity_show
+
+
+RELOCATION RECORDS FOR [.init.text]:
+OFFSET           TYPE              VALUE
+000000000000000c R_X86_64_32S      .rodata.str1.1+0x0000000000000023
+0000000000000018 R_X86_64_32S      topology_add_dev
+000000000000001f R_X86_64_32S      topology_add_dev
+0000000000000027 R_X86_64_PLT32    __cpuhp_setup_state-0x0000000000000004
+
+
