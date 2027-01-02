@@ -1,0 +1,62 @@
+--- /dev/null
++++ b/lib/memweight_rust.rs
+@@ -0,0 +1,48 @@
++// SPDX-License-Identifier: GPL-2.0-only
++//! Source-level Rust implementation of lib/memweight.c.
++
++#![allow(missing_docs)]
++#![allow(unsafe_op_in_unsafe_fn)]
++
++use core::ffi::{c_int, c_uint, c_ulong};
++
++const BITS_PER_LONG: usize = 64;
++
++extern "C" {
++    fn __sw_hweight32(w: c_uint) -> c_uint;
++    fn __bitmap_weight(bitmap: *const c_ulong, bits: c_uint) -> c_int;
++}
++
++#[no_mangle]
++pub unsafe extern "C" fn memweight(ptr: *const core::ffi::c_void, bytes: usize) -> usize {
++    let mut ret: usize = 0;
++    let mut bytes = bytes;
++    let mut bitmap = ptr as *const u8;
++
++    while bytes > 0 && (bitmap as usize) % core::mem::size_of::<c_ulong>() != 0 {
++        ret = ret.wrapping_add(__sw_hweight32(*bitmap as c_uint) as usize);
++        bytes = bytes.wrapping_sub(1);
++        bitmap = bitmap.wrapping_add(1);
++    }
++
++    let longs = bytes / core::mem::size_of::<c_ulong>();
++    if longs != 0 {
++        if longs >= (i32::MAX as usize / BITS_PER_LONG) {
++            core::hint::unreachable_unchecked();
++        }
++        ret = ret.wrapping_add(
++            __bitmap_weight(bitmap as *const c_ulong, longs.wrapping_mul(BITS_PER_LONG) as c_uint) as usize,
++        );
++        bytes = bytes.wrapping_sub(longs.wrapping_mul(core::mem::size_of::<c_ulong>()));
++        bitmap = bitmap.wrapping_add(longs.wrapping_mul(core::mem::size_of::<c_ulong>()));
++    }
++
++    while bytes > 0 {
++        ret = ret.wrapping_add(__sw_hweight32(*bitmap as c_uint) as usize);
++        bytes = bytes.wrapping_sub(1);
++        bitmap = bitmap.wrapping_add(1);
++    }
++    ret
++}
++
++kernel::export_c_symbol_gpl!(memweight);
+--- a/lib/Makefile
++++ b/lib/Makefile
+@@ -55,7 +55,7 @@
+ obj-y += bcd.o sort.o parser.o debug_locks.o random32.o \
+ 	 bust_spinlocks.o kasprintf.o bitmap.o scatterlist.o \
+ 	 list_sort.o uuid.o iov_iter.o clz_ctz.o \
+-	 bsearch.o find_bit.o llist.o lwq.o memweight.o kfifo.o \
++	 bsearch.o find_bit.o llist.o lwq.o memweight_rust.o kfifo.o \
+ 	 percpu-refcount.o rhashtable.o base64.o \
+ 	 once.o refcount.o rcuref.o usercopy.o errseq.o bucket_locks.o \
+ 	 generic-radix-tree.o bitmap-str.o

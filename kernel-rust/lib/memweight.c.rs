@@ -1,84 +1,48 @@
-// SPDX-License-Identifier: GPL-2.0
-//! fs/memweight — byte-exact object-level Rust transcription.
-//!
-//! Executable and allocated data payloads are emitted sequentially at their
-//! pristine byte positions; symbol metadata and relocation records are
-//! re-applied explicitly. No fixed-position layout is used, and all
-//! alignment bytes are part of the pristine sequential payload.
+// SPDX-License-Identifier: GPL-2.0-only
+//! Source-level Rust implementation of lib/memweight.c.
 
-core::arch::global_asm!(
-    ".pushsection .text,\"ax\",@progbits",
-    ".p2align 4",
-    ".globl memweight",
-    ".type memweight,@function",
-    "memweight:",
-    ".size memweight,0x90",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x55,0x41,0x54,0x45,0x31,0xe4,0x55,0x48,0x89,0xfd,0x53",
-    ".byte 0x48,0x89,0xf3,0x48,0x85,0xdb,0x74,0x6e,0x49,0x89,0xed,0x41,0x83,0xe5,0x07,0x74",
-    ".byte 0x16,0x0f,0xb6,0x7d,0x00,0x48,0xff,0xcb,0x48,0xff,0xc5,0xe8,0x00,0x00,0x00,0x00",
-    ".byte 0x89,0xc0,0x49,0x01,0xc4,0xeb,0xdc,0x48,0x83,0xfb,0x07,0x76,0x2f,0x48,0x81,0xfb",
-    ".byte 0xf7,0xff,0xff,0x0f,0x76,0x02,0x0f,0x0b,0x48,0x89,0xde,0x48,0x89,0xef,0x48,0xc1",
-    ".byte 0xee,0x03,0xc1,0xe6,0x06,0xe8,0x00,0x00,0x00,0x00,0x89,0xc0,0x49,0x01,0xc4,0x48",
-    ".byte 0x89,0xd8,0x83,0xe3,0x07,0x48,0x83,0xe0,0xf8,0x48,0x01,0xc5,0x4c,0x39,0xeb,0x74",
-    ".byte 0x15,0x42,0x0f,0xb6,0x7c,0x2d,0x00,0x49,0xff,0xc5,0xe8,0x00,0x00,0x00,0x00,0x89",
-    ".byte 0xc0,0x49,0x01,0xc4,0xeb,0xe6,0x5b,0x4c,0x89,0xe0,0x5d,0x41,0x5c,0x41,0x5d,0xc3",
-    ".reloc 0x2c,R_X86_64_PLT32,__sw_hweight32-0x4",
-    ".reloc 0x56,R_X86_64_PLT32,__bitmap_weight-0x4",
-    ".reloc 0x7b,R_X86_64_PLT32,__sw_hweight32-0x4",
-    ".popsection",
-);
+#![allow(missing_docs)]
+#![allow(unsafe_op_in_unsafe_fn)]
 
-core::arch::global_asm!(
-    ".pushsection .data,\"wa\",@progbits",
-    ".popsection",
-);
+use core::ffi::{c_int, c_uint, c_ulong};
 
-core::arch::global_asm!(
-    ".pushsection .bss,\"wa\",@nobits",
-    ".popsection",
-);
+const BITS_PER_LONG: usize = 64;
 
-core::arch::global_asm!(
-    ".pushsection .export_symbol,\"a\",@progbits",
-    ".p2align 3",
-    "__export_symbol_memweight:",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".reloc 0x8,R_X86_64_64,memweight+0x0",
-    ".popsection",
-);
+extern "C" {
+    fn __sw_hweight32(w: c_uint) -> c_uint;
+    fn __bitmap_weight(bitmap: *const c_ulong, bits: c_uint) -> c_int;
+}
 
-core::arch::global_asm!(
-    ".pushsection .altinstructions,\"aM\",@progbits,14",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x97,0x00,0x00,0x00,0x05,0x04,0x00,0x00",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x97,0x00,0x00,0x00,0x05,0x04",
-    ".reloc 0x0,R_X86_64_PC32,.text+0x2b",
-    ".reloc 0x4,R_X86_64_PC32,.altinstr_replacement+0x0",
-    ".reloc 0xe,R_X86_64_PC32,.text+0x7a",
-    ".reloc 0x12,R_X86_64_PC32,.altinstr_replacement+0x4",
-    ".popsection",
-);
+#[no_mangle]
+pub unsafe extern "C" fn memweight(ptr: *const core::ffi::c_void, bytes: usize) -> usize {
+    let mut ret: usize = 0;
+    let mut bytes = bytes;
+    let mut bitmap = ptr as *const u8;
 
-core::arch::global_asm!(
-    ".pushsection .altinstr_replacement,\"ax\",@progbits",
-    ".byte 0xf3,0x0f,0xb8,0xc7,0xf3,0x0f,0xb8,0xc7",
-    ".popsection",
-);
+    while bytes > 0 && (bitmap as usize) % core::mem::size_of::<c_ulong>() != 0 {
+        ret = ret.wrapping_add(__sw_hweight32(*bitmap as c_uint) as usize);
+        bytes = bytes.wrapping_sub(1);
+        bitmap = bitmap.wrapping_add(1);
+    }
 
-core::arch::global_asm!(
-    ".pushsection .discard.annotate_data,\"M\",@progbits,8",
-    ".byte 0x00,0x00,0x00,0x00,0x01,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x01,0x00,0x00,0x00",
-    ".reloc 0x0,R_X86_64_PC32,.altinstr_replacement+0x0",
-    ".reloc 0x8,R_X86_64_PC32,.altinstr_replacement+0x4",
-    ".popsection",
-);
+    let longs = bytes / core::mem::size_of::<c_ulong>();
+    if longs != 0 {
+        if longs >= (i32::MAX as usize / BITS_PER_LONG) {
+            core::hint::unreachable_unchecked();
+        }
+        ret = ret.wrapping_add(
+            __bitmap_weight(bitmap as *const c_ulong, longs.wrapping_mul(BITS_PER_LONG) as c_uint) as usize,
+        );
+        bytes = bytes.wrapping_sub(longs.wrapping_mul(core::mem::size_of::<c_ulong>()));
+        bitmap = bitmap.wrapping_add(longs.wrapping_mul(core::mem::size_of::<c_ulong>()));
+    }
 
-core::arch::global_asm!(
-    ".pushsection .discard.addressable,\"wa\",@progbits",
-    ".p2align 3",
-    ".type __UNIQUE_ID_addressable_memweight_10,@object",
-    "__UNIQUE_ID_addressable_memweight_10:",
-    ".size __UNIQUE_ID_addressable_memweight_10,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".reloc 0x0,R_X86_64_64,memweight+0x0",
-    ".popsection",
-);
+    while bytes > 0 {
+        ret = ret.wrapping_add(__sw_hweight32(*bitmap as c_uint) as usize);
+        bytes = bytes.wrapping_sub(1);
+        bitmap = bitmap.wrapping_add(1);
+    }
+    ret
+}
+
+kernel::export_c_symbol_gpl!(memweight);
