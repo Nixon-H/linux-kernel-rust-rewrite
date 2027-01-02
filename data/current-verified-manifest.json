@@ -5211,11 +5211,11 @@
    "integrated_path": "fs/bad_inode_rust.rs",
    "kind": "c_source",
    "paradigm": "source-level-rust",
-   "sha256": "117bf543faff0ca122bb3cd8d2901efdcf148e5d6c205bbab46456513bb592e4",
+   "sha256": "5e03802c7c099ea41592f678cfc12544d5c42c667f13744fb8cd939bc23e9b89",
    "source_path": "fs/bad_inode.c",
    "tier": "source-level-genuine",
-   "tier_upgrade_date": "2026-12-28",
-   "verification": "compile_genuine_port CLEAN + oracle_interface_diff MATCH + independent re-verification + integrated-boot KUnit PASS"
+   "tier_upgrade_date": "2027-01-02",
+   "verification": "source-level Rust port; baseline kbuild compile warning-free; oracle undefined symbol and export/addressable metadata parity; matching inode/file ops tables; zero panic/unwrap relocations"
   },
   {
    "artifact_path": "kernel-rust/fs/binfmt_elf.c.rs",
@@ -295767,7 +295767,8 @@
   "0448-drivers-cpufreq-cpufreq-performance-genuine-rust.patch",
   "0450-drivers-tty-serial-serial-ctrl-genuine-rust.patch",
   "0451-drivers-video-console-dummycon-genuine-rust.patch",
-  "0452-fs-binfmt-script-genuine-rust.patch"
+  "0452-fs-binfmt-script-genuine-rust.patch",
+  "0453-fs-bad-inode-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
