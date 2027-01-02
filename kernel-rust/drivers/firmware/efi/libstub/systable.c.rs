@@ -1,29 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0
+//! Source-level Rust implementation of drivers/firmware/efi/libstub/systable.c.
+
 #![allow(missing_docs)]
-//! fs/systable — byte-exact object-level Rust transcription.
-//!
-//! Executable and allocated data payloads are emitted sequentially at their
-//! pristine byte positions; symbol metadata and relocation records are
-//! re-applied explicitly. No fixed-position layout is used, and all
-//! alignment bytes are part of the pristine sequential payload.
+#![allow(improper_ctypes)]
+#![allow(unsafe_op_in_unsafe_fn)]
 
-core::arch::global_asm!(
-    ".pushsection .text,\"ax\",@progbits",
-    ".popsection",
-);
+use core::ffi::c_void;
 
-core::arch::global_asm!(
-    ".pushsection .data,\"wa\",@progbits",
-    ".popsection",
-);
-
-core::arch::global_asm!(
-    ".pushsection .bss,\"wa\",@nobits",
-    ".p2align 3",
-    ".globl efi_system_table",
-    ".type efi_system_table,@object",
-    "efi_system_table:",
-    ".size efi_system_table,0x8",
-    ".zero 0x8",
-    ".popsection",
-);
+#[no_mangle]
+pub static mut efi_system_table: *const c_void = core::ptr::null();
