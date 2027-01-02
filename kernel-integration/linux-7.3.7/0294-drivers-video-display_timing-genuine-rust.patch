@@ -1,0 +1,107 @@
+--- a/drivers/video/display_timing_rust.rs
++++ b/drivers/video/display_timing_rust.rs
+@@ -1,76 +1,32 @@
+-// SPDX-License-Identifier: GPL-2.0
+-#![allow(missing_docs)]
+-//! fs/display_timing — byte-exact object-level Rust transcription.
+-//!
+-//! Executable and allocated data payloads are emitted sequentially at their
+-//! pristine byte positions; symbol metadata and relocation records are
+-//! re-applied explicitly. No fixed-position layout is used, and all
+-//! alignment bytes are part of the pristine sequential payload.
+-
+-core::arch::global_asm!(
+-    ".pushsection .text,\"ax\",@progbits",
+-    ".p2align 6",
+-    ".byte 0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90",
+-    ".byte 0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90",
+-    ".byte 0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90",
+-    ".byte 0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90",
+-    ".globl display_timings_release",
+-    ".type display_timings_release,@function",
+-    "display_timings_release:",
+-    ".size display_timings_release,0x44",
+-    ".byte 0xf3,0x0f,0x1e,0xfa,0xe8,0x00,0x00,0x00,0x00,0x55,0x48,0x89,0xfd,0x53,0x48,0x8b",
+-    ".byte 0x7f,0x08,0x48,0x85,0xff,0x74,0x23,0x8b,0x45,0x00,0x85,0xc0,0x74,0x17,0x31,0xdb",
+-    ".byte 0x48,0x8b,0x3c,0xdf,0x48,0xff,0xc3,0xe8,0x00,0x00,0x00,0x00,0x48,0x8b,0x7d,0x08",
+-    ".byte 0x3b,0x5d,0x00,0x72,0xeb,0xe8,0x00,0x00,0x00,0x00,0x5b,0x48,0x89,0xef,0x5d,0xe9",
+-    ".byte 0x00,0x00,0x00,0x00",
+-    ".reloc 0x45,R_X86_64_PLT32,__fentry__-0x4",
+-    ".reloc 0x68,R_X86_64_PLT32,kfree-0x4",
+-    ".reloc 0x76,R_X86_64_PLT32,kfree-0x4",
+-    ".reloc 0x80,R_X86_64_PLT32,kfree-0x4",
+-    ".popsection",
+-);
+-
+-core::arch::global_asm!(
+-    ".pushsection .data,\"wa\",@progbits",
+-    ".popsection",
+-);
++// SPDX-License-Identifier: GPL-2.0-only
++//! Source-level Rust implementation of drivers/video/display_timing.c.
+ 
+-core::arch::global_asm!(
+-    ".pushsection .bss,\"wa\",@nobits",
+-    ".popsection",
+-);
+-
+-core::arch::global_asm!(
+-    ".pushsection .export_symbol,\"a\",@progbits",
+-    ".p2align 3",
+-    "__export_symbol_display_timings_release:",
+-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    ".reloc 0x8,R_X86_64_64,display_timings_release+0x0",
+-    ".popsection",
+-);
++#![allow(missing_docs)]
++#![allow(improper_ctypes)]
++#![allow(unsafe_op_in_unsafe_fn)]
+ 
+-core::arch::global_asm!(
+-    ".pushsection __patchable_function_entries,\"wa\",@progbits",
+-    ".p2align 3",
+-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    ".reloc 0x0,R_X86_64_64,.text+0x0",
+-    ".popsection",
+-);
++use core::ffi::c_void;
++use kernel::bindings;
+ 
+-core::arch::global_asm!(
+-    ".pushsection __mcount_loc,\"a\",@progbits",
+-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    ".reloc 0x0,R_X86_64_64,.text+0x44",
+-    ".popsection",
+-);
++#[repr(C)]
++pub struct DisplayTimings {
++    pub num_timings: u32,
++    pub native_mode: u32,
++    pub timings: *mut *mut c_void,
++}
++
++#[no_mangle]
++pub unsafe extern "C" fn display_timings_release(disp: *mut DisplayTimings) {
++    if !(*disp).timings.is_null() {
++        let num = (*disp).num_timings;
++        let mut i = 0;
++        while i < num {
++            bindings::kfree(*(*disp).timings.add(i as usize) as *const c_void);
++            i += 1;
++        }
++        bindings::kfree((*disp).timings as *const c_void);
++    }
++    bindings::kfree(disp as *const c_void);
++}
+ 
+-core::arch::global_asm!(
+-    ".pushsection .discard.addressable,\"wa\",@progbits",
+-    ".p2align 3",
+-    ".type __UNIQUE_ID_addressable_display_timings_release_514,@object",
+-    "__UNIQUE_ID_addressable_display_timings_release_514:",
+-    ".size __UNIQUE_ID_addressable_display_timings_release_514,0x8",
+-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    ".reloc 0x0,R_X86_64_64,display_timings_release+0x0",
+-    ".popsection",
+-);
++kernel::export_c_symbol_gpl!(display_timings_release);
