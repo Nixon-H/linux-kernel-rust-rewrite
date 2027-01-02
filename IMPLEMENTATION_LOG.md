@@ -10182,3 +10182,7 @@ Replaced the object transcription with a source-level implementation (`kernel-ru
 ## 2027-01-02 — sound/firewire/dice/dice-mytek.c converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/sound/firewire/dice/dice-mytek.c.rs`, patch `0345-sound-firewire-dice-dice-mytek-genuine-rust.patch`). Warning-free compile; no undefined symbols; zero panic/unwrap relocations. Evidence: `evidence/sound-firewire-dice-dice-mytek-genuine-20270102/`.
+
+## 2027-01-02 — sound/firewire/dice/dice-presonus.c converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation (`kernel-rust/sound/firewire/dice/dice-presonus.c.rs`, patch `0346-sound-firewire-dice-dice-presonus-genuine-rust.patch`). Warning-free compile; oracle parity verified; zero panic/unwrap relocations. Evidence: `evidence/sound-firewire-dice-dice-presonus-genuine-20270102/`.
