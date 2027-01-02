@@ -293834,6 +293834,20 @@
    "tier": "source-level-genuine",
    "tier_upgrade_date": "2027-01-02",
    "paradigm": "source-level-rust"
+  },
+  {
+   "artifact_path": "kernel-rust/drivers/base/map.c.rs",
+   "integrated_path": "drivers/base/map_rust.rs",
+   "kind": "bulk-transcription",
+   "reference_obj": "drivers/base/map.o",
+   "reference_obj_sha256": "f7497bba1f3a6a94b1185feabfc68bc2839af9f06a20736405adbf0bc5a9ad4c",
+   "sha256": "251e695fb9efc596302911c2bd83021657c3f4f97d7d5cc59329b3c088959875",
+   "source_path": "drivers/base/map.c",
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations",
+   "wave": "c-drivers-base",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02",
+   "paradigm": "source-level-rust"
   }
  ],
  "control_files": {
@@ -295578,7 +295592,8 @@
   "0431-drivers-input-misc-amd-sfh-tabletmode-genuine-rust.patch",
   "0432-fs-kernfs-symlink-genuine-rust.patch",
   "0433-drivers-input-touch-overlay-genuine-rust.patch",
-  "0434-drivers-base-syscore-genuine-rust.patch"
+  "0434-drivers-base-syscore-genuine-rust.patch",
+  "0435-drivers-base-map-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
