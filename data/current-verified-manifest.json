@@ -250918,14 +250918,17 @@
   },
   {
    "artifact_path": "kernel-rust/sound/firewire/dice/dice-tcelectronic.c.rs",
-   "integrated_path": null,
+   "integrated_path": "sound/firewire/dice/dice-tcelectronic_rust.rs",
    "kind": "bulk-transcription",
    "reference_obj": "sound/firewire/dice/dice-tcelectronic.o",
    "reference_obj_sha256": "9f50d9837f70bc86ef6fcd739bbc4d68ec4fe69b1b418af5e0de50cf6cf12cde",
-   "sha256": "4ff4cd9b494808b14f0b016170bd7de2446bc666af8aa7cd1160e9ff96c11530",
+   "sha256": "41f7cb1526c2ecbc2511c02e4a2021a494269d6c893fcab4f1e25c2b8d01cb62",
    "source_path": "sound/firewire/dice/dice-tcelectronic.c",
-   "verification": "verify_artifact positional deep gate PASS",
-   "wave": "c-sound-0"
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations",
+   "wave": "c-sound-0",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02",
+   "paradigm": "source-level-rust"
   },
   {
    "artifact_path": "kernel-rust/sound/firewire/dice/dice-teac.c.rs",
@@ -294713,7 +294716,8 @@
   "0343-drivers-gpu-drm-i915-display-intel_display_conversion-genuine-rust.patch",
   "0344-sound-firewire-dice-dice-weiss-genuine-rust.patch",
   "0345-sound-firewire-dice-dice-mytek-genuine-rust.patch",
-  "0346-sound-firewire-dice-dice-presonus-genuine-rust.patch"
+  "0346-sound-firewire-dice-dice-presonus-genuine-rust.patch",
+  "0347-sound-firewire-dice-dice-tcelectronic-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
