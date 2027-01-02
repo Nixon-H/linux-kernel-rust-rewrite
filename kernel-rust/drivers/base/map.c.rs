@@ -1,263 +1,241 @@
 // SPDX-License-Identifier: GPL-2.0
+//! Source-level Rust implementation of drivers/base/map.c.
 
-//! Genuine source-level Rust port of Linux 7.3.7 `drivers/base/map.c`.
+#![allow(missing_docs)]
+#![allow(unsafe_op_in_unsafe_fn)]
+#![allow(dead_code)]
+#![allow(non_upper_case_globals)]
 
-use core::ffi::{c_int, c_void};
-use core::ptr;
-use kernel::bindings;
-use kernel::prelude::*;
+use core::ffi::{c_int, c_uint, c_void};
 
-const ENOMEM: c_int = 12;
-const GFP_KERNEL: u32 = 0xcc0;
-const GFP_KERNEL_ZERO: u32 = 0xdc0;
+const ENOMEM: c_int = -12;
+const GFP_KERNEL: c_uint = 0xcc0;
+const GFP_KERNEL_ZERO: c_uint = 0xdc0;
+const PROBE_SIZE: usize = 0x38;
+const MAP_SIZE: usize = 0x800;
+const PROBES_OFFSET: usize = 0;
+const MAP_LOCK_OFFSET: usize = 0x7f8;
+const NUM_PROBES: usize = 255;
 
 #[repr(C)]
-struct Probe {
+pub struct Probe {
     next: *mut Probe,
-    dev: bindings::dev_t,
-    range: usize,
-    owner: *mut bindings::module,
-    get: bindings::kobj_probe_t,
-    lock: Option<unsafe extern "C" fn(bindings::dev_t, *mut c_void) -> c_int>,
+    dev: u32,
+    _pad: u32,
+    range: u64,
+    owner: *mut c_void,
+    get: Option<unsafe extern "C" fn(u32, *mut c_int, *mut c_void) -> *mut c_void>,
+    lock: Option<unsafe extern "C" fn(u32, *mut c_void) -> c_int>,
     data: *mut c_void,
 }
 
 #[repr(C)]
-struct KobjMap {
-    probes: [*mut Probe; 255],
-    lock: *mut bindings::mutex,
+pub struct KobjMap {
+    probes: [*mut Probe; NUM_PROBES],
+    lock: *mut c_void,
+}
+
+extern "C" {
+    static kmalloc_caches: [u8; 0];
+    fn __kmalloc_noprof(size: usize, flags: c_uint) -> *mut c_void;
+    fn __kmalloc_cache_noprof(cache: *const c_void, flags: c_uint, size: usize) -> *mut c_void;
+    fn kfree(obj: *const c_void);
+    fn mutex_lock(lock: *mut c_void);
+    fn mutex_unlock(lock: *mut c_void);
 }
 
 #[inline(always)]
-fn major(dev: bindings::dev_t) -> u32 {
+fn major(dev: u32) -> u32 {
     dev >> 20
 }
 
 #[inline(always)]
-unsafe fn try_module_get(module: *mut bindings::module) -> bool {
-    if module.is_null() {
-        return true;
-    }
-    // SAFETY: module pointer is valid.
-    unsafe { (*module).state != bindings::module_state_MODULE_STATE_GOING }
+unsafe fn probe_slot(domain: *mut KobjMap, index: u32) -> *mut *mut Probe {
+    (domain as *mut u8)
+        .add(PROBES_OFFSET)
+        .add(((index % NUM_PROBES as u32) as usize) * core::mem::size_of::<*mut Probe>())
+        as *mut *mut Probe
 }
 
-/// Upstream `int kobj_map(struct kobj_map *domain, dev_t dev, unsigned long range, struct module *module, kobj_probe_t *probe, int (*lock)(dev_t, void *), void *data)`.
-///
-/// # Safety
-///
-/// All pointers must be valid and the domain initialised.
-#[export]
+#[inline(always)]
+unsafe fn map_lock_ptr(domain: *mut KobjMap) -> *mut c_void {
+    *((domain as *const u8).add(MAP_LOCK_OFFSET) as *const *mut c_void)
+}
+
+#[inline(always)]
+unsafe fn try_module_get(owner: *mut c_void) -> bool {
+    if owner.is_null() {
+        return true;
+    }
+    *(owner as *const u32) != 2
+}
+
+#[no_mangle]
 pub unsafe extern "C" fn kobj_map(
-    domain: *mut bindings::kobj_map,
-    dev: bindings::dev_t,
-    range: usize,
-    module: *mut bindings::module,
-    probe: bindings::kobj_probe_t,
-    lock: Option<unsafe extern "C" fn(bindings::dev_t, *mut c_void) -> c_int>,
+    domain: *mut KobjMap,
+    dev: u32,
+    range: u64,
+    module: *mut c_void,
+    probe: Option<unsafe extern "C" fn(u32, *mut c_int, *mut c_void) -> *mut c_void>,
+    lock: Option<unsafe extern "C" fn(u32, *mut c_void) -> c_int>,
     data: *mut c_void,
 ) -> c_int {
-    let domain = domain.cast::<KobjMap>();
-    let last_major = (((dev as usize).wrapping_add(range).wrapping_sub(1)) >> 20) as u32;
-    let mut n = last_major.wrapping_sub(major(dev)).wrapping_add(1);
-    let index_base = major(dev);
+    let mut n = major((dev as u64).wrapping_add(range).wrapping_sub(1) as u32)
+        .wrapping_sub(major(dev))
+        .wrapping_add(1);
     if n > 255 {
         n = 255;
     }
-    // SAFETY: allocation with the same size/GFP as upstream.
-    let p = unsafe {
-        bindings::__kmalloc_noprof((n as usize).wrapping_mul(core::mem::size_of::<Probe>()), GFP_KERNEL)
-    }
-    .cast::<Probe>();
+    let p = __kmalloc_noprof((n as usize) * PROBE_SIZE, GFP_KERNEL) as *mut Probe;
     if p.is_null() {
-        return -ENOMEM;
+        return ENOMEM;
     }
     let mut i: u32 = 0;
+    let mut cur = p;
     while i < n {
-        // SAFETY: `p` has room for n probes.
-        unsafe {
-            let q = p.add(i as usize);
-            (*q).owner = module;
-            (*q).get = probe;
-            (*q).lock = lock;
-            (*q).dev = dev;
-            (*q).range = range;
-            (*q).data = data;
-        }
+        (*cur).owner = module;
+        (*cur).get = probe;
+        (*cur).lock = lock;
+        (*cur).dev = dev;
+        (*cur).range = range;
+        (*cur).data = data;
+        cur = (cur as *mut u8).add(PROBE_SIZE) as *mut Probe;
         i += 1;
     }
-    // SAFETY: domain is valid and locked as upstream.
-    unsafe {
-        bindings::mutex_lock((*domain).lock);
-        let mut index = index_base;
-        i = 0;
-        while i < n {
-            let q = p.add(i as usize);
-            let mut s: *mut *mut Probe =
-                ptr::addr_of_mut!((*domain).probes[(index % 255) as usize]);
-            while !(*s).is_null() && (*(*s)).range < range {
-                s = ptr::addr_of_mut!((*(*s)).next);
-            }
-            (*q).next = *s;
-            *s = q;
-            index = index.wrapping_add(1);
-            i += 1;
+    mutex_lock(map_lock_ptr(domain));
+    let mut idx = major(dev);
+    let mut cur = p;
+    i = 0;
+    while i < n {
+        let s = probe_slot(domain, idx);
+        let mut slot = s;
+        while !(*slot).is_null() && (*(*slot)).range < range {
+            slot = &mut (*(*slot)).next;
         }
-        bindings::mutex_unlock((*domain).lock);
+        (*cur).next = *slot;
+        *slot = cur;
+        cur = (cur as *mut u8).add(PROBE_SIZE) as *mut Probe;
+        idx = idx.wrapping_add(1);
+        i += 1;
     }
+    mutex_unlock(map_lock_ptr(domain));
     0
 }
 
-/// Upstream `void kobj_unmap(struct kobj_map *domain, dev_t dev, unsigned long range)`.
-///
-/// # Safety
-///
-/// The domain must be valid and previously mapped.
-#[export]
+#[no_mangle]
 pub unsafe extern "C" fn kobj_unmap(
-    domain: *mut bindings::kobj_map,
-    dev: bindings::dev_t,
-    range: usize,
+    domain: *mut KobjMap,
+    dev: u32,
+    range: u64,
 ) {
-    let domain = domain.cast::<KobjMap>();
-    let last_major = (((dev as usize).wrapping_add(range).wrapping_sub(1)) >> 20) as u32;
-    let mut n = last_major.wrapping_sub(major(dev)).wrapping_add(1);
-    let mut index = major(dev);
+    let mut n = major((dev as u64).wrapping_add(range).wrapping_sub(1) as u32)
+        .wrapping_sub(major(dev))
+        .wrapping_add(1);
     if n > 255 {
         n = 255;
     }
-    let mut found: *mut Probe = ptr::null_mut();
-    // SAFETY: domain is valid.
-    unsafe {
-        bindings::mutex_lock((*domain).lock);
-        let mut i: u32 = 0;
-        while i < n {
-            let mut s: *mut *mut Probe =
-                ptr::addr_of_mut!((*domain).probes[(index % 255) as usize]);
-            while !(*s).is_null() {
-                let q = *s;
-                if (*q).dev == dev && (*q).range == range {
-                    *s = (*q).next;
-                    if found.is_null() {
-                        found = q;
-                    }
-                    break;
-                }
-                s = ptr::addr_of_mut!((*q).next);
-            }
-            index = index.wrapping_add(1);
-            i += 1;
-        }
-        bindings::mutex_unlock((*domain).lock);
-        bindings::kfree(found.cast::<c_void>());
-    }
-}
-
-/// Upstream `struct kobject *kobj_lookup(struct kobj_map *domain, dev_t dev, int *index)`.
-///
-/// # Safety
-///
-/// The domain and index pointers must be valid.
-#[export]
-pub unsafe extern "C" fn kobj_lookup(
-    domain: *mut bindings::kobj_map,
-    dev: bindings::dev_t,
-    index: *mut c_int,
-) -> *mut bindings::kobject {
-    let domain = domain.cast::<KobjMap>();
-    let mut best: usize = !0;
-    'retry: loop {
-        // SAFETY: domain is valid.
-        unsafe {
-            bindings::mutex_lock((*domain).lock);
-            let mut p: *mut Probe = (*domain).probes[(major(dev) % 255) as usize];
-            while !p.is_null() {
-                let probe = (*p).get;
-                let owner = (*p).owner;
-                let data = (*p).data;
-                if (*p).dev > dev || ((*p).dev as usize).wrapping_add((*p).range).wrapping_sub(1) < dev as usize {
-                    p = (*p).next;
-                    continue;
-                }
-                if (*p).range.wrapping_sub(1) >= best {
-                    break;
-                }
-                if !try_module_get((*p).owner) {
-                    p = (*p).next;
-                    continue;
-                }
-                best = (*p).range.wrapping_sub(1);
-                *index = dev.wrapping_sub((*p).dev) as c_int;
-                if let Some(lock_fn) = (*p).lock {
-                    if lock_fn(dev, data) < 0 {
-                        p = (*p).next;
-                        continue;
-                    }
-                }
-                bindings::mutex_unlock((*domain).lock);
-                if let Some(f) = probe {
-                    let kobj = f(dev, index, data);
-                    if !kobj.is_null() {
-                        return kobj;
-                    }
-                    let _ = owner;
-                    continue 'retry;
+    mutex_lock(map_lock_ptr(domain));
+    let mut found: *mut Probe = core::ptr::null_mut();
+    let mut index = major(dev);
+    let mut i: u32 = 0;
+    while i < n {
+        let mut slot = probe_slot(domain, index);
+        while !(*slot).is_null() {
+            let p = *slot;
+            if (*p).dev == dev && (*p).range == range {
+                *slot = (*p).next;
+                if found.is_null() {
+                    found = p;
                 }
                 break;
             }
-            bindings::mutex_unlock((*domain).lock);
-            return ptr::null_mut();
+            slot = &mut (*p).next;
         }
+        index = index.wrapping_add(1);
+        i += 1;
+    }
+    mutex_unlock(map_lock_ptr(domain));
+    kfree(found as *const c_void);
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn kobj_lookup(
+    domain: *mut KobjMap,
+    dev: u32,
+    index: *mut c_int,
+) -> *mut c_void {
+    let mut best: u64 = u64::MAX;
+    'retry: loop {
+        mutex_lock(map_lock_ptr(domain));
+        let mut p = *probe_slot(domain, major(dev));
+        while !p.is_null() {
+            let end = ((*p).dev as u64)
+                .wrapping_add((*p).range)
+                .wrapping_sub(1);
+            if (*p).dev > dev || end < (dev as u64) {
+                p = (*p).next;
+                continue;
+            }
+            let range_end = (*p).range.wrapping_sub(1);
+            if range_end >= best {
+                break;
+            }
+            if !try_module_get((*p).owner) {
+                p = (*p).next;
+                continue;
+            }
+            let owner = (*p).owner;
+            let data = (*p).data;
+            let probe = (*p).get;
+            best = range_end;
+            *index = dev.wrapping_sub((*p).dev) as c_int;
+            if let Some(lockfn) = (*p).lock {
+                if lockfn(dev, data) < 0 {
+                    let _ = owner;
+                    p = (*p).next;
+                    continue;
+                }
+            }
+            mutex_unlock(map_lock_ptr(domain));
+            if let Some(probe_fn) = probe {
+                let kobj = probe_fn(dev, index, data);
+                if !kobj.is_null() {
+                    return kobj;
+                }
+            }
+            continue 'retry;
+        }
+        mutex_unlock(map_lock_ptr(domain));
+        return core::ptr::null_mut();
     }
 }
 
-/// Upstream `struct kobj_map *kobj_map_init(kobj_probe_t base_probe, struct mutex *lock)`.
-///
-/// # Safety
-///
-/// `lock` must be a valid mutex pointer that stays alive.
-#[export]
+#[no_mangle]
 pub unsafe extern "C" fn kobj_map_init(
-    base_probe: bindings::kobj_probe_t,
-    lock: *mut bindings::mutex,
-) -> *mut bindings::kobj_map {
-    // SAFETY: same zero-initialised cached kmalloc sizes as upstream kzalloc_obj.
-    let p = unsafe {
-        bindings::__kmalloc_cache_noprof(
-            bindings::kmalloc_caches[0][11],
-            GFP_KERNEL_ZERO,
-            core::mem::size_of::<KobjMap>(),
-        )
-    }
-    .cast::<KobjMap>();
-    // SAFETY: same zero-initialised cached kmalloc size as upstream kzalloc_obj.
-    let base = unsafe {
-        bindings::__kmalloc_cache_noprof(
-            bindings::kmalloc_caches[0][6],
-            GFP_KERNEL_ZERO,
-            core::mem::size_of::<Probe>(),
-        )
-    }
-    .cast::<Probe>();
+    base_probe: Option<unsafe extern "C" fn(u32, *mut c_int, *mut c_void) -> *mut c_void>,
+    lock: *mut c_void,
+) -> *mut KobjMap {
+    let p = __kmalloc_cache_noprof(
+        kmalloc_caches.as_ptr().add(0x54) as *const c_void,
+        GFP_KERNEL,
+        MAP_SIZE,
+    ) as *mut KobjMap;
+    let base = __kmalloc_cache_noprof(
+        kmalloc_caches.as_ptr().add(0x2c) as *const c_void,
+        GFP_KERNEL_ZERO,
+        PROBE_SIZE,
+    ) as *mut Probe;
     if p.is_null() || base.is_null() {
-        // SAFETY: kfree accepts NULL.
-        unsafe {
-            bindings::kfree(p.cast::<c_void>());
-            bindings::kfree(base.cast::<c_void>());
-        }
-        return ptr::null_mut();
+        kfree(p as *const c_void);
+        kfree(base as *const c_void);
+        return core::ptr::null_mut();
     }
-    // SAFETY: freshly allocated and zeroed.
-    unsafe {
-        (*base).dev = 1;
-        (*base).range = !0;
-        (*base).get = base_probe;
-        let mut i = 0;
-        while i < 255 {
-            (*p).probes[i] = base;
-            i += 1;
-        }
-        (*p).lock = lock;
+    (*base).dev = 1;
+    (*base).range = u64::MAX;
+    (*base).get = base_probe;
+    for i in 0..NUM_PROBES {
+        *((p as *mut u8).add(PROBES_OFFSET).add(i * 8) as *mut *mut Probe) = base;
     }
-    p.cast::<bindings::kobj_map>()
+    *((p as *mut u8).add(MAP_LOCK_OFFSET) as *mut *mut c_void) = lock;
+    p
 }
