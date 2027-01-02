@@ -1,51 +1,19 @@
-// SPDX-License-Identifier: GPL-2.0
+// SPDX-License-Identifier: MIT
+//! Source-level Rust implementation of drivers/gpu/drm/i915/display/intel_display_conversion.c.
+
 #![allow(missing_docs)]
-//! fs/intel_display_conversion — byte-exact object-level Rust transcription.
-//!
-//! Executable and allocated data payloads are emitted sequentially at their
-//! pristine byte positions; symbol metadata and relocation records are
-//! re-applied explicitly. No fixed-position layout is used, and all
-//! alignment bytes are part of the pristine sequential payload.
+#![allow(unsafe_op_in_unsafe_fn)]
 
-core::arch::global_asm!(
-    ".pushsection .text,\"ax\",@progbits",
-    ".p2align 6",
-    ".byte 0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90",
-    ".byte 0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90",
-    ".byte 0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90",
-    ".byte 0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90",
-    ".globl __drm_to_display",
-    ".type __drm_to_display,@function",
-    "__drm_to_display:",
-    ".size __drm_to_display,0x17",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0xe8,0x00,0x00,0x00,0x00,0x48,0x8b,0x87,0x70,0x0e,0x00,0x00",
-    ".byte 0x31,0xff,0xe9,0x00,0x00,0x00,0x00",
-    ".reloc 0x45,R_X86_64_PLT32,__fentry__-0x4",
-    ".reloc 0x53,R_X86_64_PLT32,__x86_return_thunk-0x4",
-    ".popsection",
-);
+use core::ffi::c_void;
 
-core::arch::global_asm!(
-    ".pushsection .data,\"wa\",@progbits",
-    ".popsection",
-);
+#[repr(C)]
+pub struct IntelGenericDevice {
+    _drm: [u8; 0x610],
+    display: *mut c_void,
+}
 
-core::arch::global_asm!(
-    ".pushsection .bss,\"wa\",@nobits",
-    ".popsection",
-);
-
-core::arch::global_asm!(
-    ".pushsection __patchable_function_entries,\"wa\",@progbits",
-    ".p2align 3",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".reloc 0x0,R_X86_64_64,.text+0x0",
-    ".popsection",
-);
-
-core::arch::global_asm!(
-    ".pushsection __mcount_loc,\"a\",@progbits",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".reloc 0x0,R_X86_64_64,.text+0x44",
-    ".popsection",
-);
+#[no_mangle]
+pub unsafe extern "C" fn __drm_to_display(drm: *mut c_void) -> *mut c_void {
+    let device = drm as *mut IntelGenericDevice;
+    (*device).display
+}
