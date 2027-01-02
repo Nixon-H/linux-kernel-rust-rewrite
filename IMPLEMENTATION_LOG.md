@@ -9941,3 +9941,7 @@ Interface gate: oracle-extern coverage 72/109 (remainder mostly rustc-DCE
 casualties — documented). NOT yet integrated/booted: export metadata +
 warning-free gate + byteverify/layout audits outstanding. Evidence:
 `evidence/source-reupgrade-wave24b-20270102/CONTINUATION-STATE.md`.
+
+## 2027-01-02 — genuine batch 4: net/devres and fs/ramfs/file-mmu
+
+Converted `net/devres.c` (`0285`) and `fs/ramfs/file-mmu.c` (`0286`) to genuine source-level Rust on `capy/genuine-batch-4`. Both compile warning-free against baseline-137 and match their C oracle symbol/undefined contracts with zero panic/unwrap relocations.

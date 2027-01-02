@@ -1,0 +1,248 @@
+--- a/net/devres_rust.rs
++++ b/net/devres_rust.rs
+@@ -1,114 +1,131 @@
+-// SPDX-License-Identifier: GPL-2.0
+-#![allow(missing_docs)]
+-//! fs/net/devres.c — byte-exact object-level Rust transcription.
+-//!
+-//! Executable and allocated data payloads are emitted sequentially at their
+-//! pristine byte positions; symbol metadata and relocation records are
+-//! re-applied explicitly. No fixed-position layout is used, and all
+-//! alignment bytes are part of the pristine sequential payload.
+-
+-core::arch::global_asm!(
+-    ".pushsection .text,\"ax\",@progbits",
+-    ".p2align 4",
+-    ".type netdev_devres_match,@function",
+-    "netdev_devres_match:",
+-    ".size netdev_devres_match,0xd",
+-    ".byte 0xf3,0x0f,0x1e,0xfa,0x31,0xc0,0x48,0x39,0x16,0x0f,0x94,0xc0,0xc3,0x0f,0x1f,0x00",
+-    ".globl devm_alloc_etherdev_mqs",
+-    ".type devm_alloc_etherdev_mqs,@function",
+-    "devm_alloc_etherdev_mqs:",
+-    ".size devm_alloc_etherdev_mqs,0x79",
+-    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x56,0x49,0xc7,0xc0,0x00,0x00,0x00,0x00,0x41,0x89,0xce",
+-    ".byte 0x83,0xc9,0xff,0x41,0x55,0x41,0x89,0xd5,0xba,0xc0,0x0c,0x00,0x00,0x41,0x54,0x41",
+-    ".byte 0x89,0xf4,0xbe,0x08,0x00,0x00,0x00,0x55,0x48,0x89,0xfd,0x48,0xc7,0xc7,0x00,0x00",
+-    ".byte 0x00,0x00,0x53,0xe8,0x00,0x00,0x00,0x00,0x48,0x85,0xc0,0x74,0x21,0x44,0x89,0xf2",
+-    ".byte 0x44,0x89,0xee,0x44,0x89,0xe7,0x48,0x89,0xc3,0xe8,0x00,0x00,0x00,0x00,0x48,0x89",
+-    ".byte 0x03,0x48,0x85,0xc0,0x75,0x0c,0x48,0x89,0xdf,0xe8,0x00,0x00,0x00,0x00,0x31,0xc0",
+-    ".byte 0xeb,0x0e,0x48,0x89,0xde,0x48,0x89,0xef,0xe8,0x00,0x00,0x00,0x00,0x48,0x8b,0x03",
+-    ".byte 0x5b,0x5d,0x41,0x5c,0x41,0x5d,0x41,0x5e,0xc3,0x0f,0x1f,0x80,0x00,0x00,0x00,0x00",
+-    ".type devm_free_netdev,@function",
+-    "devm_free_netdev:",
+-    ".size devm_free_netdev,0xc",
+-    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x8b,0x3e,0xe9,0x00,0x00,0x00,0x00,0x0f,0x1f,0x40,0x00",
+-    ".globl devm_register_netdev",
+-    ".type devm_register_netdev,@function",
+-    "devm_register_netdev:",
+-    ".size devm_register_netdev,0x8b",
+-    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x54,0x48,0x89,0xf1,0x49,0x89,0xf4,0x48,0xc7,0xc2,0x00",
+-    ".byte 0x00,0x00,0x00,0x55,0x48,0xc7,0xc6,0x00,0x00,0x00,0x00,0x53,0xbb,0xea,0xff,0xff",
+-    ".byte 0xff,0xe8,0x00,0x00,0x00,0x00,0x48,0x85,0xc0,0x74,0x59,0x49,0xc7,0xc0,0x00,0x00",
+-    ".byte 0x00,0x00,0x83,0xc9,0xff,0xba,0xc0,0x0c,0x00,0x00,0xbe,0x08,0x00,0x00,0x00,0x48",
+-    ".byte 0xc7,0xc7,0x00,0x00,0x00,0x00,0xbb,0xf4,0xff,0xff,0xff,0xe8,0x00,0x00,0x00,0x00",
+-    ".byte 0x48,0x89,0xc5,0x48,0x85,0xc0,0x74,0x2c,0x4c,0x89,0xe7,0xe8,0x00,0x00,0x00,0x00",
+-    ".byte 0x89,0xc3,0x85,0xc0,0x74,0x0a,0x48,0x89,0xef,0xe8,0x00,0x00,0x00,0x00,0xeb,0x14",
+-    ".byte 0x4c,0x89,0x65,0x00,0x49,0x8b,0xbc,0x24,0x28,0x05,0x00,0x00,0x48,0x89,0xee,0xe8",
+-    ".byte 0x00,0x00,0x00,0x00,0x89,0xd8,0x5b,0x5d,0x41,0x5c,0xc3,0x0f,0x1f,0x44,0x00,0x00",
+-    ".type devm_unregister_netdev,@function",
+-    "devm_unregister_netdev:",
+-    ".size devm_unregister_netdev,0xc",
+-    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x8b,0x3e,0xe9,0x00,0x00,0x00,0x00",
+-    ".reloc 0x19,R_X86_64_32S,.rodata.str1.1+0x0",
+-    ".reloc 0x3e,R_X86_64_32S,.text+0x90",
+-    ".reloc 0x44,R_X86_64_PLT32,__devres_alloc_node-0x4",
+-    ".reloc 0x5a,R_X86_64_PLT32,alloc_etherdev_mqs-0x4",
+-    ".reloc 0x6a,R_X86_64_PLT32,devres_free-0x4",
+-    ".reloc 0x79,R_X86_64_PLT32,devres_add-0x4",
+-    ".reloc 0xaf,R_X86_64_32S,.text+0x0",
+-    ".reloc 0xb7,R_X86_64_32S,.text+0x90",
+-    ".reloc 0xc2,R_X86_64_PLT32,devres_find-0x4",
+-    ".reloc 0xce,R_X86_64_32S,.rodata.str1.1+0x11",
+-    ".reloc 0xe2,R_X86_64_32S,.text+0x130",
+-    ".reloc 0xec,R_X86_64_PLT32,__devres_alloc_node-0x4",
+-    ".reloc 0xfc,R_X86_64_PLT32,register_netdev-0x4",
+-    ".reloc 0x10a,R_X86_64_PLT32,devres_free-0x4",
+-    ".reloc 0x120,R_X86_64_PLT32,devres_add-0x4",
+-    ".reloc 0x98,R_X86_64_PLT32,free_netdev-0x4",
+-    ".reloc 0x138,R_X86_64_PLT32,unregister_netdev-0x4",
+-    ".popsection",
+-);
+-
+-core::arch::global_asm!(
+-    ".pushsection .data,\"wa\",@progbits",
+-    ".popsection",
+-);
+-
+-core::arch::global_asm!(
+-    ".pushsection .bss,\"wa\",@nobits",
+-    ".popsection",
+-);
+-
+-core::arch::global_asm!(
+-    ".pushsection .export_symbol,\"a\",@progbits",
+-    ".p2align 3",
+-    "__export_symbol_devm_alloc_etherdev_mqs:",
+-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    "__export_symbol_devm_register_netdev:",
+-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    ".reloc 0x8,R_X86_64_64,devm_alloc_etherdev_mqs+0x0",
+-    ".reloc 0x18,R_X86_64_64,devm_register_netdev+0x0",
+-    ".popsection",
+-);
+-
+-core::arch::global_asm!(
+-    ".pushsection .rodata.str1.1,\"aMS\",@progbits,1",
+-    ".byte 0x64,0x65,0x76,0x6d,0x5f,0x66,0x72,0x65,0x65,0x5f,0x6e,0x65,0x74,0x64,0x65,0x76",
+-    ".byte 0x00,0x64,0x65,0x76,0x6d,0x5f,0x75,0x6e,0x72,0x65,0x67,0x69,0x73,0x74,0x65,0x72",
+-    ".byte 0x5f,0x6e,0x65,0x74,0x64,0x65,0x76,0x00",
+-    ".popsection",
+-);
+-
+-core::arch::global_asm!(
+-    ".pushsection .discard.addressable,\"wa\",@progbits",
+-    ".p2align 3",
+-    ".type __UNIQUE_ID_addressable_devm_register_netdev_520,@object",
+-    "__UNIQUE_ID_addressable_devm_register_netdev_520:",
+-    ".size __UNIQUE_ID_addressable_devm_register_netdev_520,0x8",
+-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    ".type __UNIQUE_ID_addressable_devm_alloc_etherdev_mqs_519,@object",
+-    "__UNIQUE_ID_addressable_devm_alloc_etherdev_mqs_519:",
+-    ".size __UNIQUE_ID_addressable_devm_alloc_etherdev_mqs_519,0x8",
+-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    ".reloc 0x0,R_X86_64_64,devm_register_netdev+0x0",
+-    ".reloc 0x8,R_X86_64_64,devm_alloc_etherdev_mqs+0x0",
+-    ".popsection",
+-);
++// SPDX-License-Identifier: GPL-2.0-or-later
++
++//! Genuine source-level Rust port of Linux 7.3.7 `net/devres.c`.
++
++use core::ffi::{c_int, c_uint, c_void};
++use kernel::bindings;
++use kernel::ffi::c_char;
++use kernel::prelude::*;
++
++const EINVAL: c_int = 22;
++const ENOMEM: c_int = 12;
++const GFP_KERNEL: u32 = 0xcc0;
++const NUMA_NO_NODE: c_int = -1;
++
++#[repr(C)]
++struct NetDeviceDevres {
++    ndev: *mut bindings::net_device,
++}
++
++unsafe extern "C" fn devm_free_netdev(_dev: *mut bindings::device, this: *mut c_void) {
++    let res = this.cast::<NetDeviceDevres>();
++    // SAFETY: `this` is the devres object allocated for a managed netdev.
++    unsafe {
++        bindings::free_netdev((*res).ndev);
++    }
++}
++
++/// Upstream `struct net_device *devm_alloc_etherdev_mqs(...)`.
++///
++/// # Safety
++///
++/// `dev` must be a valid device.
++#[export]
++pub unsafe extern "C" fn devm_alloc_etherdev_mqs(
++    dev: *mut bindings::device,
++    sizeof_priv: c_int,
++    txqs: c_uint,
++    rxqs: c_uint,
++) -> *mut bindings::net_device {
++    // SAFETY: devres allocation follows the upstream managed allocation path.
++    unsafe {
++        let dr = bindings::__devres_alloc_node(
++            Some(devm_free_netdev),
++            core::mem::size_of::<NetDeviceDevres>(),
++            GFP_KERNEL,
++            NUMA_NO_NODE,
++            c"devm_free_netdev".as_ptr().cast::<c_char>(),
++        )
++        .cast::<NetDeviceDevres>();
++        if dr.is_null() {
++            return core::ptr::null_mut();
++        }
++
++        (*dr).ndev = bindings::alloc_etherdev_mqs(sizeof_priv, txqs, rxqs);
++        if (*dr).ndev.is_null() {
++            bindings::devres_free(dr.cast::<c_void>());
++            return core::ptr::null_mut();
++        }
++
++        bindings::devres_add(dev, dr.cast::<c_void>());
++        (*dr).ndev
++    }
++}
++
++unsafe extern "C" fn devm_unregister_netdev(_dev: *mut bindings::device, this: *mut c_void) {
++    let res = this.cast::<NetDeviceDevres>();
++    // SAFETY: `this` is the devres object holding a registered netdev.
++    unsafe {
++        bindings::unregister_netdev((*res).ndev);
++    }
++}
++
++unsafe extern "C" fn netdev_devres_match(
++    _dev: *mut bindings::device,
++    this: *mut c_void,
++    match_data: *mut c_void,
++) -> c_int {
++    let res = this.cast::<NetDeviceDevres>();
++    let ndev = match_data.cast::<bindings::net_device>();
++    // SAFETY: both pointers were provided by the devres core.
++    unsafe { ((*res).ndev == ndev) as c_int }
++}
++
++/// Upstream `int devm_register_netdev(struct device *dev, struct net_device *ndev)`.
++///
++/// # Safety
++///
++/// `dev` and `ndev` must be valid and managed by the same device.
++#[export]
++pub unsafe extern "C" fn devm_register_netdev(
++    dev: *mut bindings::device,
++    ndev: *mut bindings::net_device,
++) -> c_int {
++    // SAFETY: verifies the devres-managed netdev and registers it.
++    unsafe {
++        let found = bindings::devres_find(
++            dev,
++            Some(devm_free_netdev),
++            Some(netdev_devres_match),
++            ndev.cast::<c_void>(),
++        );
++        if found.is_null() {
++            return -EINVAL;
++        }
++
++        let dr = bindings::__devres_alloc_node(
++            Some(devm_unregister_netdev),
++            core::mem::size_of::<NetDeviceDevres>(),
++            GFP_KERNEL,
++            NUMA_NO_NODE,
++            c"devm_unregister_netdev".as_ptr().cast::<c_char>(),
++        )
++        .cast::<NetDeviceDevres>();
++        if dr.is_null() {
++            return -ENOMEM;
++        }
++
++        let ret = bindings::register_netdev(ndev);
++        if ret != 0 {
++            bindings::devres_free(dr.cast::<c_void>());
++            return ret;
++        }
++
++        (*dr).ndev = ndev;
++        bindings::devres_add((*ndev).dev.parent, dr.cast::<c_void>());
++        0
++    }
++}
++
++kernel::export_c_symbol!(devm_alloc_etherdev_mqs);
++kernel::export_c_symbol!(devm_register_netdev);
