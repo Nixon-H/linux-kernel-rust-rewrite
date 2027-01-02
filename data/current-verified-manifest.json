@@ -7386,11 +7386,11 @@
    "integrated_path": "net/ipv6/exthdrs_core_rust.rs",
    "kind": "c_source",
    "paradigm": "source-level-rust",
-   "sha256": "dca94ae3fd2c420d7f25dbffb4baea06888c55eb6471c1a4b673ce0d17216059",
+   "sha256": "9ab4d981d1271939e50de693a46c407e69b92392c94a2d9ee0ac932d771932dc",
    "source_path": "net/ipv6/exthdrs_core.c",
    "tier": "source-level-genuine",
-   "tier_upgrade_date": "2026-12-28",
-   "verification": "compile_genuine_port CLEAN + oracle_interface_diff MATCH + independent re-verification + integrated-boot KUnit PASS"
+   "tier_upgrade_date": "2027-01-02",
+   "verification": "source-level Rust port; extended CONFIG_NET/INET/IPV6 oracle parity; warning-free kbuild compile; oracle undefined-symbol and export/addressable metadata parity; zero panic/unwrap relocations"
   },
   {
    "artifact_path": "kernel-rust/net/netlink/policy.c.rs",
@@ -295777,7 +295777,8 @@
   "0455-crypto-crypto-null-genuine-rust.patch",
   "0457-drivers-rtc-lib-genuine-rust.patch",
   "0456-drivers-tty-tty-baudrate-genuine-rust.patch",
-  "0458-drivers-tty-vt-ucs-genuine-rust.patch"
+  "0458-drivers-tty-vt-ucs-genuine-rust.patch",
+  "0459-net-ipv6-exthdrs-core-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
