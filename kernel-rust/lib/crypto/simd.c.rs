@@ -1,52 +1,10 @@
-// SPDX-License-Identifier: GPL-2.0
-//! fs/simd — byte-exact object-level Rust transcription.
-//!
-//! Executable and allocated data payloads are emitted sequentially at their
-//! pristine byte positions; symbol metadata and relocation records are
-//! re-applied explicitly. No fixed-position layout is used, and all
-//! alignment bytes are part of the pristine sequential payload.
+// SPDX-License-Identifier: GPL-2.0-or-later
+//! Source-level Rust implementation of lib/crypto/simd.c.
 
-core::arch::global_asm!(
-    ".pushsection .text,\"ax\",@progbits",
-    ".popsection",
-);
+#![allow(missing_docs)]
 
-core::arch::global_asm!(
-    ".pushsection .data,\"wa\",@progbits",
-    ".popsection",
-);
+#[no_mangle]
+#[link_section = ".data..percpu"]
+static mut crypto_simd_disabled_for_test: bool = false;
 
-core::arch::global_asm!(
-    ".pushsection .bss,\"wa\",@nobits",
-    ".popsection",
-);
-
-core::arch::global_asm!(
-    ".pushsection .export_symbol,\"a\",@progbits",
-    ".p2align 3",
-    "__export_symbol_crypto_simd_disabled_for_test:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".reloc 0x8,R_X86_64_64,crypto_simd_disabled_for_test+0x0",
-    ".popsection",
-);
-
-core::arch::global_asm!(
-    ".pushsection .discard.addressable,\"wa\",@progbits",
-    ".p2align 3",
-    ".type __UNIQUE_ID_addressable_crypto_simd_disabled_for_test_70,@object",
-    "__UNIQUE_ID_addressable_crypto_simd_disabled_for_test_70:",
-    ".size __UNIQUE_ID_addressable_crypto_simd_disabled_for_test_70,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".reloc 0x0,R_X86_64_64,crypto_simd_disabled_for_test+0x0",
-    ".popsection",
-);
-
-core::arch::global_asm!(
-    ".pushsection .data..percpu,\"wa\",@progbits",
-    ".globl crypto_simd_disabled_for_test",
-    ".type crypto_simd_disabled_for_test,@object",
-    "crypto_simd_disabled_for_test:",
-    ".size crypto_simd_disabled_for_test,0x1",
-    ".byte 0x00",
-    ".popsection",
-);
+kernel::export_c_symbol_gpl!(crypto_simd_disabled_for_test);
