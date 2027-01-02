@@ -9882,3 +9882,7 @@ Full compact evidence is in `evidence/source-reupgrade-wave23a-20270101/`.
 ## 2027-01-02 — vivaldi-fmap transcription converted to genuine Rust
 
 `drivers/input/vivaldi-fmap.c` (one of the integrated byte-exact object transcriptions) was replaced by a source-level Rust implementation in `kernel-rust/drivers/input/vivaldi-fmap.c.rs` and integration patch `0266-vivaldi-fmap-genuine-rust.patch`. It uses the generated `vivaldi_data` binding (header added to `rust/bindings/bindings_helper.h`), preserves the `sysfs_emit_at` formatting logic and `CONFIG_SYSFS=n` zero-return branch. Reconstructed migration tree compiled the unit warning-free; exported symbol set and active-config disassembly match the C oracle exactly (`endbr64; xor eax,eax; ret`), with zero undefined symbols and zero panic references. Evidence: `evidence/vivaldi-fmap-genuine-20270102/`.
+
+## 2027-01-02 — drivers/base/init.c transcription converted to genuine Rust
+
+Replaced the object transcription with a source-level `driver_init()` implementation (`kernel-rust/drivers/base/init.c.rs`, patch `0267-driver-init-genuine-rust.patch`). Warning-free kbuild compile; exported symbol and undefined-symbol set identical to the C oracle; zero panic references. Evidence: `evidence/driver-init-genuine-20270102/`.
