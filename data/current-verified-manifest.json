@@ -68311,14 +68311,17 @@
   },
   {
    "artifact_path": "kernel-rust/drivers/gpu/drm/i915/i915_mmio_range.c.rs",
-   "integrated_path": null,
+   "integrated_path": "drivers/gpu/drm/i915/i915_mmio_range_rust.rs",
    "kind": "bulk-transcription",
    "reference_obj": "drivers/gpu/drm/i915/i915_mmio_range.o",
    "reference_obj_sha256": "11563044568d4aa86b1350b43cf6b1ba4d57d4d4af81837c001c4a59d16475fb",
-   "sha256": "5a81244568ea243750b190db8916a30e4f38c93312b12ca97e6800b918658e7a",
+   "sha256": "901288b43ca0368b195514b27967edf123f8279f3933bea59c2f5d5cc6b7f7b6",
    "source_path": "drivers/gpu/drm/i915/i915_mmio_range.c",
-   "verification": "verify_artifact positional deep gate PASS",
-   "wave": "c-drivers-gpu-8"
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations",
+   "wave": "c-drivers-gpu-8",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02",
+   "paradigm": "source-level-rust"
   },
   {
    "artifact_path": "kernel-rust/drivers/gpu/drm/i915/i915_module.c.rs",
@@ -294557,7 +294560,8 @@
   "0305-drivers-firmware-efi-libstub-skip-spaces-genuine-rust.patch",
   "0304-drivers-clk-mxs-clk-genuine-rust.patch",
   "0306-drivers-misc-lkdtm-rodata-genuine-rust.patch",
-  "0307-security-integrity-evm-posix-acl-genuine-rust.patch"
+  "0307-security-integrity-evm-posix-acl-genuine-rust.patch",
+  "0308-drivers-gpu-drm-i915-mmio-range-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",

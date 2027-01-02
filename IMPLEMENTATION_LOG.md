@@ -10031,3 +10031,7 @@ Replaced the object transcription with a source-level implementation (`kernel-ru
 ## 2027-01-02 — security/integrity/evm/evm_posix_acl.c converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/security/integrity/evm/evm_posix_acl.c.rs`, patch `0307-security-integrity-evm-posix-acl-genuine-rust.patch`). Warning-free compile; undefined symbols match the C oracle; zero panic/unwrap relocations. Evidence: `evidence/security-integrity-evm-posix-acl-genuine-20270102/`.
+
+## 2027-01-02 — drivers/gpu/drm/i915/i915_mmio_range.c converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation (`kernel-rust/drivers/gpu/drm/i915/i915_mmio_range.c.rs`, patch `0308-drivers-gpu-drm-i915-mmio-range-genuine-rust.patch`). Warning-free compile; zero panic/unwrap relocations. Evidence: `evidence/drivers-gpu-drm-i915-mmio-range-genuine-20270102/`.
