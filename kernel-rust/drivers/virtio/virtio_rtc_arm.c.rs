@@ -1,51 +1,21 @@
-// SPDX-License-Identifier: GPL-2.0
+// SPDX-License-Identifier: GPL-2.0-or-later
+//! Source-level Rust implementation of drivers/virtio/virtio_rtc_arm.c.
+
 #![allow(missing_docs)]
-//! fs/virtio_rtc_arm — byte-exact object-level Rust transcription.
-//!
-//! Executable and allocated data payloads are emitted sequentially at their
-//! pristine byte positions; symbol metadata and relocation records are
-//! re-applied explicitly. No fixed-position layout is used, and all
-//! alignment bytes are part of the pristine sequential payload.
+#![allow(improper_ctypes)]
+#![allow(unsafe_op_in_unsafe_fn)]
 
-core::arch::global_asm!(
-    ".pushsection .text,\"ax\",@progbits",
-    ".p2align 6",
-    ".byte 0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90",
-    ".byte 0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90",
-    ".byte 0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90",
-    ".byte 0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90",
-    ".globl viortc_hw_xtstamp_params",
-    ".type viortc_hw_xtstamp_params,@function",
-    "viortc_hw_xtstamp_params:",
-    ".size viortc_hw_xtstamp_params,0x1d",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0xe8,0x00,0x00,0x00,0x00,0xc6,0x07,0x00,0x31,0xc0,0xc7,0x06",
-    ".byte 0x01,0x00,0x00,0x00,0x31,0xf6,0x31,0xff,0xe9,0x00,0x00,0x00,0x00",
-    ".reloc 0x45,R_X86_64_PLT32,__fentry__-0x4",
-    ".reloc 0x59,R_X86_64_PLT32,__x86_return_thunk-0x4",
-    ".popsection",
-);
+use kernel::ffi::c_int;
 
-core::arch::global_asm!(
-    ".pushsection .data,\"wa\",@progbits",
-    ".popsection",
-);
+const VIRTIO_RTC_COUNTER_ARM_VCT: u8 = 0;
+const CSID_ARM_ARCH_COUNTER: c_int = 1;
 
-core::arch::global_asm!(
-    ".pushsection .bss,\"wa\",@nobits",
-    ".popsection",
-);
-
-core::arch::global_asm!(
-    ".pushsection __patchable_function_entries,\"wa\",@progbits",
-    ".p2align 3",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".reloc 0x0,R_X86_64_64,.text+0x0",
-    ".popsection",
-);
-
-core::arch::global_asm!(
-    ".pushsection __mcount_loc,\"a\",@progbits",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".reloc 0x0,R_X86_64_64,.text+0x44",
-    ".popsection",
-);
+#[no_mangle]
+pub unsafe extern "C" fn viortc_hw_xtstamp_params(
+    hw_counter: *mut u8,
+    cs_id: *mut c_int,
+) -> c_int {
+    *hw_counter = VIRTIO_RTC_COUNTER_ARM_VCT;
+    *cs_id = CSID_ARM_ARCH_COUNTER;
+    0
+}
