@@ -130020,14 +130020,17 @@
   },
   {
    "artifact_path": "kernel-rust/drivers/net/phy/linkmode.c.rs",
-   "integrated_path": null,
-   "kind": "bulk-transcription",
+   "integrated_path": "drivers/net/phy/linkmode_rust.rs",
+   "kind": "c_source",
    "reference_obj": "drivers/net/phy/linkmode.o",
    "reference_obj_sha256": "0ba0f6ad7ccca0dac322a30bd368a696a66b76424393cb1396c3c7c3abc73787",
-   "sha256": "d604a245e48949b0b4f58a2f28b5e97457999454fe6eb420f1891de2ec23665e",
+   "sha256": "33b448ba0fe36a19fb4163a336a239e1fe0fb45c76f240a590a0f1295e072774",
    "source_path": "drivers/net/phy/linkmode.c",
-   "verification": "verify_artifact positional deep gate PASS",
-   "wave": "c-drivers-net-10"
+   "verification": "source-level Rust port; extended CONFIG_PHYLIB oracle parity; warning-free kbuild compile; matching symbols, undefineds, bit operations, export/addressable metadata, and relocations; zero panic/unwrap relocations",
+   "wave": "c-drivers-net-10",
+   "paradigm": "source-level-rust",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02"
   },
   {
    "artifact_path": "kernel-rust/drivers/net/phy/lxt.c.rs",
@@ -295809,7 +295812,8 @@
   "0463-net-xfrm-xfrm-hash-genuine-rust.patch",
   "0465-net-ipv4-udp-tunnel-stub-genuine-rust.patch",
   "0466-net-dcb-dcbevent-genuine-rust.patch",
-  "0468-net-ipv4-fou-nl-genuine-rust.patch"
+  "0468-net-ipv4-fou-nl-genuine-rust.patch",
+  "0469-drivers-net-phy-linkmode-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",

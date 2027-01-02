@@ -10674,3 +10674,7 @@ Replaced the transcription with a source-level port preserving protocol validati
 ## 2027-01-02 — net/ipv4/fou_nl.c converted to genuine Rust (extended CONFIG_NET_FOU oracle)
 
 Compiled pristine `net/ipv4/fou_nl.o` with CONFIG_NET_FOU=y and replaced the transcription with source-level Rust policy and generic-netlink ops tables. Warning-free compile; matching rodata values, symbols and relocations. Evidence: `evidence/net-ipv4-fou-nl-genuine-20270102/`.
+
+## 2027-01-02 — drivers/net/phy/linkmode.c converted to genuine Rust (extended CONFIG_PHYLIB oracle)
+
+Compiled pristine `drivers/net/phy/linkmode.o` with CONFIG_PHYLIB=y and replaced the transcription with a source-level port. Warning-free compile; matching bit operations, symbols, metadata, and relocations. Evidence: `evidence/drivers-net-phy-linkmode-genuine-20270102/`.
