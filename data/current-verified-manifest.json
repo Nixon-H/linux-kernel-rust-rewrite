@@ -293414,6 +293414,20 @@
    "tier": "source-level-genuine",
    "tier_upgrade_date": "2027-01-02",
    "paradigm": "source-level-rust"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/net_utils.c.rs",
+   "integrated_path": "lib/net_utils_rust.rs",
+   "kind": "bulk-transcription",
+   "reference_obj": "lib/net_utils.o",
+   "reference_obj_sha256": "7e87fc86f169dd3906174565ece71ca42cbea4188c4a02e723bb1c31de8dcacb",
+   "sha256": "1fbbb7cf035b5761892faf3df1b8f8775f64149cffde70e5c088dcaa160c0b5a",
+   "source_path": "lib/net_utils.c",
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations",
+   "wave": "c-lib",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02",
+   "paradigm": "source-level-rust"
   }
  ],
  "control_files": {
@@ -295128,7 +295142,8 @@
   "0401-sound-soc-intel-common-soc-acpi-intel-mtl-match-genuine-rust.patch",
   "0402-sound-soc-intel-common-soc-acpi-intel-lnl-match-genuine-rust.patch",
   "0403-sound-soc-intel-common-soc-acpi-intel-sdca-quirks-genuine-rust.patch",
-  "0404-sound-soc-intel-common-sof-function-topology-lib-genuine-rust.patch"
+  "0404-sound-soc-intel-common-sof-function-topology-lib-genuine-rust.patch",
+  "0405-lib-net_utils-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",

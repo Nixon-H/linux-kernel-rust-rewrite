@@ -1,61 +1,52 @@
-// SPDX-License-Identifier: GPL-2.0
-//! fs/net_utils — byte-exact object-level Rust transcription.
-//!
-//! Executable and allocated data payloads are emitted sequentially at their
-//! pristine byte positions; symbol metadata and relocation records are
-//! re-applied explicitly. No fixed-position layout is used, and all
-//! alignment bytes are part of the pristine sequential payload.
+// SPDX-License-Identifier: GPL-2.0-only
+//! Source-level Rust implementation of lib/net_utils.c.
 
-core::arch::global_asm!(
-    ".pushsection .text,\"ax\",@progbits",
-    ".p2align 4",
-    ".globl mac_pton",
-    ".type mac_pton,@function",
-    "mac_pton:",
-    ".size mac_pton,0x8f",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x55,0x41,0x54,0x49,0x89,0xf4,0xbe,0x11,0x00,0x00,0x00",
-    ".byte 0x55,0x53,0x48,0x89,0xfb,0xe8,0x00,0x00,0x00,0x00,0x48,0x89,0xc2,0x31,0xc0,0x48",
-    ".byte 0x83,0xfa,0x10,0x76,0x63,0x48,0x8d,0x53,0x0f,0x48,0x89,0xd8,0x0f,0xb6,0x08,0xf6",
-    ".byte 0x81,0x00,0x00,0x00,0x00,0x44,0x74,0x4e,0x0f,0xb6,0x48,0x01,0xf6,0x81,0x00,0x00",
-    ".byte 0x00,0x00,0x44,0x74,0x41,0x48,0x39,0xd0,0x74,0x0c,0x48,0x83,0xc0,0x03,0x80,0x78",
-    ".byte 0xff,0x3a,0x74,0xd8,0xeb,0x30,0x45,0x31,0xed,0x0f,0xb6,0x3b,0x48,0x83,0xc3,0x03",
-    ".byte 0xe8,0x00,0x00,0x00,0x00,0x0f,0xb6,0x7b,0xfe,0x89,0xc5,0xe8,0x00,0x00,0x00,0x00",
-    ".byte 0xc1,0xe5,0x04,0x09,0xc5,0x43,0x88,0x2c,0x2c,0x49,0xff,0xc5,0x49,0x83,0xfd,0x06",
-    ".byte 0x75,0xd7,0xb0,0x01,0xeb,0x02,0x31,0xc0,0x5b,0x5d,0x41,0x5c,0x41,0x5d,0xc3",
-    ".reloc 0x16,R_X86_64_PLT32,strnlen-0x4",
-    ".reloc 0x31,R_X86_64_32S,_ctype+0x0",
-    ".reloc 0x3e,R_X86_64_32S,_ctype+0x0",
-    ".reloc 0x61,R_X86_64_PLT32,hex_to_bin-0x4",
-    ".reloc 0x6c,R_X86_64_PLT32,hex_to_bin-0x4",
-    ".popsection",
-);
+#![allow(missing_docs)]
+#![allow(unsafe_op_in_unsafe_fn)]
 
-core::arch::global_asm!(
-    ".pushsection .data,\"wa\",@progbits",
-    ".popsection",
-);
+use core::ffi::{c_char, c_int};
 
-core::arch::global_asm!(
-    ".pushsection .bss,\"wa\",@nobits",
-    ".popsection",
-);
+const MAC_ADDR_STR_LEN: usize = 17;
+const ETH_ALEN: usize = 6;
 
-core::arch::global_asm!(
-    ".pushsection .export_symbol,\"a\",@progbits",
-    ".p2align 3",
-    "__export_symbol_mac_pton:",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".reloc 0x8,R_X86_64_64,mac_pton+0x0",
-    ".popsection",
-);
+extern "C" {
+    fn strnlen(s: *const c_char, maxlen: usize) -> usize;
+    fn hex_to_bin(ch: c_int) -> c_int;
+    static _ctype: [u8; 0];
+}
 
-core::arch::global_asm!(
-    ".pushsection .discard.addressable,\"wa\",@progbits",
-    ".p2align 3",
-    ".type __UNIQUE_ID_addressable_mac_pton_410,@object",
-    "__UNIQUE_ID_addressable_mac_pton_410:",
-    ".size __UNIQUE_ID_addressable_mac_pton_410,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".reloc 0x0,R_X86_64_64,mac_pton+0x0",
-    ".popsection",
-);
+unsafe fn isxdigit(c: u8) -> bool {
+    let p = _ctype.as_ptr().add(c as usize);
+    (*p & 0x44) != 0
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn mac_pton(s: *const c_char, mac: *mut u8) -> bool {
+    if strnlen(s, MAC_ADDR_STR_LEN) < MAC_ADDR_STR_LEN {
+        return false;
+    }
+    let mut i: usize = 0;
+    while i < ETH_ALEN {
+        let base = i.wrapping_mul(3);
+        let c0 = *s.add(base) as u8;
+        let c1 = *s.add(base.wrapping_add(1)) as u8;
+        if !isxdigit(c0) || !isxdigit(c1) {
+            return false;
+        }
+        if i != ETH_ALEN - 1 && *s.add(base.wrapping_add(2)) as u8 != b':' {
+            return false;
+        }
+        i = i.wrapping_add(1);
+    }
+    i = 0;
+    while i < ETH_ALEN {
+        let base = i.wrapping_mul(3);
+        let hi = hex_to_bin(*s.add(base) as c_int) as u8;
+        let lo = hex_to_bin(*s.add(base.wrapping_add(1)) as c_int) as u8;
+        *mac.add(i) = (hi << 4) | lo;
+        i = i.wrapping_add(1);
+    }
+    true
+}
+
+kernel::export_c_symbol_gpl!(mac_pton);
