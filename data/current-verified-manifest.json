@@ -239272,14 +239272,17 @@
   },
   {
    "artifact_path": "kernel-rust/net/ipv4/xfrm4_state.c.rs",
-   "integrated_path": null,
-   "kind": "bulk-transcription",
+   "integrated_path": "net/ipv4/xfrm4_state_rust.rs",
+   "kind": "c_source",
    "reference_obj": "net/ipv4/xfrm4_state.o",
    "reference_obj_sha256": "9b11191e6f87cb53c139024d9e89e6dfedec54e0098f125fb4befe73b7969c10",
-   "sha256": "cc63a4395d04dd649e0de166ea7474cb61625feafda563536af799a42daf695c",
+   "sha256": "9ffcb976038669cb2c828b928a330f66debeabadfa91cfddb9bab5d071b6bfac",
    "source_path": "net/ipv4/xfrm4_state.c",
-   "verification": "verify_artifact positional deep gate PASS",
-   "wave": "c-net-ipv4-0"
+   "verification": "source-level Rust port; extended CONFIG_XFRM oracle parity; warning-free kbuild compile; exact symbols, section sizes, data bytes, and relocations; zero panic/unwrap relocations",
+   "wave": "c-net-ipv4-0",
+   "paradigm": "source-level-rust",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02"
   },
   {
    "artifact_path": "kernel-rust/net/ipv4/xfrm4_tunnel.c.rs",
@@ -295787,6 +295790,7 @@
   "0459-net-ipv6-exthdrs-core-genuine-rust.patch",
   "0460-net-core-hotdata-genuine-rust.patch",
   "0461-net-ipv6-xfrm6-state-genuine-rust.patch",
+  "0462-net-ipv4-xfrm4-state-genuine-rust.patch",
   "0463-net-xfrm-xfrm-hash-genuine-rust.patch"
  ],
  "patch_touched_missing": [
