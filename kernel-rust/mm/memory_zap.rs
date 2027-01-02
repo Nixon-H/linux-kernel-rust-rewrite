@@ -697,7 +697,7 @@ vm_end(vma).wrapping_sub(vm_start(vma)) >> PAGE_SHIFT
     }
 }
 
-pub(crate) unsafe fn unmap_mapping_range_tree_mem(
+pub(crate) unsafe fn unmap_mapping_range_tree_mem_impl(
     mapping: *mut bindings::address_space,
     first_index: c_ulong,
     last_index: c_ulong,
@@ -750,7 +750,7 @@ pub unsafe extern "C" fn unmap_mapping_pages_impl(mapping: *mut bindings::addres
         }
         i_mmap_lock_read_mem(mapping);
         if mapping_mapped_mem(mapping) {
-            unmap_mapping_range_tree_mem(mapping, first_index, last_index, &mut details);
+            unmap_mapping_range_tree_mem_impl(mapping, first_index, last_index, &mut details);
         }
         i_mmap_unlock_read_mem(mapping);
     }
@@ -781,7 +781,7 @@ pub unsafe extern "C" fn unmap_mapping_range_impl(mapping: *mut bindings::addres
         let last_index = holebegin.wrapping_add(holelen).wrapping_sub(1) >> PAGE_SHIFT;
         i_mmap_lock_read_mem(mapping);
         if mapping_mapped_mem(mapping) {
-            unmap_mapping_range_tree_mem(mapping, first_index, last_index, &mut details);
+            unmap_mapping_range_tree_mem_impl(mapping, first_index, last_index, &mut details);
         }
         i_mmap_unlock_read_mem(mapping);
     }
@@ -834,4 +834,14 @@ pub unsafe extern "C" fn print_vma_addr_impl(prefix: *const core::ffi::c_char, i
         /* current->mm may be null (kernel thread); the genuine upstream
          * early-outs identically before the vma lookup. */
     }
+}
+
+/* cross-module visibility wrapper for the insert-module callers. */
+pub(crate) unsafe fn unmap_mapping_range_tree_mem_pub(
+    mapping: *mut bindings::address_space,
+    first_index: c_ulong,
+    last_index: c_ulong,
+    details: *mut bindings::zap_details,
+) {
+    unsafe { unmap_mapping_range_tree_mem_impl(mapping, first_index, last_index, details) }
 }

@@ -1035,11 +1035,61 @@ unsafe fn current_task_mem() -> *mut bindings::task_struct {
     }
 }
 
+/* count_vm_event(PGFAULT) — this_cpu_inc composition on the percpu
+ * vm_event_states; PGFAULT is enum index 0.  %gs access matches the abi
+ * percpu composition; the fold-disabled counter config is not active in
+ * this kernel. */
 #[inline(always)]
-unsafe fn mm_account_fault_mem(_mm: *mut bindings::mm_struct, _regs: *mut bindings::pt_regs, _address: c_ulong, _flags: c_uint, _ret: c_uint) {
-    /* fault accounting composition — per-mm counter + perf hook; the
-     * counting composition updates maj_flt/min_flt on the task; deferred
-     * to the integration audit. */
+unsafe fn count_vm_event_pgfault() {
+    unsafe {
+        extern "C" { static vm_event_states: c_void; }
+        core::arch::asm!(
+            "incq %gs:vm_event_states(%rip)",
+            options(nostack, att_syntax),
+        );
+    }
+}
+extern "C" {
+    #[link_name = "perf_swevent_enabled"]
+    static PERF_SWEVENT_ENABLED: c_void;
+    #[link_name = "__perf_sw_event"]
+    fn perf_sw_event_ext(event_id: c_uint, nr: c_ulong, regs: *mut bindings::pt_regs, addr: c_ulong);
+}
+
+/* mm_account_fault — exact upstream composition.  PGFAULT counted for all
+ * faults; maj/min classification; perf events only when regs present. */
+#[inline(always)]
+unsafe fn mm_account_fault_mem(_mm: *mut bindings::mm_struct, regs: *mut bindings::pt_regs, address: c_ulong, flags: c_uint, ret: c_uint) {
+    unsafe {
+        if ret & VM_FAULT_RETRY != 0 {
+            return;
+        }
+        count_vm_event_pgfault();
+        /* count_memcg_event_mm folds — MEMCG off. */
+        if ret & VM_FAULT_ERROR != 0 {
+            return;
+        }
+        let major = (ret & VM_FAULT_MAJOR) != 0 || (flags & FAULT_FLAG_TRIED) != 0;
+        let cur = current_task_mem();
+        if major {
+            let p = core::ptr::addr_of_mut!((*cur).maj_flt);
+            write_once(p, read_once(p as *const c_ulong).wrapping_add(1));
+        } else {
+            let p = core::ptr::addr_of_mut!((*cur).min_flt);
+            write_once(p, read_once(p as *const c_ulong).wrapping_add(1));
+        }
+        if regs.is_null() {
+            return;
+        }
+        /* perf_sw_event inline — static-key style enabled test then the
+         * extern; PERF_COUNT_SW_PAGE_FAULTS_MAJ=3 MIN=2 per upstream enum. */
+        let enabled = read_once((core::ptr::addr_of!(PERF_SWEVENT_ENABLED) as *const u8).add(4) as *const c_ulong) != 0
+            || read_once(core::ptr::addr_of!(PERF_SWEVENT_ENABLED) as *const c_ulong) != 0;
+        if enabled {
+            let id = if major { 3u32 } else { 2u32 };
+            perf_sw_event_ext(id, 1, regs, address);
+        }
+    }
 }
 
 /* exported declarations the fault core needs from pte_offset machinery. */
@@ -1048,4 +1098,38 @@ extern "C" {
     fn pte_offset_map_lock(mm: *mut bindings::mm_struct, pmd: *mut bindings::pmd_t, addr: c_ulong, ptl: *mut *mut bindings::spinlock) -> *mut bindings::pte_t;
     #[link_name = "pte_offset_map_rw_nolock"]
     fn pte_offset_map_rw_nolock(mm: *mut bindings::mm_struct, pmd: *mut bindings::pmd_t, addr: c_ulong, pmdval: *mut bindings::pmd_t, ptl: *mut *mut bindings::spinlock) -> *mut bindings::pte_t;
+}
+
+/* __vmf_anon_prepare — exact upstream: cross-unit exported anon-vma
+ * preparation with the vma-lock retry protocol. */
+#[export_name = "__vmf_anon_prepare"]
+pub unsafe extern "C" fn vmf_anon_prepare_exported(vmf: *mut bindings::vm_fault) -> c_uint {
+    unsafe {
+        let vma = vmf_vma(vmf);
+        let mut ret: c_uint = 0;
+        let anon_vma = read_once(core::ptr::addr_of!((*vma).anon_vma));
+        if !anon_vma.is_null() {
+            return 0;
+        }
+        let vma_lock = vmf_flags(vmf) & FAULT_FLAG_VMA_LOCK != 0;
+        extern "C" {
+            #[link_name = "down_read_trylock"]
+            fn drt(sem: *mut c_void) -> c_int;
+            #[link_name = "up_read"]
+            fn ur2(sem: *mut c_void);
+        }
+        let sem = core::ptr::addr_of_mut!((*(*vma).vm_mm).__bindgen_anon_1.mmap_lock) as *mut c_void;
+        if vma_lock {
+            if drt(sem) == 0 {
+                return VM_FAULT_RETRY;
+            }
+        }
+        if anon_vma_prepare_x(vma) != 0 {
+            ret = VM_FAULT_OOM;
+        }
+        if vma_lock {
+            ur2(sem);
+        }
+        ret
+    }
 }
