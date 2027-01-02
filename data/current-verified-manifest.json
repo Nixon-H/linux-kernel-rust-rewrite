@@ -293694,6 +293694,20 @@
    "tier": "source-level-genuine",
    "tier_upgrade_date": "2027-01-02",
    "paradigm": "source-level-rust"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/seq_buf.c.rs",
+   "integrated_path": "lib/seq_buf_rust.rs",
+   "kind": "bulk-transcription",
+   "reference_obj": "lib/seq_buf.o",
+   "reference_obj_sha256": "9c72b3b8ad95cbc469a8cfe8095341096f7d4e5ea8430d61548cd2a3827fe88b",
+   "sha256": "7784c522fededf84e5f8a568b28a85036b806a440877f6c9e53b04a901515eb1",
+   "source_path": "lib/seq_buf.c",
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations",
+   "wave": "c-lib",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02",
+   "paradigm": "source-level-rust"
   }
  ],
  "control_files": {
@@ -295428,7 +295442,8 @@
   "0421-lib-ts-kmp-genuine-rust.patch",
   "0422-lib-ts-bm-genuine-rust.patch",
   "0423-lib-ts-fsm-genuine-rust.patch",
-  "0424-lib-kasprintf-genuine-rust.patch"
+  "0424-lib-kasprintf-genuine-rust.patch",
+  "0425-lib-seq-buf-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
