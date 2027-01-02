@@ -10282,3 +10282,7 @@ Replaced the object transcription with a source-level implementation. Evidence: 
 ## 2027-01-02 — lib/crypto/mpi/mpi-add.c converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/lib/crypto/mpi/mpi-add.c.rs`, patch `0373-lib-crypto-mpi-mpi-add-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined parity; zero panic/unwrap relocations. Evidence: `evidence/lib-crypto-mpi-mpi-add-genuine-20270102/`.
+
+## 2027-01-02 — lib/stmp_device.c converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation (`kernel-rust/lib/stmp_device.c.rs`, patch `0374-lib-stmp_device-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined parity; zero panic/unwrap relocations. Evidence: `evidence/lib-stmp_device-genuine-20270102/`.
