@@ -10334,3 +10334,7 @@ Replaced the object transcription with source-level table definitions (`kernel-r
 ## 2027-01-02 — sound/soc/intel/common/soc-acpi-intel-jsl-match.c converted to genuine Rust
 
 Replaced the object transcription with source-level table definitions (`kernel-rust/sound/soc/intel/common/soc-acpi-intel-jsl-match.c.rs`, patch `0383-sound-soc-intel-common-soc-acpi-intel-jsl-match-genuine-rust.patch`). Warning-free compile; oracle symbol size/undefined parity; zero panic/unwrap relocations. Evidence: `evidence/sound-soc-intel-common-soc-acpi-intel-jsl-match-genuine-20270102/`.
+
+## 2027-01-02 — drivers/video/nomodeset.c converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation (`kernel-rust/drivers/video/nomodeset.c.rs`, patch `0384-drivers-video-nomodeset-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined parity; zero panic/unwrap relocations. Evidence: `evidence/drivers-video-nomodeset-genuine-20270102/`.

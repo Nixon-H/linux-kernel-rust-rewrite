@@ -209467,14 +209467,17 @@
   },
   {
    "artifact_path": "kernel-rust/drivers/video/nomodeset.c.rs",
-   "integrated_path": null,
+   "integrated_path": "drivers/video/nomodeset_rust.rs",
    "kind": "bulk-transcription",
    "reference_obj": "drivers/video/nomodeset.o",
    "reference_obj_sha256": "96ae32b3ee9493eee016b1f47bff45b82d903b216b387ee073f99cf89fad6541",
-   "sha256": "408ca20460371888e645d9041a7e26c05cde609d53cb7b60fa96c0a5cdd557f3",
+   "sha256": "f2866d56697f2ece834d3d1f8dab5166b6279a527c6e99adf286ebc1d8794da6",
    "source_path": "drivers/video/nomodeset.c",
-   "verification": "verify_artifact positional deep gate PASS",
-   "wave": "c-drivers-video-1"
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations",
+   "wave": "c-drivers-video-1",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02",
+   "paradigm": "source-level-rust"
   },
   {
    "artifact_path": "kernel-rust/drivers/video/of_display_timing.c.rs",
@@ -294857,7 +294860,8 @@
   "0380-sound-soc-intel-common-soc-acpi-intel-skl-match-genuine-rust.patch",
   "0381-sound-soc-intel-common-soc-acpi-intel-glk-match-genuine-rust.patch",
   "0382-sound-soc-intel-common-soc-acpi-intel-kbl-match-genuine-rust.patch",
-  "0383-sound-soc-intel-common-soc-acpi-intel-jsl-match-genuine-rust.patch"
+  "0383-sound-soc-intel-common-soc-acpi-intel-jsl-match-genuine-rust.patch",
+  "0384-drivers-video-nomodeset-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
