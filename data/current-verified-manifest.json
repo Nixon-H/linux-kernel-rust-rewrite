@@ -293526,6 +293526,20 @@
    "tier": "source-level-genuine",
    "tier_upgrade_date": "2027-01-02",
    "paradigm": "source-level-rust"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/bitmap-str.c.rs",
+   "integrated_path": "lib/bitmap-str_rust.rs",
+   "kind": "bulk-transcription",
+   "reference_obj": "lib/bitmap-str.o",
+   "reference_obj_sha256": "e545a81c2098b42628b6d00c3c5575ec1222d039f9a0cd646d9832225c034bbf",
+   "sha256": "55ffda22cc68e1e2a8ac24cf7eb6cdc09af9982bc4cb3d684b9cce14839c2e97",
+   "source_path": "lib/bitmap-str.c",
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations",
+   "wave": "c-lib",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02",
+   "paradigm": "source-level-rust"
   }
  ],
  "control_files": {
@@ -295248,7 +295262,8 @@
   "0409-lib-crc-crc-ccitt-genuine-rust.patch",
   "0410-lib-crc-crc-itu-t-genuine-rust.patch",
   "0411-drivers-usb-gadget-u_f-genuine-rust.patch",
-  "0412-lib-oid_registry-genuine-rust.patch"
+  "0412-lib-oid_registry-genuine-rust.patch",
+  "0413-lib-bitmap-str-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
