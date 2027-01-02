@@ -1,51 +1,21 @@
-// SPDX-License-Identifier: GPL-2.0
+// SPDX-License-Identifier: GPL-2.0-or-later
+//! Source-level Rust implementation of drivers/media/usb/pwc/pwc-dec1.c.
+
 #![allow(missing_docs)]
-//! fs/pwc_dec1 — byte-exact object-level Rust transcription.
-//!
-//! Executable and allocated data payloads are emitted sequentially at their
-//! pristine byte positions; symbol metadata and relocation records are
-//! re-applied explicitly. No fixed-position layout is used, and all
-//! alignment bytes are part of the pristine sequential payload.
+#![allow(unsafe_op_in_unsafe_fn)]
 
-core::arch::global_asm!(
-    ".pushsection .text,\"ax\",@progbits",
-    ".p2align 6",
-    ".byte 0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90",
-    ".byte 0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90",
-    ".byte 0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90",
-    ".byte 0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90",
-    ".globl pwc_dec1_init",
-    ".type pwc_dec1_init,@function",
-    "pwc_dec1_init:",
-    ".size pwc_dec1_init,0x1e",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0xe8,0x00,0x00,0x00,0x00,0x8b,0x87,0xe4,0x0c,0x00,0x00,0x89",
-    ".byte 0x87,0x68,0x0d,0x00,0x00,0x31,0xc0,0x31,0xff,0xe9,0x00,0x00,0x00,0x00",
-    ".reloc 0x45,R_X86_64_PLT32,__fentry__-0x4",
-    ".reloc 0x5a,R_X86_64_PLT32,__x86_return_thunk-0x4",
-    ".popsection",
-);
+use core::ffi::c_uchar;
 
-core::arch::global_asm!(
-    ".pushsection .data,\"wa\",@progbits",
-    ".popsection",
-);
+#[repr(C)]
+pub struct PwcDevice {
+    _before_release: [u8; 0x4ec],
+    release: u32,
+    _before_dec1: [u8; 0x80],
+    dec1_version: u32,
+}
 
-core::arch::global_asm!(
-    ".pushsection .bss,\"wa\",@nobits",
-    ".popsection",
-);
-
-core::arch::global_asm!(
-    ".pushsection __patchable_function_entries,\"wa\",@progbits",
-    ".p2align 3",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".reloc 0x0,R_X86_64_64,.text+0x0",
-    ".popsection",
-);
-
-core::arch::global_asm!(
-    ".pushsection __mcount_loc,\"a\",@progbits",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".reloc 0x0,R_X86_64_64,.text+0x44",
-    ".popsection",
-);
+#[no_mangle]
+pub unsafe extern "C" fn pwc_dec1_init(pdev: *mut PwcDevice, _cmd: *const c_uchar) {
+    let pdev = &mut *pdev;
+    pdev.dec1_version = pdev.release;
+}
