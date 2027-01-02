@@ -10643,6 +10643,10 @@ Enabled CONFIG_NET, CONFIG_INET, and CONFIG_IPV6 in both build and oracle config
 
 Compiled the pristine `net/core/hotdata.o` oracle under the extended network config and replaced the transcription with a source-level implementation (`kernel-rust/net/core/hotdata.c.rs`, patch `0460-net-core-hotdata-genuine-rust.patch`). Warning-free compile; oracle export/addressable and data-layout parity; zero panic/unwrap relocations. Evidence: `evidence/net-core-hotdata-genuine-20270102/`.
 
+## 2027-01-02 — net/ipv6/xfrm6_state.c converted to genuine Rust (extended CONFIG_XFRM oracle)
+
+Compiled the pristine `net/ipv6/xfrm6_state.o` oracle with CONFIG_XFRM=y and replaced the transcription with a source-level port. Warning-free compile; exact symbols, code, data layout and relocations; zero panic/unwrap relocations. Evidence: `evidence/net-ipv6-xfrm6-state-genuine-20270102/`.
+
 ## 2027-01-02 — net/xfrm/xfrm_hash.c converted to genuine Rust (extended CONFIG_XFRM oracle)
 
 Compiled pristine `net/xfrm/xfrm_hash.o` with CONFIG_XFRM=y and replaced the transcription with a source-level port. Warning-free compile; matching symbols, relocations and semantics; zero panic/unwrap relocations. Evidence: `evidence/net-xfrm-xfrm-hash-genuine-20270102/`.
