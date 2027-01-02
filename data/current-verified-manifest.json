@@ -209409,14 +209409,17 @@
   },
   {
    "artifact_path": "kernel-rust/drivers/virtio/virtio_anchor.c.rs",
-   "integrated_path": null,
+   "integrated_path": "drivers/virtio/virtio_anchor_rust.rs",
    "kind": "bulk-transcription",
    "reference_obj": "drivers/virtio/virtio_anchor.o",
    "reference_obj_sha256": "e281976105810d98c103dd786fda745c64b78d4a7cafd22a5ae4dfa0316d84cc",
-   "sha256": "fcd761a92be7b5ade583fa31ce16ac68c460aad78e0b1a307eb00fa697e02dae",
+   "sha256": "fc8c578f019477fcf7fa2af59d5332aa0658de556b8c1062082e4a0c0ba03b26",
    "source_path": "drivers/virtio/virtio_anchor.c",
-   "verification": "verify_artifact positional deep gate PASS",
-   "wave": "c-drivers-virtio-0"
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations",
+   "wave": "c-drivers-virtio-0",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02",
+   "paradigm": "source-level-rust"
   },
   {
    "artifact_path": "kernel-rust/drivers/virtio/virtio_balloon.c.rs",
@@ -294537,7 +294540,8 @@
   "0299-lib-argv_split-genuine-rust.patch",
   "0300-lib-cmpxchg-emu-genuine-rust.patch",
   "0301-fs-ceph-ceph_frag-genuine-rust.patch",
-  "0302-lib-ucmpdi2-genuine-rust.patch"
+  "0302-lib-ucmpdi2-genuine-rust.patch",
+  "0303-drivers-virtio-virtio_anchor-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
