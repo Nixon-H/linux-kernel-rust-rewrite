@@ -293736,6 +293736,20 @@
    "tier": "source-level-genuine",
    "tier_upgrade_date": "2027-01-02",
    "paradigm": "source-level-rust"
+  },
+  {
+   "artifact_path": "kernel-rust/net/ethtool/debug.c.rs",
+   "integrated_path": "net/ethtool/debug_rust.rs",
+   "kind": "bulk-transcription",
+   "reference_obj": "net/ethtool/debug.o",
+   "reference_obj_sha256": "fb09a9dd1a1a75ccb77bf62b057a4ca913e341bd64e7ad7aa06e1ce6800a3bc4",
+   "sha256": "4e4b59dbd0810bac635368e00a18bed6a264a333350267667c8402118f0dfd18",
+   "source_path": "net/ethtool/debug.c",
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations",
+   "wave": "c-net-ethtool",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02",
+   "paradigm": "source-level-rust"
   }
  ],
  "control_files": {
@@ -295473,7 +295487,8 @@
   "0424-lib-kasprintf-genuine-rust.patch",
   "0425-lib-seq-buf-genuine-rust.patch",
   "0426-drivers-block-null-blk-trace-genuine-rust.patch",
-  "0427-drivers-gpu-drm-display-drm-display-helper-mod-genuine-rust.patch"
+  "0427-drivers-gpu-drm-display-drm-display-helper-mod-genuine-rust.patch",
+  "0428-net-ethtool-debug-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
