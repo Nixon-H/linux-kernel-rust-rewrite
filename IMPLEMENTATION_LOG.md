@@ -10351,6 +10351,10 @@ Replaced the object transcription with a source-level implementation (`kernel-ru
 
 Replaced the object transcription with source-level table definitions (`kernel-rust/sound/soc/intel/common/soc-acpi-intel-bxt-match.c.rs`, patch `0387-sound-soc-intel-common-soc-acpi-intel-bxt-match-genuine-rust.patch`). Warning-free compile; oracle symbol size/undefined parity; zero panic/unwrap relocations. Evidence: `evidence/sound-soc-intel-common-soc-acpi-intel-bxt-match-genuine-20270102/`.
 
+## 2027-01-02 — sound/soc/intel/common/soc-acpi-intel-ssp-common.c converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation (`kernel-rust/sound/soc/intel/common/soc-acpi-intel-ssp-common.c.rs`, patch `0388-sound-soc-intel-common-soc-acpi-intel-ssp-common-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined parity; zero panic/unwrap relocations. Evidence: `evidence/sound-soc-intel-common-soc-acpi-intel-ssp-common-genuine-20270102/`.
+
 ## 2027-01-02 — sound/soc/intel/common/soc-acpi-intel-cnl-match.c converted to genuine Rust
 
 Replaced the object transcription with source-level table definitions (`kernel-rust/sound/soc/intel/common/soc-acpi-intel-cnl-match.c.rs`, patch `0389-sound-soc-intel-common-soc-acpi-intel-cnl-match-genuine-rust.patch`). Warning-free compile; oracle symbol size/undefined parity; zero panic/unwrap relocations. Evidence: `evidence/sound-soc-intel-common-soc-acpi-intel-cnl-match-genuine-20270102/`.
