@@ -217,7 +217,8 @@ unsafe extern "C" {
 }
 
 pub(crate) const MM_ANONPAGES: usize = 0;
-pub(crate) const MM_FILEPAGES_I: usize = 1;
+pub(crate) const MM_FILEPAGES_I: usize = 0;
+pub(crate) const MM_SHMEMPAGES_I: usize = 3;
 pub(crate) const MM_SWAPENTS: usize = 2;
 pub(crate) const NR_MM_COUNTERS: usize = 4;
 pub(crate) const RMAP_EXCLUSIVE: c_int = 1;
@@ -320,13 +321,23 @@ pub(crate) unsafe fn folio_ref_add(folio: *mut bindings::folio, nr: c_int) {
 pub(crate) unsafe fn folio_ref_sub(folio: *mut bindings::folio, nr: c_int) {
     unsafe { folio_ref_add(folio, -nr) };
 }
+/* folio_put — exact upstream inline composition: atomic dec-and-test on
+ * the folio refcount, slow path through the real global __folio_put.
+ * folio_put is only ever a local-emitted inline in this kernel — never a
+ * linkable extern. */
 #[inline(always)]
 pub(crate) unsafe fn folio_put(folio: *mut bindings::folio) {
-    unsafe { folio_put_impl(folio) };
-}
-unsafe extern "C" {
-    #[link_name = "folio_put"]
-    fn folio_put_impl(folio: *mut bindings::folio);
+    unsafe {
+        let rc = core::ptr::addr_of_mut!((*folio).__bindgen_anon_1.page._refcount.counter) as *mut core::sync::atomic::AtomicI32;
+        let zero = (*rc).fetch_sub(1, core::sync::atomic::Ordering::AcqRel) == 1;
+        if zero {
+            extern "C" {
+                #[link_name = "__folio_put"]
+                fn fp(f: *mut bindings::folio);
+            }
+            fp(folio);
+        }
+    }
 }
 #[inline(always)]
 pub(crate) unsafe fn folio_test_anon(folio: *mut bindings::folio) -> bool {
@@ -335,7 +346,30 @@ pub(crate) unsafe fn folio_test_anon(folio: *mut bindings::folio) -> bool {
 #[inline(always)]
 pub(crate) unsafe fn mm_counter_of_folio(folio: *mut bindings::folio) -> usize {
     unsafe {
-        if folio_test_anon(folio) { MM_ANONPAGES } else { MM_FILEPAGES_I }
+        if folio_test_anon(folio) {
+            MM_ANONPAGES
+        } else {
+            mm_counter_file_mem(folio)
+        }
+    }
+}
+
+/* mm_counter_file — exact upstream inline: swapbacked (shmem) folios count
+ * to MM_SHMEMPAGES, plain file folios to MM_FILEPAGES.  PG_swapbacked is
+ * bit 17 of the folio flags word per the pageflags enum order
+ * (locked..reclaim precede it). */
+#[inline(always)]
+pub(crate) unsafe fn folio_test_swapbacked(folio: *mut bindings::folio) -> bool {
+    unsafe { read_once(folio as *const c_ulong) & (1 << 17) != 0 }
+}
+#[inline(always)]
+pub(crate) unsafe fn mm_counter_file_mem(folio: *mut bindings::folio) -> usize {
+    unsafe {
+        if folio_test_swapbacked(folio) {
+            MM_SHMEMPAGES_I
+        } else {
+            MM_FILEPAGES_I
+        }
     }
 }
 #[inline(always)]
@@ -700,7 +734,7 @@ unsafe fn copy_present_ptes(
                 *rss.add(MM_ANONPAGES) += nr;
             } else {
                 folio_dup_file_rmap_ptes_mem(folio, page, nr, dst_vma);
-                *rss.add(MM_FILEPAGES_I) += nr;
+                *rss.add(mm_counter_file_mem(folio)) += nr;
             }
             __copy_present_ptes(dst_vma, src_vma, dst_pte, src_pte, pte_mut, addr, nr);
             return nr;
@@ -716,7 +750,7 @@ unsafe fn copy_present_ptes(
             *rss.add(MM_ANONPAGES) += 1;
         } else {
             folio_dup_file_rmap_pte_mem(folio, page, dst_vma);
-            *rss.add(MM_FILEPAGES_I) += 1;
+            *rss.add(mm_counter_file_mem(folio)) += 1;
         }
         __copy_present_ptes(dst_vma, src_vma, dst_pte, src_pte, pte, addr, 1);
         1
