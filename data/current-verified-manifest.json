@@ -293848,6 +293848,20 @@
    "tier": "source-level-genuine",
    "tier_upgrade_date": "2027-01-02",
    "paradigm": "source-level-rust"
+  },
+  {
+   "artifact_path": "kernel-rust/drivers/base/transport_class.c.rs",
+   "integrated_path": "drivers/base/transport_class_rust.rs",
+   "kind": "bulk-transcription",
+   "reference_obj": "drivers/base/transport_class.o",
+   "reference_obj_sha256": "734cdedffe8d6356ff39ddc571e7fd987b1388a65f6213a45a8efc620a1c2120",
+   "sha256": "73ae3c992eb8981eedcda60102fe9caadfa99fe77a70bf00eb305b77f44c1635",
+   "source_path": "drivers/base/transport_class.c",
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; export/addressable metadata parity; zero panic/unwrap relocations",
+   "wave": "c-drivers-base",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02",
+   "paradigm": "source-level-rust"
   }
  ],
  "control_files": {
@@ -295593,7 +295607,8 @@
   "0432-fs-kernfs-symlink-genuine-rust.patch",
   "0433-drivers-input-touch-overlay-genuine-rust.patch",
   "0434-drivers-base-syscore-genuine-rust.patch",
-  "0435-drivers-base-map-genuine-rust.patch"
+  "0435-drivers-base-map-genuine-rust.patch",
+  "0436-drivers-base-transport-class-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
