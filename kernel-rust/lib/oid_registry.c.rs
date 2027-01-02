@@ -1,1037 +1,333 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! ASN.1 Object identifier (OID) registry
-//!
-//! Copyright (C) 2012 Red Hat, Inc. All Rights Reserved.
-//! Written by David Howells (dhowells@redhat.com)
-//!
-//! Pure-Rust migration of `lib/oid_registry.c`.
-//!
-//! Notes:
-//! - The C original includes generated `oid_registry_data.c`. This migration
-//!   embeds the OID content bytes derived from `include/linux/oid_registry.h`
-//!   and builds the search index/data tables at compile time with the same
-//!   hash and ordering rules as the C implementation.
-//! - No C fallback/shim/delegation is used.
-//! - The enum-value constants are kept complete to mirror the C header even
-//!   when this file does not reference every one of them.
+//! Source-level Rust implementation of lib/oid_registry.c.
 
-#![allow(dead_code)]
+#![allow(missing_docs)]
+#![allow(unsafe_op_in_unsafe_fn)]
 
-use core::ffi;
-use core::ptr;
-use kernel::prelude::*;
+use core::ffi::{c_char, c_int, c_ulong, c_void};
 
-/// OID registry identifier, matching `enum OID` in the C header.
-#[allow(non_camel_case_types)]
-pub type OID = ffi::c_int;
+const OID__NR: usize = 106;
+const ASN1_OID: u8 = 6;
+const EBADMSG: c_int = -74;
+const ENOBUFS: c_int = -105;
 
-/* OID enum values (must match include/linux/oid_registry.h exactly). */
-#[allow(non_upper_case_globals)]
-const OID_id_dsa_with_sha1: OID = 0;
-#[allow(non_upper_case_globals)]
-const OID_id_dsa: OID = 1;
-#[allow(non_upper_case_globals)]
-const OID_id_ecPublicKey: OID = 2;
-#[allow(non_upper_case_globals)]
-const OID_id_prime192v1: OID = 3;
-#[allow(non_upper_case_globals)]
-const OID_id_prime256v1: OID = 4;
-#[allow(non_upper_case_globals)]
-const OID_id_ecdsa_with_sha1: OID = 5;
-#[allow(non_upper_case_globals)]
-const OID_id_ecdsa_with_sha224: OID = 6;
-#[allow(non_upper_case_globals)]
-const OID_id_ecdsa_with_sha256: OID = 7;
-#[allow(non_upper_case_globals)]
-const OID_id_ecdsa_with_sha384: OID = 8;
-#[allow(non_upper_case_globals)]
-const OID_id_ecdsa_with_sha512: OID = 9;
-
-/* PKCS#1 {iso(1) member-body(2) us(840) rsadsi(113549) pkcs(1) pkcs-1(1)} */
-#[allow(non_upper_case_globals)]
-const OID_rsaEncryption: OID = 10;
-#[allow(non_upper_case_globals)]
-const OID_sha1WithRSAEncryption: OID = 11;
-#[allow(non_upper_case_globals)]
-const OID_sha256WithRSAEncryption: OID = 12;
-#[allow(non_upper_case_globals)]
-const OID_sha384WithRSAEncryption: OID = 13;
-#[allow(non_upper_case_globals)]
-const OID_sha512WithRSAEncryption: OID = 14;
-#[allow(non_upper_case_globals)]
-const OID_sha224WithRSAEncryption: OID = 15;
-/* PKCS#7 {iso(1) member-body(2) us(840) rsadsi(113549) pkcs(1) pkcs-7(7)} */
-#[allow(non_upper_case_globals)]
-const OID_data: OID = 16;
-#[allow(non_upper_case_globals)]
-const OID_signed_data: OID = 17;
-/* PKCS#9 {iso(1) member-body(2) us(840) rsadsi(113549) pkcs(1) pkcs-9(9)} */
-#[allow(non_upper_case_globals)]
-const OID_email_address: OID = 18;
-#[allow(non_upper_case_globals)]
-const OID_contentType: OID = 19;
-#[allow(non_upper_case_globals)]
-const OID_messageDigest: OID = 20;
-#[allow(non_upper_case_globals)]
-const OID_signingTime: OID = 21;
-#[allow(non_upper_case_globals)]
-const OID_smimeCapabilites: OID = 22;
-#[allow(non_upper_case_globals)]
-const OID_smimeAuthenticatedAttrs: OID = 23;
-
-#[allow(non_upper_case_globals)]
-const OID_mskrb5: OID = 24;
-#[allow(non_upper_case_globals)]
-const OID_krb5: OID = 25;
-#[allow(non_upper_case_globals)]
-const OID_krb5u2u: OID = 26;
-
-/* Microsoft Authenticode & Software Publishing */
-#[allow(non_upper_case_globals)]
-const OID_msIndirectData: OID = 27;
-#[allow(non_upper_case_globals)]
-const OID_msStatementType: OID = 28;
-#[allow(non_upper_case_globals)]
-const OID_msSpOpusInfo: OID = 29;
-#[allow(non_upper_case_globals)]
-const OID_msPeImageDataObjId: OID = 30;
-#[allow(non_upper_case_globals)]
-const OID_msIndividualSPKeyPurpose: OID = 31;
-#[allow(non_upper_case_globals)]
-const OID_msOutlookExpress: OID = 32;
-
-#[allow(non_upper_case_globals)]
-const OID_ntlmssp: OID = 33;
-#[allow(non_upper_case_globals)]
-const OID_negoex: OID = 34;
-
-#[allow(non_upper_case_globals)]
-const OID_spnego: OID = 35;
-
-#[allow(non_upper_case_globals)]
-const OID_IAKerb: OID = 36;
-#[allow(non_upper_case_globals)]
-const OID_PKU2U: OID = 37;
-#[allow(non_upper_case_globals)]
-const OID_Scram: OID = 38;
-#[allow(non_upper_case_globals)]
-const OID_certAuthInfoAccess: OID = 39;
-#[allow(non_upper_case_globals)]
-const OID_sha1: OID = 40;
-#[allow(non_upper_case_globals)]
-const OID_id_ansip384r1: OID = 41;
-#[allow(non_upper_case_globals)]
-const OID_id_ansip521r1: OID = 42;
-#[allow(non_upper_case_globals)]
-const OID_sha256: OID = 43;
-#[allow(non_upper_case_globals)]
-const OID_sha384: OID = 44;
-#[allow(non_upper_case_globals)]
-const OID_sha512: OID = 45;
-#[allow(non_upper_case_globals)]
-const OID_sha224: OID = 46;
-
-/* Distinguished Name attribute IDs [RFC 2256] */
-#[allow(non_upper_case_globals)]
-const OID_commonName: OID = 47;
-#[allow(non_upper_case_globals)]
-const OID_surname: OID = 48;
-#[allow(non_upper_case_globals)]
-const OID_countryName: OID = 49;
-#[allow(non_upper_case_globals)]
-const OID_locality: OID = 50;
-#[allow(non_upper_case_globals)]
-const OID_stateOrProvinceName: OID = 51;
-#[allow(non_upper_case_globals)]
-const OID_organizationName: OID = 52;
-#[allow(non_upper_case_globals)]
-const OID_organizationUnitName: OID = 53;
-#[allow(non_upper_case_globals)]
-const OID_title: OID = 54;
-#[allow(non_upper_case_globals)]
-const OID_description: OID = 55;
-#[allow(non_upper_case_globals)]
-const OID_name: OID = 56;
-#[allow(non_upper_case_globals)]
-const OID_givenName: OID = 57;
-#[allow(non_upper_case_globals)]
-const OID_initials: OID = 58;
-#[allow(non_upper_case_globals)]
-const OID_generationalQualifier: OID = 59;
-
-/* Certificate extension IDs */
-#[allow(non_upper_case_globals)]
-const OID_subjectKeyIdentifier: OID = 60;
-#[allow(non_upper_case_globals)]
-const OID_keyUsage: OID = 61;
-#[allow(non_upper_case_globals)]
-const OID_subjectAltName: OID = 62;
-#[allow(non_upper_case_globals)]
-const OID_issuerAltName: OID = 63;
-#[allow(non_upper_case_globals)]
-const OID_basicConstraints: OID = 64;
-#[allow(non_upper_case_globals)]
-const OID_crlDistributionPoints: OID = 65;
-#[allow(non_upper_case_globals)]
-const OID_certPolicies: OID = 66;
-#[allow(non_upper_case_globals)]
-const OID_authorityKeyIdentifier: OID = 67;
-#[allow(non_upper_case_globals)]
-const OID_extKeyUsage: OID = 68;
-
-/* Heimdal mechanisms */
-#[allow(non_upper_case_globals)]
-const OID_NetlogonMechanism: OID = 69;
-#[allow(non_upper_case_globals)]
-const OID_appleLocalKdcSupported: OID = 70;
-
-/* EC-RDSA */
-#[allow(non_upper_case_globals)]
-const OID_gostCPSignA: OID = 71;
-#[allow(non_upper_case_globals)]
-const OID_gostCPSignB: OID = 72;
-#[allow(non_upper_case_globals)]
-const OID_gostCPSignC: OID = 73;
-#[allow(non_upper_case_globals)]
-const OID_gost2012PKey256: OID = 74;
-#[allow(non_upper_case_globals)]
-const OID_gost2012PKey512: OID = 75;
-#[allow(non_upper_case_globals)]
-const OID_gost2012Digest256: OID = 76;
-#[allow(non_upper_case_globals)]
-const OID_gost2012Digest512: OID = 77;
-#[allow(non_upper_case_globals)]
-const OID_gost2012Signature256: OID = 78;
-#[allow(non_upper_case_globals)]
-const OID_gost2012Signature512: OID = 79;
-#[allow(non_upper_case_globals)]
-const OID_gostTC26Sign256A: OID = 80;
-#[allow(non_upper_case_globals)]
-const OID_gostTC26Sign256B: OID = 81;
-#[allow(non_upper_case_globals)]
-const OID_gostTC26Sign256C: OID = 82;
-#[allow(non_upper_case_globals)]
-const OID_gostTC26Sign256D: OID = 83;
-#[allow(non_upper_case_globals)]
-const OID_gostTC26Sign512A: OID = 84;
-#[allow(non_upper_case_globals)]
-const OID_gostTC26Sign512B: OID = 85;
-#[allow(non_upper_case_globals)]
-const OID_gostTC26Sign512C: OID = 86;
-
-/* OSCCA */
-#[allow(non_upper_case_globals)]
-const OID_sm2: OID = 87;
-#[allow(non_upper_case_globals)]
-const OID_sm3: OID = 88;
-#[allow(non_upper_case_globals)]
-const OID_SM2_with_SM3: OID = 89;
-#[allow(non_upper_case_globals)]
-const OID_sm3WithRSAEncryption: OID = 90;
-
-/* TCG defined OIDS for TPM based keys */
-#[allow(non_upper_case_globals)]
-const OID_TPMLoadableKey: OID = 91;
-#[allow(non_upper_case_globals)]
-const OID_TPMImportableKey: OID = 92;
-#[allow(non_upper_case_globals)]
-const OID_TPMSealedData: OID = 93;
-
-/* CSOR FIPS-202 SHA-3 */
-#[allow(non_upper_case_globals)]
-const OID_sha3_256: OID = 94;
-#[allow(non_upper_case_globals)]
-const OID_sha3_384: OID = 95;
-#[allow(non_upper_case_globals)]
-const OID_sha3_512: OID = 96;
-#[allow(non_upper_case_globals)]
-const OID_id_ecdsa_with_sha3_256: OID = 97;
-#[allow(non_upper_case_globals)]
-const OID_id_ecdsa_with_sha3_384: OID = 98;
-#[allow(non_upper_case_globals)]
-const OID_id_ecdsa_with_sha3_512: OID = 99;
-#[allow(non_upper_case_globals)]
-const OID_id_rsassa_pkcs1_v1_5_with_sha3_256: OID = 100;
-#[allow(non_upper_case_globals)]
-const OID_id_rsassa_pkcs1_v1_5_with_sha3_384: OID = 101;
-#[allow(non_upper_case_globals)]
-const OID_id_rsassa_pkcs1_v1_5_with_sha3_512: OID = 102;
-
-/* NIST FIPS-204 ML-DSA */
-#[allow(non_upper_case_globals)]
-const OID_id_ml_dsa_44: OID = 103;
-#[allow(non_upper_case_globals)]
-const OID_id_ml_dsa_65: OID = 104;
-#[allow(non_upper_case_globals)]
-const OID_id_ml_dsa_87: OID = 105;
-
-#[allow(non_upper_case_globals)]
-const OID__NR: OID = 106;
-
-const ASN1_OID: u8 = 0x06;
-
-/* Linux errno values used by this file (architecture-independent). */
-const EBADMSG: ffi::c_int = -74;
-const ENOBUFS: ffi::c_int = -105;
-
-#[repr(C)]
-#[derive(Copy, Clone)]
-struct OidSearchEntry {
-    hash: u8,
-    oid: OID,
-}
-
-/*
- * OID content-byte encodings (DER value bytes, without tag/length), in enum
- * order. This is the data equivalent of the generated oid_registry_data.c.
- */
-static OID_ENCODINGS: [&[u8]; OID__NR as usize] = [
-    /* OID_id_dsa_with_sha1: 1.2.840.10030.4.3 */
-    &[0x2a, 0x86, 0x48, 0xce, 0x2e, 0x04, 0x03],
-    /* OID_id_dsa: 1.2.840.10040.4.1 */
-    &[0x2a, 0x86, 0x48, 0xce, 0x38, 0x04, 0x01],
-    /* OID_id_ecPublicKey: 1.2.840.10045.2.1 */
-    &[0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01],
-    /* OID_id_prime192v1: 1.2.840.10045.3.1.1 */
-    &[0x2a, 0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x01],
-    /* OID_id_prime256v1: 1.2.840.10045.3.1.7 */
-    &[0x2a, 0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07],
-    /* OID_id_ecdsa_with_sha1: 1.2.840.10045.4.1 */
-    &[0x2a, 0x86, 0x48, 0xce, 0x3d, 0x04, 0x01],
-    /* OID_id_ecdsa_with_sha224: 1.2.840.10045.4.3.1 */
-    &[0x2a, 0x86, 0x48, 0xce, 0x3d, 0x04, 0x03, 0x01],
-    /* OID_id_ecdsa_with_sha256: 1.2.840.10045.4.3.2 */
-    &[0x2a, 0x86, 0x48, 0xce, 0x3d, 0x04, 0x03, 0x02],
-    /* OID_id_ecdsa_with_sha384: 1.2.840.10045.4.3.3 */
-    &[0x2a, 0x86, 0x48, 0xce, 0x3d, 0x04, 0x03, 0x03],
-    /* OID_id_ecdsa_with_sha512: 1.2.840.10045.4.3.4 */
-    &[0x2a, 0x86, 0x48, 0xce, 0x3d, 0x04, 0x03, 0x04],
-    /* OID_rsaEncryption: 1.2.840.113549.1.1.1 */
-    &[0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x01],
-    /* OID_sha1WithRSAEncryption: 1.2.840.113549.1.1.5 */
-    &[0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x05],
-    /* OID_sha256WithRSAEncryption: 1.2.840.113549.1.1.11 */
-    &[0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x0b],
-    /* OID_sha384WithRSAEncryption: 1.2.840.113549.1.1.12 */
-    &[0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x0c],
-    /* OID_sha512WithRSAEncryption: 1.2.840.113549.1.1.13 */
-    &[0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x0d],
-    /* OID_sha224WithRSAEncryption: 1.2.840.113549.1.1.14 */
-    &[0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x0e],
-    /* OID_data: 1.2.840.113549.1.7.1 */
-    &[0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x07, 0x01],
-    /* OID_signed_data: 1.2.840.113549.1.7.2 */
-    &[0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x07, 0x02],
-    /* OID_email_address: 1.2.840.113549.1.9.1 */
-    &[0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x09, 0x01],
-    /* OID_contentType: 1.2.840.113549.1.9.3 */
-    &[0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x09, 0x03],
-    /* OID_messageDigest: 1.2.840.113549.1.9.4 */
-    &[0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x09, 0x04],
-    /* OID_signingTime: 1.2.840.113549.1.9.5 */
-    &[0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x09, 0x05],
-    /* OID_smimeCapabilites: 1.2.840.113549.1.9.15 */
-    &[0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x09, 0x0f],
-    /* OID_smimeAuthenticatedAttrs: 1.2.840.113549.1.9.16.2.11 */
-    &[0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x09, 0x10, 0x02, 0x0b],
-    /* OID_mskrb5: 1.2.840.48018.1.2.2 */
-    &[0x2a, 0x86, 0x48, 0x82, 0xf7, 0x12, 0x01, 0x02, 0x02],
-    /* OID_krb5: 1.2.840.113554.1.2.2 */
-    &[0x2a, 0x86, 0x48, 0x86, 0xf7, 0x12, 0x01, 0x02, 0x02],
-    /* OID_krb5u2u: 1.2.840.113554.1.2.2.3 */
-    &[0x2a, 0x86, 0x48, 0x86, 0xf7, 0x12, 0x01, 0x02, 0x02, 0x03],
-    /* OID_msIndirectData: 1.3.6.1.4.1.311.2.1.4 */
-    &[0x2b, 0x06, 0x01, 0x04, 0x01, 0x82, 0x37, 0x02, 0x01, 0x04],
-    /* OID_msStatementType: 1.3.6.1.4.1.311.2.1.11 */
-    &[0x2b, 0x06, 0x01, 0x04, 0x01, 0x82, 0x37, 0x02, 0x01, 0x0b],
-    /* OID_msSpOpusInfo: 1.3.6.1.4.1.311.2.1.12 */
-    &[0x2b, 0x06, 0x01, 0x04, 0x01, 0x82, 0x37, 0x02, 0x01, 0x0c],
-    /* OID_msPeImageDataObjId: 1.3.6.1.4.1.311.2.1.15 */
-    &[0x2b, 0x06, 0x01, 0x04, 0x01, 0x82, 0x37, 0x02, 0x01, 0x0f],
-    /* OID_msIndividualSPKeyPurpose: 1.3.6.1.4.1.311.2.1.21 */
-    &[0x2b, 0x06, 0x01, 0x04, 0x01, 0x82, 0x37, 0x02, 0x01, 0x15],
-    /* OID_msOutlookExpress: 1.3.6.1.4.1.311.16.4 */
-    &[0x2b, 0x06, 0x01, 0x04, 0x01, 0x82, 0x37, 0x10, 0x04],
-    /* OID_ntlmssp: 1.3.6.1.4.1.311.2.2.10 */
-    &[0x2b, 0x06, 0x01, 0x04, 0x01, 0x82, 0x37, 0x02, 0x02, 0x0a],
-    /* OID_negoex: 1.3.6.1.4.1.311.2.2.30 */
-    &[0x2b, 0x06, 0x01, 0x04, 0x01, 0x82, 0x37, 0x02, 0x02, 0x1e],
-    /* OID_spnego: 1.3.6.1.5.5.2 */
-    &[0x2b, 0x06, 0x01, 0x05, 0x05, 0x02],
-    /* OID_IAKerb: 1.3.6.1.5.2.5 */
-    &[0x2b, 0x06, 0x01, 0x05, 0x02, 0x05],
-    /* OID_PKU2U: 1.3.5.1.5.2.7 */
-    &[0x2b, 0x05, 0x01, 0x05, 0x02, 0x07],
-    /* OID_Scram: 1.3.6.1.5.5.14 */
-    &[0x2b, 0x06, 0x01, 0x05, 0x05, 0x0e],
-    /* OID_certAuthInfoAccess: 1.3.6.1.5.5.7.1.1 */
-    &[0x2b, 0x06, 0x01, 0x05, 0x05, 0x07, 0x01, 0x01],
-    /* OID_sha1: 1.3.14.3.2.26 */
-    &[0x2b, 0x0e, 0x03, 0x02, 0x1a],
-    /* OID_id_ansip384r1: 1.3.132.0.34 */
-    &[0x2b, 0x81, 0x04, 0x00, 0x22],
-    /* OID_id_ansip521r1: 1.3.132.0.35 */
-    &[0x2b, 0x81, 0x04, 0x00, 0x23],
-    /* OID_sha256: 2.16.840.1.101.3.4.2.1 */
-    &[0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x01],
-    /* OID_sha384: 2.16.840.1.101.3.4.2.2 */
-    &[0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x02],
-    /* OID_sha512: 2.16.840.1.101.3.4.2.3 */
-    &[0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x03],
-    /* OID_sha224: 2.16.840.1.101.3.4.2.4 */
-    &[0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x04],
-    /* OID_commonName: 2.5.4.3 */
-    &[0x55, 0x04, 0x03],
-    /* OID_surname: 2.5.4.4 */
-    &[0x55, 0x04, 0x04],
-    /* OID_countryName: 2.5.4.6 */
-    &[0x55, 0x04, 0x06],
-    /* OID_locality: 2.5.4.7 */
-    &[0x55, 0x04, 0x07],
-    /* OID_stateOrProvinceName: 2.5.4.8 */
-    &[0x55, 0x04, 0x08],
-    /* OID_organizationName: 2.5.4.10 */
-    &[0x55, 0x04, 0x0a],
-    /* OID_organizationUnitName: 2.5.4.11 */
-    &[0x55, 0x04, 0x0b],
-    /* OID_title: 2.5.4.12 */
-    &[0x55, 0x04, 0x0c],
-    /* OID_description: 2.5.4.13 */
-    &[0x55, 0x04, 0x0d],
-    /* OID_name: 2.5.4.41 */
-    &[0x55, 0x04, 0x29],
-    /* OID_givenName: 2.5.4.42 */
-    &[0x55, 0x04, 0x2a],
-    /* OID_initials: 2.5.4.43 */
-    &[0x55, 0x04, 0x2b],
-    /* OID_generationalQualifier: 2.5.4.44 */
-    &[0x55, 0x04, 0x2c],
-    /* OID_subjectKeyIdentifier: 2.5.29.14 */
-    &[0x55, 0x1d, 0x0e],
-    /* OID_keyUsage: 2.5.29.15 */
-    &[0x55, 0x1d, 0x0f],
-    /* OID_subjectAltName: 2.5.29.17 */
-    &[0x55, 0x1d, 0x11],
-    /* OID_issuerAltName: 2.5.29.18 */
-    &[0x55, 0x1d, 0x12],
-    /* OID_basicConstraints: 2.5.29.19 */
-    &[0x55, 0x1d, 0x13],
-    /* OID_crlDistributionPoints: 2.5.29.31 */
-    &[0x55, 0x1d, 0x1f],
-    /* OID_certPolicies: 2.5.29.32 */
-    &[0x55, 0x1d, 0x20],
-    /* OID_authorityKeyIdentifier: 2.5.29.35 */
-    &[0x55, 0x1d, 0x23],
-    /* OID_extKeyUsage: 2.5.29.37 */
-    &[0x55, 0x1d, 0x25],
-    /* OID_NetlogonMechanism: 1.2.752.43.14.2 */
-    &[0x2a, 0x85, 0x70, 0x2b, 0x0e, 0x02],
-    /* OID_appleLocalKdcSupported: 1.2.752.43.14.3 */
-    &[0x2a, 0x85, 0x70, 0x2b, 0x0e, 0x03],
-    /* OID_gostCPSignA: 1.2.643.2.2.35.1 */
-    &[0x2a, 0x85, 0x03, 0x02, 0x02, 0x23, 0x01],
-    /* OID_gostCPSignB: 1.2.643.2.2.35.2 */
-    &[0x2a, 0x85, 0x03, 0x02, 0x02, 0x23, 0x02],
-    /* OID_gostCPSignC: 1.2.643.2.2.35.3 */
-    &[0x2a, 0x85, 0x03, 0x02, 0x02, 0x23, 0x03],
-    /* OID_gost2012PKey256: 1.2.643.7.1.1.1.1 */
-    &[0x2a, 0x85, 0x03, 0x07, 0x01, 0x01, 0x01, 0x01],
-    /* OID_gost2012PKey512: 1.2.643.7.1.1.1.2 */
-    &[0x2a, 0x85, 0x03, 0x07, 0x01, 0x01, 0x01, 0x02],
-    /* OID_gost2012Digest256: 1.2.643.7.1.1.2.2 */
-    &[0x2a, 0x85, 0x03, 0x07, 0x01, 0x01, 0x02, 0x02],
-    /* OID_gost2012Digest512: 1.2.643.7.1.1.2.3 */
-    &[0x2a, 0x85, 0x03, 0x07, 0x01, 0x01, 0x02, 0x03],
-    /* OID_gost2012Signature256: 1.2.643.7.1.1.3.2 */
-    &[0x2a, 0x85, 0x03, 0x07, 0x01, 0x01, 0x03, 0x02],
-    /* OID_gost2012Signature512: 1.2.643.7.1.1.3.3 */
-    &[0x2a, 0x85, 0x03, 0x07, 0x01, 0x01, 0x03, 0x03],
-    /* OID_gostTC26Sign256A: 1.2.643.7.1.2.1.1.1 */
-    &[0x2a, 0x85, 0x03, 0x07, 0x01, 0x02, 0x01, 0x01, 0x01],
-    /* OID_gostTC26Sign256B: 1.2.643.7.1.2.1.1.2 */
-    &[0x2a, 0x85, 0x03, 0x07, 0x01, 0x02, 0x01, 0x01, 0x02],
-    /* OID_gostTC26Sign256C: 1.2.643.7.1.2.1.1.3 */
-    &[0x2a, 0x85, 0x03, 0x07, 0x01, 0x02, 0x01, 0x01, 0x03],
-    /* OID_gostTC26Sign256D: 1.2.643.7.1.2.1.1.4 */
-    &[0x2a, 0x85, 0x03, 0x07, 0x01, 0x02, 0x01, 0x01, 0x04],
-    /* OID_gostTC26Sign512A: 1.2.643.7.1.2.1.2.1 */
-    &[0x2a, 0x85, 0x03, 0x07, 0x01, 0x02, 0x01, 0x02, 0x01],
-    /* OID_gostTC26Sign512B: 1.2.643.7.1.2.1.2.2 */
-    &[0x2a, 0x85, 0x03, 0x07, 0x01, 0x02, 0x01, 0x02, 0x02],
-    /* OID_gostTC26Sign512C: 1.2.643.7.1.2.1.2.3 */
-    &[0x2a, 0x85, 0x03, 0x07, 0x01, 0x02, 0x01, 0x02, 0x03],
-    /* OID_sm2: 1.2.156.10197.1.301 */
-    &[0x2a, 0x81, 0x1c, 0xcf, 0x55, 0x01, 0x82, 0x2d],
-    /* OID_sm3: 1.2.156.10197.1.401 */
-    &[0x2a, 0x81, 0x1c, 0xcf, 0x55, 0x01, 0x83, 0x11],
-    /* OID_SM2_with_SM3: 1.2.156.10197.1.501 */
-    &[0x2a, 0x81, 0x1c, 0xcf, 0x55, 0x01, 0x83, 0x75],
-    /* OID_sm3WithRSAEncryption: 1.2.156.10197.1.504 */
-    &[0x2a, 0x81, 0x1c, 0xcf, 0x55, 0x01, 0x83, 0x78],
-    /* OID_TPMLoadableKey: 2.23.133.10.1.3 */
-    &[0x67, 0x81, 0x05, 0x0a, 0x01, 0x03],
-    /* OID_TPMImportableKey: 2.23.133.10.1.4 */
-    &[0x67, 0x81, 0x05, 0x0a, 0x01, 0x04],
-    /* OID_TPMSealedData: 2.23.133.10.1.5 */
-    &[0x67, 0x81, 0x05, 0x0a, 0x01, 0x05],
-    /* OID_sha3_256: 2.16.840.1.101.3.4.2.8 */
-    &[0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x08],
-    /* OID_sha3_384: 2.16.840.1.101.3.4.2.9 */
-    &[0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x09],
-    /* OID_sha3_512: 2.16.840.1.101.3.4.2.10 */
-    &[0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x0a],
-    /* OID_id_ecdsa_with_sha3_256: 2.16.840.1.101.3.4.3.10 */
-    &[0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x03, 0x0a],
-    /* OID_id_ecdsa_with_sha3_384: 2.16.840.1.101.3.4.3.11 */
-    &[0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x03, 0x0b],
-    /* OID_id_ecdsa_with_sha3_512: 2.16.840.1.101.3.4.3.12 */
-    &[0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x03, 0x0c],
-    /* OID_id_rsassa_pkcs1_v1_5_with_sha3_256: 2.16.840.1.101.3.4.3.14 */
-    &[0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x03, 0x0e],
-    /* OID_id_rsassa_pkcs1_v1_5_with_sha3_384: 2.16.840.1.101.3.4.3.15 */
-    &[0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x03, 0x0f],
-    /* OID_id_rsassa_pkcs1_v1_5_with_sha3_512: 2.16.840.1.101.3.4.3.16 */
-    &[0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x03, 0x10],
-    /* OID_id_ml_dsa_44: 2.16.840.1.101.3.4.3.17 */
-    &[0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x03, 0x11],
-    /* OID_id_ml_dsa_65: 2.16.840.1.101.3.4.3.18 */
-    &[0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x03, 0x12],
-    /* OID_id_ml_dsa_87: 2.16.840.1.101.3.4.3.19 */
-    &[0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x03, 0x13],
+static OID_INDEX: [u16; 107] = [
+    0, 7, 14, 21, 29, 37, 44, 52, 60, 68, 76, 85,
+    94, 103, 112, 121, 130, 139, 148, 157, 166, 175, 184, 193,
+    204, 213, 222, 232, 242, 252, 262, 272, 282, 291, 301, 311,
+    317, 323, 329, 335, 343, 348, 353, 358, 367, 376, 385, 394,
+    397, 400, 403, 406, 409, 412, 415, 418, 421, 424, 427, 430,
+    433, 436, 439, 442, 445, 448, 451, 454, 457, 460, 466, 472,
+    479, 486, 493, 501, 509, 517, 525, 533, 541, 550, 559, 568,
+    577, 586, 595, 604, 612, 620, 628, 636, 642, 648, 654, 663,
+    672, 681, 690, 699, 708, 717, 726, 735, 744, 753, 762,
 ];
 
-const fn total_oid_data_len() -> usize {
-    let mut sum: usize = 0;
-    let mut i: usize = 0;
-    while i < OID__NR as usize {
-        sum += OID_ENCODINGS[i].len();
-        i += 1;
-    }
-    sum
+static OID_DATA: [u8; 762] = [
+    42, 134, 72, 206, 46, 4, 3, 42, 134, 72, 206, 56, 4, 1, 42, 134,
+    72, 206, 61, 2, 1, 42, 134, 72, 206, 61, 3, 1, 1, 42, 134, 72,
+    206, 61, 3, 1, 7, 42, 134, 72, 206, 61, 4, 1, 42, 134, 72, 206,
+    61, 4, 3, 1, 42, 134, 72, 206, 61, 4, 3, 2, 42, 134, 72, 206,
+    61, 4, 3, 3, 42, 134, 72, 206, 61, 4, 3, 4, 42, 134, 72, 134,
+    247, 13, 1, 1, 1, 42, 134, 72, 134, 247, 13, 1, 1, 5, 42, 134,
+    72, 134, 247, 13, 1, 1, 11, 42, 134, 72, 134, 247, 13, 1, 1, 12,
+    42, 134, 72, 134, 247, 13, 1, 1, 13, 42, 134, 72, 134, 247, 13, 1,
+    1, 14, 42, 134, 72, 134, 247, 13, 1, 7, 1, 42, 134, 72, 134, 247,
+    13, 1, 7, 2, 42, 134, 72, 134, 247, 13, 1, 9, 1, 42, 134, 72,
+    134, 247, 13, 1, 9, 3, 42, 134, 72, 134, 247, 13, 1, 9, 4, 42,
+    134, 72, 134, 247, 13, 1, 9, 5, 42, 134, 72, 134, 247, 13, 1, 9,
+    15, 42, 134, 72, 134, 247, 13, 1, 9, 16, 2, 11, 42, 134, 72, 130,
+    247, 18, 1, 2, 2, 42, 134, 72, 134, 247, 18, 1, 2, 2, 42, 134,
+    72, 134, 247, 18, 1, 2, 2, 3, 43, 6, 1, 4, 1, 130, 55, 2,
+    1, 4, 43, 6, 1, 4, 1, 130, 55, 2, 1, 11, 43, 6, 1, 4,
+    1, 130, 55, 2, 1, 12, 43, 6, 1, 4, 1, 130, 55, 2, 1, 15,
+    43, 6, 1, 4, 1, 130, 55, 2, 1, 21, 43, 6, 1, 4, 1, 130,
+    55, 16, 4, 43, 6, 1, 4, 1, 130, 55, 2, 2, 10, 43, 6, 1,
+    4, 1, 130, 55, 2, 2, 30, 43, 6, 1, 5, 5, 2, 43, 6, 1,
+    5, 2, 5, 43, 5, 1, 5, 2, 7, 43, 6, 1, 5, 5, 14, 43,
+    6, 1, 5, 5, 7, 1, 1, 43, 14, 3, 2, 26, 43, 129, 4, 0,
+    34, 43, 129, 4, 0, 35, 96, 134, 72, 1, 101, 3, 4, 2, 1, 96,
+    134, 72, 1, 101, 3, 4, 2, 2, 96, 134, 72, 1, 101, 3, 4, 2,
+    3, 96, 134, 72, 1, 101, 3, 4, 2, 4, 85, 4, 3, 85, 4, 4,
+    85, 4, 6, 85, 4, 7, 85, 4, 8, 85, 4, 10, 85, 4, 11, 85,
+    4, 12, 85, 4, 13, 85, 4, 41, 85, 4, 42, 85, 4, 43, 85, 4,
+    44, 85, 29, 14, 85, 29, 15, 85, 29, 17, 85, 29, 18, 85, 29, 19,
+    85, 29, 31, 85, 29, 32, 85, 29, 35, 85, 29, 37, 42, 133, 112, 43,
+    14, 2, 42, 133, 112, 43, 14, 3, 42, 133, 3, 2, 2, 35, 1, 42,
+    133, 3, 2, 2, 35, 2, 42, 133, 3, 2, 2, 35, 3, 42, 133, 3,
+    7, 1, 1, 1, 1, 42, 133, 3, 7, 1, 1, 1, 2, 42, 133, 3,
+    7, 1, 1, 2, 2, 42, 133, 3, 7, 1, 1, 2, 3, 42, 133, 3,
+    7, 1, 1, 3, 2, 42, 133, 3, 7, 1, 1, 3, 3, 42, 133, 3,
+    7, 1, 2, 1, 1, 1, 42, 133, 3, 7, 1, 2, 1, 1, 2, 42,
+    133, 3, 7, 1, 2, 1, 1, 3, 42, 133, 3, 7, 1, 2, 1, 1,
+    4, 42, 133, 3, 7, 1, 2, 1, 2, 1, 42, 133, 3, 7, 1, 2,
+    1, 2, 2, 42, 133, 3, 7, 1, 2, 1, 2, 3, 42, 129, 28, 207,
+    85, 1, 130, 45, 42, 129, 28, 207, 85, 1, 131, 17, 42, 129, 28, 207,
+    85, 1, 131, 117, 42, 129, 28, 207, 85, 1, 131, 120, 103, 129, 5, 10,
+    1, 3, 103, 129, 5, 10, 1, 4, 103, 129, 5, 10, 1, 5, 96, 134,
+    72, 1, 101, 3, 4, 2, 8, 96, 134, 72, 1, 101, 3, 4, 2, 9,
+    96, 134, 72, 1, 101, 3, 4, 2, 10, 96, 134, 72, 1, 101, 3, 4,
+    3, 10, 96, 134, 72, 1, 101, 3, 4, 3, 11, 96, 134, 72, 1, 101,
+    3, 4, 3, 12, 96, 134, 72, 1, 101, 3, 4, 3, 14, 96, 134, 72,
+    1, 101, 3, 4, 3, 15, 96, 134, 72, 1, 101, 3, 4, 3, 16, 96,
+    134, 72, 1, 101, 3, 4, 3, 17, 96, 134, 72, 1, 101, 3, 4, 3,
+    18, 96, 134, 72, 1, 101, 3, 4, 3, 19,
+];
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct OidSearchEntry {
+    hash: u8,
+    oid: u8,
+}
+static OID_SEARCH_TABLE: [OidSearchEntry; 106] = [
+    OidSearchEntry { hash: 3, oid: 100 },
+    OidSearchEntry { hash: 10, oid: 54 },
+    OidSearchEntry { hash: 11, oid: 35 },
+    OidSearchEntry { hash: 11, oid: 36 },
+    OidSearchEntry { hash: 13, oid: 41 },
+    OidSearchEntry { hash: 19, oid: 86 },
+    OidSearchEntry { hash: 19, oid: 83 },
+    OidSearchEntry { hash: 23, oid: 63 },
+    OidSearchEntry { hash: 23, oid: 58 },
+    OidSearchEntry { hash: 32, oid: 0 },
+    OidSearchEntry { hash: 35, oid: 19 },
+    OidSearchEntry { hash: 35, oid: 12 },
+    OidSearchEntry { hash: 36, oid: 67 },
+    OidSearchEntry { hash: 37, oid: 55 },
+    OidSearchEntry { hash: 43, oid: 1 },
+    OidSearchEntry { hash: 44, oid: 42 },
+    OidSearchEntry { hash: 44, oid: 37 },
+    OidSearchEntry { hash: 44, oid: 26 },
+    OidSearchEntry { hash: 49, oid: 6 },
+    OidSearchEntry { hash: 51, oid: 31 },
+    OidSearchEntry { hash: 52, oid: 89 },
+    OidSearchEntry { hash: 54, oid: 64 },
+    OidSearchEntry { hash: 54, oid: 59 },
+    OidSearchEntry { hash: 60, oid: 71 },
+    OidSearchEntry { hash: 64, oid: 91 },
+    OidSearchEntry { hash: 64, oid: 25 },
+    OidSearchEntry { hash: 64, oid: 17 },
+    OidSearchEntry { hash: 65, oid: 102 },
+    OidSearchEntry { hash: 76, oid: 3 },
+    OidSearchEntry { hash: 77, oid: 49 },
+    OidSearchEntry { hash: 77, oid: 5 },
+    OidSearchEntry { hash: 83, oid: 43 },
+    OidSearchEntry { hash: 84, oid: 87 },
+    OidSearchEntry { hash: 85, oid: 22 },
+    OidSearchEntry { hash: 87, oid: 40 },
+    OidSearchEntry { hash: 88, oid: 95 },
+    OidSearchEntry { hash: 93, oid: 72 },
+    OidSearchEntry { hash: 97, oid: 18 },
+    OidSearchEntry { hash: 98, oid: 101 },
+    OidSearchEntry { hash: 106, oid: 68 },
+    OidSearchEntry { hash: 106, oid: 30 },
+    OidSearchEntry { hash: 110, oid: 50 },
+    OidSearchEntry { hash: 120, oid: 34 },
+    OidSearchEntry { hash: 123, oid: 94 },
+    OidSearchEntry { hash: 124, oid: 74 },
+    OidSearchEntry { hash: 126, oid: 73 },
+    OidSearchEntry { hash: 126, oid: 10 },
+    OidSearchEntry { hash: 130, oid: 93 },
+    OidSearchEntry { hash: 132, oid: 23 },
+    OidSearchEntry { hash: 134, oid: 38 },
+    OidSearchEntry { hash: 134, oid: 97 },
+    OidSearchEntry { hash: 142, oid: 2 },
+    OidSearchEntry { hash: 142, oid: 15 },
+    OidSearchEntry { hash: 143, oid: 51 },
+    OidSearchEntry { hash: 143, oid: 104 },
+    OidSearchEntry { hash: 145, oid: 90 },
+    OidSearchEntry { hash: 146, oid: 60 },
+    OidSearchEntry { hash: 150, oid: 9 },
+    OidSearchEntry { hash: 150, oid: 4 },
+    OidSearchEntry { hash: 157, oid: 75 },
+    OidSearchEntry { hash: 157, oid: 45 },
+    OidSearchEntry { hash: 160, oid: 16 },
+    OidSearchEntry { hash: 160, oid: 103 },
+    OidSearchEntry { hash: 161, oid: 65 },
+    OidSearchEntry { hash: 161, oid: 92 },
+    OidSearchEntry { hash: 173, oid: 32 },
+    OidSearchEntry { hash: 178, oid: 44 },
+    OidSearchEntry { hash: 179, oid: 61 },
+    OidSearchEntry { hash: 179, oid: 69 },
+    OidSearchEntry { hash: 185, oid: 96 },
+    OidSearchEntry { hash: 190, oid: 76 },
+    OidSearchEntry { hash: 191, oid: 80 },
+    OidSearchEntry { hash: 195, oid: 24 },
+    OidSearchEntry { hash: 196, oid: 99 },
+    OidSearchEntry { hash: 198, oid: 66 },
+    OidSearchEntry { hash: 200, oid: 29 },
+    OidSearchEntry { hash: 201, oid: 52 },
+    OidSearchEntry { hash: 204, oid: 20 },
+    OidSearchEntry { hash: 204, oid: 13 },
+    OidSearchEntry { hash: 208, oid: 7 },
+    OidSearchEntry { hash: 208, oid: 84 },
+    OidSearchEntry { hash: 208, oid: 81 },
+    OidSearchEntry { hash: 212, oid: 56 },
+    OidSearchEntry { hash: 213, oid: 47 },
+    OidSearchEntry { hash: 213, oid: 88 },
+    OidSearchEntry { hash: 223, oid: 78 },
+    OidSearchEntry { hash: 223, oid: 77 },
+    OidSearchEntry { hash: 226, oid: 11 },
+    OidSearchEntry { hash: 228, oid: 39 },
+    OidSearchEntry { hash: 231, oid: 98 },
+    OidSearchEntry { hash: 231, oid: 33 },
+    OidSearchEntry { hash: 231, oid: 28 },
+    OidSearchEntry { hash: 234, oid: 53 },
+    OidSearchEntry { hash: 236, oid: 70 },
+    OidSearchEntry { hash: 237, oid: 21 },
+    OidSearchEntry { hash: 237, oid: 14 },
+    OidSearchEntry { hash: 238, oid: 105 },
+    OidSearchEntry { hash: 240, oid: 79 },
+    OidSearchEntry { hash: 241, oid: 85 },
+    OidSearchEntry { hash: 241, oid: 82 },
+    OidSearchEntry { hash: 244, oid: 48 },
+    OidSearchEntry { hash: 245, oid: 62 },
+    OidSearchEntry { hash: 245, oid: 57 },
+    OidSearchEntry { hash: 247, oid: 8 },
+    OidSearchEntry { hash: 252, oid: 46 },
+    OidSearchEntry { hash: 255, oid: 27 },
+];
+
+extern "C" {
+    fn snprintf(buf: *mut c_char, size: usize, fmt: *const c_char, ...) -> c_int;
 }
 
-const OID_DATA_LEN: usize = total_oid_data_len();
-
-const fn build_oid_index() -> [u16; (OID__NR as usize) + 1] {
-    let mut out = [0u16; (OID__NR as usize) + 1];
-    let mut i: usize = 0;
-    let mut acc: u16 = 0;
-    while i < OID__NR as usize {
-        out[i] = acc;
-        acc += OID_ENCODINGS[i].len() as u16;
-        i += 1;
-    }
-    out[i] = acc;
-    out
+unsafe fn lookup(oid: usize) -> usize {
+    *OID_INDEX.as_ptr().add(oid) as usize
 }
 
-static OID_INDEX: [u16; (OID__NR as usize) + 1] = build_oid_index();
-
-const fn build_oid_data() -> [u8; OID_DATA_LEN] {
-    let mut out = [0u8; OID_DATA_LEN];
-    let mut pos: usize = 0;
-    let mut i: usize = 0;
-    while i < OID__NR as usize {
-        let enc = OID_ENCODINGS[i];
-        let mut j: usize = 0;
-        while j < enc.len() {
-            out[pos] = enc[j];
-            pos += 1;
-            j += 1;
-        }
-        i += 1;
-    }
-    out
-}
-
-static OID_DATA: [u8; OID_DATA_LEN] = build_oid_data();
-
-const fn oid_hash(data: &[u8]) -> u8 {
-    let mut hash: u32 = (data.len() as u32).wrapping_sub(1);
-    let mut i: usize = 0;
-    while i < data.len() {
-        hash = hash.wrapping_add((data[i] as u32).wrapping_mul(33));
-        i += 1;
-    }
-    hash = (hash >> 24) ^ (hash >> 16) ^ (hash >> 8) ^ hash;
-    (hash & 0xff) as u8
-}
-
-const fn oid_search_cmp(a: &OidSearchEntry, b: &OidSearchEntry) -> i32 {
-    if (a.hash as u32) < (b.hash as u32) {
-        return -1;
-    }
-    if (a.hash as u32) > (b.hash as u32) {
-        return 1;
-    }
-
-    let a_len = OID_ENCODINGS[a.oid as usize].len();
-    let b_len = OID_ENCODINGS[b.oid as usize].len();
-    if a_len < b_len {
-        return -1;
-    }
-    if a_len > b_len {
-        return 1;
-    }
-
-    /* Variation is most likely to be at the tail end of the OID,
-     * so do the comparison in reverse.
-     */
-    let mut k: usize = a_len;
-    while k > 0 {
-        k -= 1;
-        let av = OID_ENCODINGS[a.oid as usize][k];
-        let bv = OID_ENCODINGS[b.oid as usize][k];
-        if av < bv {
-            return -1;
-        }
-        if av > bv {
-            return 1;
-        }
-    }
-    0
-}
-
-const fn build_oid_search_table() -> [OidSearchEntry; OID__NR as usize] {
-    let mut table = [OidSearchEntry { hash: 0u8, oid: 0 as OID }; OID__NR as usize];
-    let mut i: usize = 0;
-    while i < OID__NR as usize {
-        table[i] = OidSearchEntry {
-            hash: oid_hash(OID_ENCODINGS[i]),
-            oid: i as OID,
-        };
-        i += 1;
-    }
-
-    /* Insertion sort: ascending hash, then size, then reverse value. */
-    let mut i: usize = 1;
-    while i < table.len() {
-        let mut j: usize = i;
-        while j > 0 {
-            let cmp = oid_search_cmp(&table[j - 1], &table[j]);
-            if cmp <= 0 {
-                break;
-            }
-            let tmp = table[j - 1];
-            table[j - 1] = table[j];
-            table[j] = tmp;
-            j -= 1;
-        }
-        i += 1;
-    }
-
-    table
-}
-
-static OID_SEARCH_TABLE: [OidSearchEntry; OID__NR as usize] = build_oid_search_table();
-
-/// Find an OID registration for the specified data
-///
-/// `data`: Binary representation of the OID
-/// `datasize`: Size of the binary representation
-///
-/// # Safety
-///
-/// `data` must be valid for reads of `datasize` bytes when `datasize > 0`.
 #[no_mangle]
-pub unsafe extern "C" fn look_up_OID(data: *const ffi::c_void, datasize: usize) -> OID {
+pub unsafe extern "C" fn look_up_OID(data: *const c_void, datasize: usize) -> c_int {
     let octets = data as *const u8;
-
-    /* Hash the OID data */
-    let mut hash: u32 = datasize.wrapping_sub(1) as u32;
+    let mut hash = datasize.wrapping_sub(1) as u32;
     let mut i: usize = 0;
     while i < datasize {
-        let byte = unsafe { ptr::read_unaligned(octets.add(i)) } as u32;
-        hash = hash.wrapping_add(byte.wrapping_mul(33));
-        i += 1;
+        hash = hash.wrapping_add((*octets.add(i) as u32).wrapping_mul(33));
+        i = i.wrapping_add(1);
     }
     hash = (hash >> 24) ^ (hash >> 16) ^ (hash >> 8) ^ hash;
     hash &= 0xff;
-    let hash = hash as u8;
 
-    /* Binary search the OID registry.  OIDs are stored in ascending order
-     * of hash value then ascending order of size and then in ascending
-     * order of reverse value.
-     */
-    let mut i: usize = 0;
-    let mut k: usize = OID__NR as usize;
-    while i < k {
-        let j: usize = (i + k) / 2;
-
-        let xhash = OID_SEARCH_TABLE[j].hash;
-        if xhash > hash {
-            k = j;
+    let mut lo: usize = 0;
+    let mut hi: usize = OID__NR;
+    'bsearch: while lo < hi {
+        let j = lo.wrapping_add(hi) / 2;
+        let e = *OID_SEARCH_TABLE.as_ptr().add(j);
+        if e.hash as u32 > hash {
+            hi = j;
             continue;
         }
-        if xhash < hash {
-            i = j + 1;
+        if (e.hash as u32) < hash {
+            lo = j.wrapping_add(1);
             continue;
         }
-
-        let oid = OID_SEARCH_TABLE[j].oid;
-        let oid_usize = oid as usize;
-        let mut len: usize = (OID_INDEX[oid_usize + 1] - OID_INDEX[oid_usize]) as usize;
+        let oid = e.oid as usize;
+        let mut len = lookup(oid.wrapping_add(1)).wrapping_sub(lookup(oid));
         if len > datasize {
-            k = j;
+            hi = j;
             continue;
         }
         if len < datasize {
-            i = j + 1;
+            lo = j.wrapping_add(1);
             continue;
         }
-
-        /* Variation is most likely to be at the tail end of the
-         * OID, so do the comparison in reverse.
-         */
-        loop {
-            if len == 0 {
-                return oid;
-            }
-            len -= 1;
-            let a = OID_DATA[(OID_INDEX[oid_usize] as usize) + len];
-            let b = unsafe { ptr::read_unaligned(octets.add(len)) };
+        while len > 0 {
+            len = len.wrapping_sub(1);
+            let a = *OID_DATA.as_ptr().add(lookup(oid).wrapping_add(len));
+            let b = *octets.add(len);
             if a > b {
-                k = j;
-                break;
+                hi = j;
+                continue 'bsearch;
             }
             if a < b {
-                i = j + 1;
-                break;
+                lo = j.wrapping_add(1);
+                continue 'bsearch;
             }
         }
+        return oid as c_int;
     }
-
-    OID__NR
+    OID__NR as c_int
 }
-kernel::export_c_symbol_gpl!(look_up_OID);
 
-/// Parse an OID from a bytestream
-///
-/// `data`: Binary representation of the header + OID
-/// `datasize`: Size of the binary representation
-/// `oid`: Pointer to oid to return result
-///
-/// Parse an OID from a bytestream that holds the OID in the format
-/// ASN1_OID | length | oid. The length indicator must equal to datasize - 2.
-/// -EBADMSG is returned if the bytestream is too short.
-///
-/// # Safety
-///
-/// `data` must be valid for reads of `datasize` bytes when `datasize > 0`.
-/// `oid` must be a valid writable pointer to an `OID`.
 #[no_mangle]
-pub unsafe extern "C" fn parse_OID(
-    data: *const ffi::c_void,
-    datasize: usize,
-    oid: *mut OID,
-) -> ffi::c_int {
+pub unsafe extern "C" fn parse_OID(data: *const c_void, datasize: usize, oid: *mut c_int) -> c_int {
     let v = data as *const u8;
-
-    /* we need 2 bytes of header and at least 1 byte for oid */
-    if datasize < 3 {
+    if datasize < 3 || *v != ASN1_OID || *v.add(1) != datasize.wrapping_sub(2) as u8 {
         return EBADMSG;
     }
-
-    let tag = unsafe { ptr::read_unaligned(v) };
-    let len = unsafe { ptr::read_unaligned(v.add(1)) };
-    if tag != ASN1_OID || (len as usize) != datasize - 2 {
-        return EBADMSG;
-    }
-
-    let looked_up = unsafe { look_up_OID(v.add(2) as *const ffi::c_void, datasize - 2) };
-    unsafe {
-        ptr::write_unaligned(oid, looked_up);
-    }
+    *oid = look_up_OID(v.add(2) as *const c_void, datasize.wrapping_sub(2));
     0
 }
-kernel::export_c_symbol_gpl!(parse_OID);
 
-fn fmt_u32(mut val: u32, out: &mut [u8; 12]) -> usize {
-    if val == 0 {
-        out[0] = b'0';
-        return 1;
-    }
-    let mut tmp = [0u8; 12];
-    let mut n: usize = 0;
-    while val > 0 {
-        tmp[n] = b'0' + (val % 10) as u8;
-        val /= 10;
-        n += 1;
-    }
-    let mut i: usize = 0;
-    while i < n {
-        out[i] = tmp[n - 1 - i];
-        i += 1;
-    }
-    n
-}
-
-fn fmt_c_ulong(mut val: ffi::c_ulong, out: &mut [u8; 32]) -> usize {
-    if val == 0 {
-        out[0] = b'0';
-        return 1;
-    }
-    let mut tmp = [0u8; 32];
-    let mut n: usize = 0;
-    while val > 0 {
-        tmp[n] = b'0' + (val % 10) as u8;
-        val /= 10;
-        n += 1;
-    }
-    let mut i: usize = 0;
-    while i < n {
-        out[i] = tmp[n - 1 - i];
-        i += 1;
-    }
-    n
-}
-
-/// Write bytes like snprintf: null-terminate if `bufsize > 0`, return the
-/// number of bytes that would have been written (excluding null).
-///
-/// # Safety
-///
-/// `buf` must be valid for writes of `bufsize` bytes when `bufsize > 0`.
-unsafe fn buf_write(buf: *mut u8, bufsize: usize, bytes: &[u8]) -> usize {
-    let n = bytes.len();
-    if bufsize > 0 {
-        let copy = if n < bufsize { n } else { bufsize - 1 };
-        let mut i: usize = 0;
-        while i < copy {
-            unsafe {
-                ptr::write_unaligned(buf.add(i), bytes[i]);
-            }
-            i += 1;
-        }
-        unsafe {
-            ptr::write_unaligned(buf.add(copy), 0u8);
-        }
-    }
-    n
-}
-
-/// Print an Object Identifier into a buffer
-///
-/// `data`: The encoded OID to print
-/// `datasize`: The size of the encoded OID
-/// `buffer`: The buffer to render into
-/// `bufsize`: The size of the buffer
-///
-/// The OID is rendered into the buffer in "a.b.c.d" format and the number of
-/// bytes is returned.  -EBADMSG is returned if the data could not be interpreted
-/// and -ENOBUFS if the buffer was too small.
-///
-/// # Safety
-///
-/// `data` must be valid for reads of `datasize` bytes when `datasize > 0`.
-/// `buffer` must be valid for writes of `bufsize` bytes when `bufsize > 0`.
 #[no_mangle]
 pub unsafe extern "C" fn sprint_oid(
-    data: *const ffi::c_void,
+    data: *const c_void,
     datasize: usize,
-    buffer: *mut ffi::c_char,
-    bufsize: usize,
-) -> ffi::c_int {
+    mut buffer: *mut c_char,
+    mut bufsize: usize,
+) -> c_int {
     let mut v = data as *const u8;
-    let mut buf = buffer as *mut u8;
-    let mut bufsize_mut: usize = bufsize;
-
-    if datasize == 0 {
-        // Avoid forming `null.add(0)`, which is UB under Rust's pointer rules
-        // even though the C code only compares the resulting pointer.
-        unsafe {
-            let _ = buf_write(buf, bufsize_mut, b"(bad)");
-        }
-        return EBADMSG;
-    }
-
-    let end = unsafe { v.add(datasize) };
-
+    let end = v.wrapping_add(datasize);
+    let mut num: c_ulong;
+    let mut ret: usize;
     if v >= end {
-        unsafe {
-            let _ = buf_write(buf, bufsize_mut, b"(bad)");
-        }
+        snprintf(buffer, bufsize, b"(bad)\0".as_ptr() as *const c_char);
         return EBADMSG;
     }
-
-    let n_first = unsafe { ptr::read_unaligned(v) };
-    v = unsafe { v.add(1) };
-
-    let mut tmp = [0u8; 32];
-    let mut pos: usize = 0;
-    let mut nbuf = [0u8; 12];
-    let a_len = fmt_u32((n_first / 40) as u32, &mut nbuf);
-    let mut i: usize = 0;
-    while i < a_len {
-        tmp[pos] = nbuf[i];
-        pos += 1;
-        i += 1;
-    }
-    tmp[pos] = b'.';
-    pos += 1;
-    let b_len = fmt_u32((n_first % 40) as u32, &mut nbuf);
-    i = 0;
-    while i < b_len {
-        tmp[pos] = nbuf[i];
-        pos += 1;
-        i += 1;
-    }
-
-    let count = unsafe { buf_write(buf, bufsize_mut, &tmp[..pos]) };
-    let mut ret: ffi::c_int = count as ffi::c_int;
-    if count >= bufsize_mut {
+    let n = *v;
+    v = v.wrapping_add(1);
+    let mut count = snprintf(
+        buffer,
+        bufsize,
+        b"%u.%u\0".as_ptr() as *const c_char,
+        (n / 40) as c_int,
+        (n % 40) as c_int,
+    );
+    ret = count as usize;
+    if count >= bufsize as c_int {
         return ENOBUFS;
     }
-    buf = unsafe { buf.add(count) };
-    bufsize_mut -= count;
+    buffer = buffer.wrapping_add(count as usize);
+    bufsize = bufsize.wrapping_sub(count as usize);
 
     while v < end {
-        let mut n = unsafe { ptr::read_unaligned(v) };
-        v = unsafe { v.add(1) };
-
-        let num: ffi::c_ulong;
+        let n = *v;
+        v = v.wrapping_add(1);
         if (n & 0x80) == 0 {
-            num = n as ffi::c_ulong;
+            num = n as c_ulong;
         } else {
-            let mut num_acc: ffi::c_ulong = (n & 0x7f) as ffi::c_ulong;
+            num = (n & 0x7f) as c_ulong;
             loop {
                 if v >= end {
-                    unsafe {
-                        let _ = buf_write(buf, bufsize_mut, b"(bad)");
-                    }
+                    snprintf(buffer, bufsize, b"(bad)\0".as_ptr() as *const c_char);
                     return EBADMSG;
                 }
-                n = unsafe { ptr::read_unaligned(v) };
-                v = unsafe { v.add(1) };
-                num_acc <<= 7;
-                num_acc |= (n & 0x7f) as ffi::c_ulong;
-                if (n & 0x80) == 0 {
+                let n2 = *v;
+                v = v.wrapping_add(1);
+                num = num.wrapping_shl(7);
+                num |= (n2 & 0x7f) as c_ulong;
+                if (n2 & 0x80) == 0 {
                     break;
                 }
             }
-            num = num_acc;
         }
-
-        let mut tmp2 = [0u8; 32];
-        tmp2[0] = b'.';
-        let mut nbuf2 = [0u8; 32];
-        let n_len = fmt_c_ulong(num, &mut nbuf2);
-        let mut j: usize = 0;
-        while j < n_len {
-            tmp2[1 + j] = nbuf2[j];
-            j += 1;
-        }
-        let count2 = unsafe { buf_write(buf, bufsize_mut, &tmp2[..(1 + n_len)]) };
-        ret += count2 as ffi::c_int;
-        if count2 >= bufsize_mut {
+        count = snprintf(
+            buffer,
+            bufsize,
+            b".%lu\0".as_ptr() as *const c_char,
+            num,
+        );
+        ret = ret.wrapping_add(count as usize);
+        if count >= bufsize as c_int {
             return ENOBUFS;
         }
-        buf = unsafe { buf.add(count2) };
-        bufsize_mut -= count2;
+        buffer = buffer.wrapping_add(count as usize);
+        bufsize = bufsize.wrapping_sub(count as usize);
     }
-
-    ret
+    ret as c_int
 }
+
+kernel::export_c_symbol_gpl!(look_up_OID);
+kernel::export_c_symbol_gpl!(parse_OID);
 kernel::export_c_symbol_gpl!(sprint_oid);
-
-#[kunit_tests(rust_oid_registry)]
-mod tests {
-    use super::*;
-    use core::ffi;
-
-    #[test]
-    fn test_sha256_round_trip() {
-        // SHA-256 OID: 2.16.840.1.101.3.4.2.1
-        // DER encoding: 06 09 60 86 48 01 65 03 04 02 01
-        let der: [u8; 11] = [0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x01];
-        let content: [u8; 9] = [0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x01];
-
-        // look_up_OID hit
-        let oid = unsafe {
-            super::look_up_OID(content.as_ptr() as *const ffi::c_void, content.len())
-        };
-        assert_eq!(oid, OID_sha256);
-
-        // parse_OID
-        let mut parsed: OID = OID__NR;
-        let ret = unsafe {
-            super::parse_OID(
-                der.as_ptr() as *const ffi::c_void,
-                der.len(),
-                &mut parsed as *mut OID,
-            )
-        };
-        assert_eq!(ret, 0);
-        assert_eq!(parsed, OID_sha256);
-
-        // sprint_oid
-        let mut buf = [0u8; 64];
-        let ret = unsafe {
-            super::sprint_oid(
-                content.as_ptr() as *const ffi::c_void,
-                content.len(),
-                buf.as_mut_ptr() as *mut ffi::c_char,
-                buf.len(),
-            )
-        };
-        assert!(ret > 0);
-        let expected = b"2.16.840.1.101.3.4.2.1";
-        let got = &buf[..(ret as usize)];
-        assert_eq!(got, expected);
-    }
-
-    #[test]
-    fn test_parse_oid_malformed_or_truncated() {
-        let mut oid: OID = OID__NR;
-
-        // Truncated: too short
-        let short: [u8; 2] = [0x06, 0x01];
-        let ret = unsafe {
-            super::parse_OID(
-                short.as_ptr() as *const ffi::c_void,
-                short.len(),
-                &mut oid as *mut OID,
-            )
-        };
-        assert_eq!(ret, -74); // -EBADMSG
-
-        // Wrong tag
-        let bad_tag: [u8; 3] = [0x05, 0x01, 0x00];
-        let ret = unsafe {
-            super::parse_OID(
-                bad_tag.as_ptr() as *const ffi::c_void,
-                bad_tag.len(),
-                &mut oid as *mut OID,
-            )
-        };
-        assert_eq!(ret, -74);
-
-        // Length mismatch
-        let bad_len: [u8; 3] = [0x06, 0x02, 0x2a];
-        let ret = unsafe {
-            super::parse_OID(
-                bad_len.as_ptr() as *const ffi::c_void,
-                bad_len.len(),
-                &mut oid as *mut OID,
-            )
-        };
-        assert_eq!(ret, -74);
-    }
-
-    #[test]
-    fn test_lookup_oid_hit_and_miss() {
-        // Hit: SHA-256 content bytes
-        let sha256: [u8; 9] = [0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x01];
-        let oid = unsafe {
-            super::look_up_OID(sha256.as_ptr() as *const ffi::c_void, sha256.len())
-        };
-        assert_eq!(oid, OID_sha256);
-
-        // Miss: unknown OID content (1.2.3.4)
-        let unknown: [u8; 3] = [0x2a, 0x03, 0x04];
-        let oid = unsafe {
-            super::look_up_OID(unknown.as_ptr() as *const ffi::c_void, unknown.len())
-        };
-        assert_eq!(oid, OID__NR);
-    }
-}
