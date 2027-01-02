@@ -33,3 +33,14 @@
 +}
 +
 +kernel::export_c_symbol_gpl!(display_timings_release);
+--- a/drivers/video/Makefile
++++ b/drivers/video/Makefile
+@@ -17,7 +17,7 @@
+ 
+ obj-y				  += fbdev/
+ 
+-obj-$(CONFIG_VIDEOMODE_HELPERS) += display_timing.o videomode.o
++obj-$(CONFIG_VIDEOMODE_HELPERS) += display_timing_rust.o videomode.o
+ ifeq ($(CONFIG_OF),y)
+ obj-$(CONFIG_VIDEOMODE_HELPERS) += of_display_timing.o of_videomode.o
+ endif
