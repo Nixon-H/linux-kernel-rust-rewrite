@@ -43,7 +43,9 @@ def main() -> None:
     candidates = [
         compact(record)
         for record in payload.get("bugs", [])
-        if "detail_error" not in record and record.get("triage_priority") in {"high", "medium"}
+        if "detail_error" not in record
+        and not record.get("detail_pending")
+        and record.get("triage_priority") in {"high", "medium"}
     ]
     candidates.sort(key=lambda record: (record["triage_priority"] != "high", record["title"] or ""))
     selected = candidates[: args.limit]

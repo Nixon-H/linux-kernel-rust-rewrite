@@ -95,4 +95,73 @@ mod tests {
         let incremental = crc8(&table, &SEQUENCE[5..], first);
         assert_eq!(whole, incremental);
     }
+
+    struct XorShift32(u32);
+
+    impl XorShift32 {
+        fn next(&mut self) -> u32 {
+            let mut x = self.0;
+            x ^= x << 13;
+            x ^= x >> 17;
+            x ^= x << 5;
+            self.0 = x;
+            x
+        }
+    }
+
+    #[test]
+    fn every_polynomial_yields_zero_table_entry_and_identity_on_empty() {
+        let mut table = [0u8; 256];
+        for polynomial in 0u16..256 {
+            let polynomial = polynomial as u8;
+            for msb in [true, false] {
+                if msb {
+                    populate_msb(&mut table, polynomial);
+                } else {
+                    populate_lsb(&mut table, polynomial);
+                }
+                assert_eq!(table[0], 0);
+                for initial in [0u8, 0x55, 0xff] {
+                    assert_eq!(crc8(&table, &[], initial), initial);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn generated_corpus_matches_chunked_and_bytewise_incremental_results() {
+        let mut rng = XorShift32(0x5eed_1234);
+        for _ in 0..64 {
+            let polynomial = (rng.next() & 0xff) as u8;
+            let msb = rng.next() & 1 == 1;
+            let length = (rng.next() as usize) % 2048;
+            let initial = (rng.next() & 0xff) as u8;
+            let mut buffer = [0u8; 2048];
+            for byte in &mut buffer[..length] {
+                *byte = (rng.next() & 0xff) as u8;
+            }
+            let data = &buffer[..length];
+            let mut table = [0u8; 256];
+            if msb {
+                populate_msb(&mut table, polynomial);
+            } else {
+                populate_lsb(&mut table, polynomial);
+            }
+            let whole = crc8(&table, data, initial);
+            let bytewise = data.iter().fold(initial, |crc, byte| {
+                crc8(&table, core::slice::from_ref(byte), crc)
+            });
+            assert_eq!(whole, bytewise);
+
+            let mut chunked = initial;
+            let mut offset = 0usize;
+            while offset < data.len() {
+                let chunk = 1 + (rng.next() as usize) % 97;
+                let end = (offset + chunk).min(data.len());
+                chunked = crc8(&table, &data[offset..end], chunked);
+                offset = end;
+            }
+            assert_eq!(whole, chunked);
+        }
+    }
 }

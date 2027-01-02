@@ -1,0 +1,408 @@
+{
+  "directories": [
+    "lib",
+    "mm",
+    "kernel",
+    "fs"
+  ],
+  "distinct_function_names": 71547,
+  "files_scanned": 3777,
+  "functions_found": 76466,
+  "generated_at": "2027-01-02T05:37:59.822261+00:00",
+  "method": "tokenised top-level C function definitions and identifier call-site matching; macro-generated and indirect calls are unresolved",
+  "per_directory": {
+    "fs": {
+      "call_sites": 301105,
+      "functions": 40965,
+      "resolved": 168150,
+      "unresolved": 132955
+    },
+    "kernel": {
+      "call_sites": 97115,
+      "functions": 20845,
+      "resolved": 51219,
+      "unresolved": 45896
+    },
+    "lib": {
+      "call_sites": 39312,
+      "functions": 6840,
+      "resolved": 19060,
+      "unresolved": 20252
+    },
+    "mm": {
+      "call_sites": 44479,
+      "functions": 7816,
+      "resolved": 18335,
+      "unresolved": 26144
+    }
+  },
+  "resolved_call_sites": 256764,
+  "resolved_edges": 199543,
+  "top_fan_in": [
+    {
+      "callers": 5216,
+      "symbol": "mm/slub.c:kfree"
+    },
+    {
+      "callers": 3430,
+      "symbol": "fs/ext4/ext4.h:le32_to_cpu"
+    },
+    {
+      "callers": 3082,
+      "symbol": "fs/cachefiles/internal.h:ASSERT"
+    },
+    {
+      "callers": 2916,
+      "symbol": "kernel/locking/mutex.c:mutex_unlock"
+    },
+    {
+      "callers": 2477,
+      "symbol": "lib/string.c:memcpy"
+    },
+    {
+      "callers": 2030,
+      "symbol": "kernel/locking/mutex.c:mutex_lock"
+    },
+    {
+      "callers": 1970,
+      "symbol": "fs/f2fs/iostat.c:seq_printf"
+    },
+    {
+      "callers": 1926,
+      "symbol": "lib/string.c:memset"
+    },
+    {
+      "callers": 1926,
+      "symbol": "fs/ocfs2/aops.h:test_bit"
+    },
+    {
+      "callers": 1886,
+      "symbol": "lib/timerqueue.c:container_of"
+    },
+    {
+      "callers": 1853,
+      "symbol": "fs/ntfs/reparse.c:cpu_to_le32"
+    },
+    {
+      "callers": 1536,
+      "symbol": "fs/ntfs3/fslog.c:cpu_to_le16"
+    },
+    {
+      "callers": 1310,
+      "symbol": "kernel/trace/trace_fprobe.c:list_for_each_entry"
+    },
+    {
+      "callers": 1171,
+      "symbol": "fs/lockd/lockd.h:cpu_to_be32"
+    },
+    {
+      "callers": 1125,
+      "symbol": "fs/gfs2/glock.c:min"
+    },
+    {
+      "callers": 1094,
+      "symbol": "lib/string.c:strcmp"
+    },
+    {
+      "callers": 1070,
+      "symbol": "kernel/trace/simple_ring_buffer.c:WRITE_ONCE"
+    },
+    {
+      "callers": 982,
+      "symbol": "lib/string.c:strlen"
+    },
+    {
+      "callers": 971,
+      "symbol": "lib/crypto/aes.c:IS_ENABLED"
+    },
+    {
+      "callers": 912,
+      "symbol": "fs/jfs/jfs_debug.h:assert"
+    },
+    {
+      "callers": 798,
+      "symbol": "kernel/kexec_file.c:min_t"
+    },
+    {
+      "callers": 785,
+      "symbol": "fs/inode.c:iput"
+    },
+    {
+      "callers": 761,
+      "symbol": "fs/ntfs/layout.h:cpu_to_le64"
+    },
+    {
+      "callers": 749,
+      "symbol": "kernel/kprobes.c:lockdep_assert_held"
+    },
+    {
+      "callers": 685,
+      "symbol": "mm/slub.c:kvfree"
+    }
+  ],
+  "top_fan_out": [
+    {
+      "calls": 372,
+      "symbol": "lib/test_maple_tree.c:check_state_handling"
+    },
+    {
+      "calls": 324,
+      "symbol": "lib/test_maple_tree.c:check_fuzzer"
+    },
+    {
+      "calls": 260,
+      "symbol": "lib/test_maple_tree.c:check_ranges"
+    },
+    {
+      "calls": 204,
+      "symbol": "fs/ntfs3/fslog.c:log_replay"
+    },
+    {
+      "calls": 201,
+      "symbol": "fs/smb/server/smb2pdu.c:smb2_open"
+    },
+    {
+      "calls": 185,
+      "symbol": "kernel/bpf/verifier.c:check_kfunc_args"
+    },
+    {
+      "calls": 163,
+      "symbol": "fs/ntfs3/fslog.c:do_action"
+    },
+    {
+      "calls": 134,
+      "symbol": "lib/test_maple_tree.c:maple_tree_seed"
+    },
+    {
+      "calls": 127,
+      "symbol": "fs/f2fs/super.c:f2fs_fill_super"
+    },
+    {
+      "calls": 121,
+      "symbol": "fs/xfs/libxfs/xfs_bmap.c:xfs_bmap_add_extent_delay_real"
+    },
+    {
+      "calls": 118,
+      "symbol": "kernel/bpf/verifier.c:check_kfunc_call"
+    },
+    {
+      "calls": 113,
+      "symbol": "fs/f2fs/debug.c:stat_show"
+    },
+    {
+      "calls": 106,
+      "symbol": "kernel/bpf/verifier.c:check_helper_call"
+    },
+    {
+      "calls": 106,
+      "symbol": "fs/xfs/libxfs/xfs_bmap.c:xfs_bmap_add_extent_unwritten_real"
+    },
+    {
+      "calls": 106,
+      "symbol": "fs/xfs/libxfs/xfs_btree.c:xfs_btree_delrec"
+    },
+    {
+      "calls": 104,
+      "symbol": "fs/ubifs/journal.c:ubifs_jnl_rename"
+    },
+    {
+      "calls": 103,
+      "symbol": "lib/test_maple_tree.c:next_prev_test"
+    },
+    {
+      "calls": 99,
+      "symbol": "fs/xfs/scrub/agheader.c:xchk_superblock"
+    },
+    {
+      "calls": 97,
+      "symbol": "fs/hpfs/ea.c:hpfs_set_ea"
+    },
+    {
+      "calls": 97,
+      "symbol": "fs/squashfs/inode.c:squashfs_read_inode"
+    },
+    {
+      "calls": 97,
+      "symbol": "fs/ubifs/sb.c:create_default_filesystem"
+    },
+    {
+      "calls": 94,
+      "symbol": "fs/ext4/super.c:__ext4_fill_super"
+    },
+    {
+      "calls": 93,
+      "symbol": "lib/test_maple_tree.c:check_gap_combining"
+    },
+    {
+      "calls": 91,
+      "symbol": "fs/btrfs/disk-io.c:open_ctree"
+    },
+    {
+      "calls": 91,
+      "symbol": "fs/ntfs3/inode.c:ntfs_create_inode"
+    }
+  ],
+  "top_unresolved_callees": [
+    {
+      "call_sites": 5776,
+      "name": "spin_unlock"
+    },
+    {
+      "call_sites": 4390,
+      "name": "spin_lock"
+    },
+    {
+      "call_sites": 4386,
+      "name": "IS_ERR"
+    },
+    {
+      "call_sites": 3236,
+      "name": "ERR_PTR"
+    },
+    {
+      "call_sites": 3113,
+      "name": "PTR_ERR"
+    },
+    {
+      "call_sites": 2380,
+      "name": "le16_to_cpu"
+    },
+    {
+      "call_sites": 2016,
+      "name": "pr_err"
+    },
+    {
+      "call_sites": 1842,
+      "name": "READ_ONCE"
+    },
+    {
+      "call_sites": 1821,
+      "name": "list_empty"
+    },
+    {
+      "call_sites": 1589,
+      "name": "mlog_errno"
+    },
+    {
+      "call_sites": 1386,
+      "name": "volatile"
+    },
+    {
+      "call_sites": 1360,
+      "name": "atomic_read"
+    },
+    {
+      "call_sites": 1301,
+      "name": "printk"
+    },
+    {
+      "call_sites": 1297,
+      "name": "brelse"
+    },
+    {
+      "call_sites": 1273,
+      "name": "d_inode"
+    },
+    {
+      "call_sites": 1260,
+      "name": "INIT_LIST_HEAD"
+    },
+    {
+      "call_sites": 1221,
+      "name": "le64_to_cpu"
+    },
+    {
+      "call_sites": 1180,
+      "name": "rcu_read_unlock"
+    },
+    {
+      "call_sites": 1128,
+      "name": "KUNIT_EXPECT_EQ"
+    },
+    {
+      "call_sites": 1123,
+      "name": "file_inode"
+    },
+    {
+      "call_sites": 1076,
+      "name": "be32_to_cpu"
+    },
+    {
+      "call_sites": 1069,
+      "name": "seq_puts"
+    },
+    {
+      "call_sites": 1068,
+      "name": "pr_warn"
+    },
+    {
+      "call_sites": 1052,
+      "name": "cifs_dbg"
+    },
+    {
+      "call_sites": 986,
+      "name": "kzalloc_obj"
+    },
+    {
+      "call_sites": 984,
+      "name": "set_bit"
+    },
+    {
+      "call_sites": 983,
+      "name": "pr_info"
+    },
+    {
+      "call_sites": 975,
+      "name": "rcu_read_lock"
+    },
+    {
+      "call_sites": 966,
+      "name": "mlog"
+    },
+    {
+      "call_sites": 822,
+      "name": "i_size_read"
+    },
+    {
+      "call_sites": 790,
+      "name": "guard"
+    },
+    {
+      "call_sites": 774,
+      "name": "dprintk"
+    },
+    {
+      "call_sites": 753,
+      "name": "list_add_tail"
+    },
+    {
+      "call_sites": 720,
+      "name": "S_ISDIR"
+    },
+    {
+      "call_sites": 713,
+      "name": "list_del"
+    },
+    {
+      "call_sites": 710,
+      "name": "list_del_init"
+    },
+    {
+      "call_sites": 658,
+      "name": "pr_debug"
+    },
+    {
+      "call_sites": 647,
+      "name": "doutc"
+    },
+    {
+      "call_sites": 639,
+      "name": "folio_put"
+    },
+    {
+      "call_sites": 610,
+      "name": "kmalloc"
+    }
+  ],
+  "unresolved_call_sites": 225247
+}

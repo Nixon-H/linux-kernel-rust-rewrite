@@ -36,9 +36,9 @@ Important categories include 2,353 use-after-free records, 1,733 out-of-bounds r
 - Record report URL, identifier, subsystem, affected versions/commits, severity, reproduction evidence, upstream status, proposed correction, and verification evidence.
 - Never publish embargoed or restricted vulnerability details.
 
-## Initial actionable queue
+## Actionable queue
 
-The first detail-enrichment pass was rate-limited by the public dashboard after 30 successful detail responses. Within that seed, 13 records have syz or C reproducer links and are queued for triage. The seven highest-priority candidates are:
+The first detail-enrichment pass was rate-limited by the public dashboard after 30 successful detail responses. A resumed incremental pass on 2027-01-02 enriched the first 250 upstream records with no errors or rate limits (126 C reproducers, 100 syz reproducers) and regenerated a 50-candidate actionable queue in `data/actionable_syzbot_candidates.json`. Candidates have not yet been reproduced locally. The initial seven highest-priority candidates were:
 
 1. `WARNING: proc registration bug in ntfs_put_super` — kernel panic, C reproducer.
 2. `general protection fault in __media_device_register` — null dereference/general protection fault, C and syz reproducers.

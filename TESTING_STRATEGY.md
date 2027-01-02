@@ -14,7 +14,7 @@
 
 ## Current verification
 
-Implemented primitives are tested with host-side Rust unit tests. No kernel boot, KUnit, sanitizer, or syzkaller result is claimed yet.
+Implemented primitives are tested with host-side Rust unit tests (12/12). The CRC8 port is additionally compared against the transcribed C reference over deterministic vectors and a generated corpus. On 2027-01-02 a Rust-for-Linux enabled Linux 7.3.7 kernel with the CRC8 Option-B module was built with Clang 18 and booted in QEMU; the in-kernel differential check passed for 64 generated cases and the test initramfs reached userspace. No KUnit, kselftest, sanitizer, or syzkaller reproduction result is claimed yet.
 
 ## Defect remediation protocol
 
