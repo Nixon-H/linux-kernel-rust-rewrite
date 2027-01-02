@@ -293470,6 +293470,20 @@
    "tier": "source-level-genuine",
    "tier_upgrade_date": "2027-01-02",
    "paradigm": "source-level-rust"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/crc/crc-itu-t.c.rs",
+   "integrated_path": "lib/crc/crc-itu-t_rust.rs",
+   "kind": "bulk-transcription",
+   "reference_obj": "lib/crc/crc-itu-t.o",
+   "reference_obj_sha256": "41c71f0d7dffa1cde651421c9b216c85b62394d7148487aa36312b739658cba9",
+   "sha256": "1a0504d52c62a2ffb4498369c929f5a226b5656db7cec651f78961c5589ad232",
+   "source_path": "lib/crc/crc-itu-t.c",
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations",
+   "wave": "c-lib",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02",
+   "paradigm": "source-level-rust"
   }
  ],
  "control_files": {
@@ -295188,7 +295202,8 @@
   "0405-lib-net_utils-genuine-rust.patch",
   "0406-sound-core-seq-seq_lock-genuine-rust.patch",
   "0407-lib-win_minmax-genuine-rust.patch",
-  "0408-lib-memweight-genuine-rust.patch"
+  "0408-lib-memweight-genuine-rust.patch",
+  "0410-lib-crc-crc-itu-t-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
