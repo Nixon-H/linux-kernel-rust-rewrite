@@ -1,0 +1,7 @@
+# drivers/media/platform/dreamchip/rppx1/rppx1_ltm.c — genuine Rust conversion evidence (2027-01-02)
+
+Artifact: `kernel-rust/drivers/media/platform/dreamchip/rppx1/rppx1_ltm.c.rs`
+Patch: `kernel-integration/linux-7.3.7/0326-drivers-media-platform-dreamchip-rppx1-rppx1_ltm-genuine-rust.patch`
+
+Source-level Rust implementation of the probe callback and ops table.
+Warning-free kbuild compile; undefined symbol and exported table parity; zero panic/unwrap relocations.
