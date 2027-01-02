@@ -1,0 +1,25 @@
+--- /dev/null
++++ b/net/dsa/stubs_rust.rs
+@@ -0,0 +1,11 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++//! Source-level Rust implementation of net/dsa/stubs.c.
++
++#![allow(missing_docs)]
++
++use core::ffi::c_void;
++
++#[no_mangle]
++pub static mut dsa_stubs: *const c_void = core::ptr::null();
++
++kernel::export_c_symbol_gpl!(dsa_stubs);
+--- a/net/dsa/Makefile
++++ b/net/dsa/Makefile
+@@ -2,7 +2,7 @@
+ 
+ # the stubs are built-in whenever DSA is built-in or module
+ ifdef CONFIG_NET_DSA
+-obj-y := stubs.o
++obj-y := stubs_rust.o
+ endif
+ 
+ # the core
