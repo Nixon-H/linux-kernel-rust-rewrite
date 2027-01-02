@@ -10158,3 +10158,7 @@ Replaced the object transcription with a source-level implementation (`kernel-ru
 ## 2027-01-02 — sound/firewire/dice/dice-teac.c converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/sound/firewire/dice/dice-teac.c.rs`, patch `0339-sound-firewire-dice-dice-teac-genuine-rust.patch`). Warning-free compile; oracle parity verified; zero panic/unwrap relocations. Evidence: `evidence/sound-firewire-dice-dice-teac-genuine-20270102/`.
+
+## 2027-01-02 — drivers/media/dvb-frontends/cxd2880/cxd2880_integ.c converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation (`kernel-rust/drivers/media/dvb-frontends/cxd2880/cxd2880_integ.c.rs`, patch `0341-drivers-media-dvb-frontends-cxd2880-integ-genuine-rust.patch`). Warning-free compile; oracle undefined-symbol parity; zero panic/unwrap relocations. Evidence: `evidence/drivers-media-dvb-frontends-cxd2880-cxd2880_integ-genuine-20270102/`.

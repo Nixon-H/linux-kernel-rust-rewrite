@@ -97899,14 +97899,17 @@
   },
   {
    "artifact_path": "kernel-rust/drivers/media/dvb-frontends/cxd2880/cxd2880_integ.c.rs",
-   "integrated_path": null,
+   "integrated_path": "drivers/media/dvb-frontends/cxd2880/cxd2880_integ_rust.rs",
    "kind": "bulk-transcription",
    "reference_obj": "drivers/media/dvb-frontends/cxd2880/cxd2880_integ.o",
    "reference_obj_sha256": "5ddcef86f56c72dd2fedd0f30f020c129db32ab62e23455dc9befcde9e475133",
-   "sha256": "43115c391f64d903379a3d492291c3576dc64d8cc52d05dc05fabb30e7659bc6",
+   "sha256": "6cf783358b156e631b4d48cd3da81d8b040410fcc6ef8c73a93778a10a397576",
    "source_path": "drivers/media/dvb-frontends/cxd2880/cxd2880_integ.c",
-   "verification": "verify_artifact positional deep gate PASS",
-   "wave": "c-drivers-media-0"
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations",
+   "wave": "c-drivers-media-0",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02",
+   "paradigm": "source-level-rust"
   },
   {
    "artifact_path": "kernel-rust/drivers/media/dvb-frontends/cxd2880/cxd2880_io.c.rs",
@@ -294685,7 +294688,8 @@
   "0336-drivers-block-drbd-drbd_buildtag-genuine-rust.patch",
   "0337-sound-firewire-dice-dice-harman-genuine-rust.patch",
   "0338-sound-firewire-dice-dice-focusrite-genuine-rust.patch",
-  "0339-sound-firewire-dice-dice-teac-genuine-rust.patch"
+  "0339-sound-firewire-dice-dice-teac-genuine-rust.patch",
+  "0341-drivers-media-dvb-frontends-cxd2880-integ-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
