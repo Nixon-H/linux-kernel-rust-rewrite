@@ -9957,6 +9957,9 @@ Replaced the empty object transcription with a source-level `CONFIG_INET`/`CONFI
 ## 2027-01-02 — lib/check_signature.c converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/lib/check_signature.c.rs`, patch `0293-lib-check-signature-genuine-rust.patch`). Warning-free compile; zero panic/unwrap relocations. Evidence: `evidence/lib-check-signature-genuine-20270102/`.
+## 2027-01-02 — fs/fs_pin.c transcription converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation of the fs pinning paths (`kernel-rust/fs/fs_pin.c.rs`, patch `0280-fs-pin-genuine-rust.patch`). Warning-free compile; undefined symbols match the C oracle; zero panic/unwrap relocations. Evidence: `evidence/fs-fs_pin-genuine-20270102/`.
 ## 2027-01-02 — genuine batch 3: fs_dirent, netdev_config, compaction, device_cgroup, irq-pic32-evic
 
 Converted another five integrated transcriptions to genuine source-level Rust on `capy/genuine-batch-3`: `fs/fs_dirent.c` (`0280`), `net/core/netdev_config.c` (`0281`), `mm/compaction.c` (`0282`), `security/device_cgroup.c` (`0283`), and `drivers/irqchip/irq-pic32-evic.c` (`0284`).
