@@ -1,0 +1,24 @@
+--- /dev/null
++++ b/lib/crypto/simd_rust.rs
+@@ -0,0 +1,10 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++//! Source-level Rust implementation of lib/crypto/simd.c.
++
++#![allow(missing_docs)]
++
++#[no_mangle]
++#[link_section = ".data..percpu"]
++static mut crypto_simd_disabled_for_test: bool = false;
++
++kernel::export_c_symbol_gpl!(crypto_simd_disabled_for_test);
+--- a/lib/crypto/Makefile
++++ b/lib/crypto/Makefile
+@@ -376,7 +376,7 @@
+ 
+ obj-$(CONFIG_MPILIB) += mpi/
+ 
+-obj-$(CONFIG_CRYPTO_SELFTESTS_FULL)		+= simd.o
++obj-$(CONFIG_CRYPTO_SELFTESTS_FULL)		+= simd_rust.o
+ 
+ # clean-files must be defined unconditionally
+ clean-files += arm/sha256-core.S arm/sha512-core.S

@@ -293554,6 +293554,20 @@
    "tier": "source-level-genuine",
    "tier_upgrade_date": "2027-01-02",
    "paradigm": "source-level-rust"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/crypto/simd.c.rs",
+   "integrated_path": "lib/crypto/simd_rust.rs",
+   "kind": "bulk-transcription",
+   "reference_obj": "lib/crypto/simd.o",
+   "reference_obj_sha256": "814fa72c21b04632dfa09f10a0953611f886ec694afa001f5067a421753c75b1",
+   "sha256": "6b776c4b9847526fff0ae43c69b146686dfd705b67b5a545a4fc994720b17cd8",
+   "source_path": "lib/crypto/simd.c",
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined/export match",
+   "wave": "c-lib",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02",
+   "paradigm": "source-level-rust"
   }
  ],
  "control_files": {
@@ -295278,7 +295292,8 @@
   "0411-drivers-usb-gadget-u_f-genuine-rust.patch",
   "0412-lib-oid_registry-genuine-rust.patch",
   "0413-lib-bitmap-str-genuine-rust.patch",
-  "0414-lib-parser-genuine-rust.patch"
+  "0414-lib-parser-genuine-rust.patch",
+  "0415-lib-crypto-simd-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
