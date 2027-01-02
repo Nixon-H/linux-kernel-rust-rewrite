@@ -293960,6 +293960,20 @@
    "tier": "source-level-genuine",
    "tier_upgrade_date": "2027-01-02",
    "paradigm": "source-level-rust"
+  },
+  {
+   "artifact_path": "kernel-rust/sound/ac97/codec.c.rs",
+   "integrated_path": "sound/ac97/codec_rust.rs",
+   "kind": "bulk-transcription",
+   "reference_obj": "sound/ac97/codec.o",
+   "reference_obj_sha256": "edee5a30a56d34c4fb3624f2eacdf9194f04f6dd8853aca5f5b7d92a70a6bfd2",
+   "sha256": "446dff8f7dbfcfee585f29a111e804b688257425ac7ca69be916a5b13c5ad87a",
+   "source_path": "sound/ac97/codec.c",
+   "verification": "source-level Rust translation of an include-only translation unit; baseline kbuild compile warning-free; empty oracle symbol parity; zero panic/unwrap relocations",
+   "wave": "c-sound-ac97",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02",
+   "paradigm": "source-level-rust"
   }
  ],
  "control_files": {
@@ -295713,7 +295727,8 @@
   "0440-init-version-genuine-rust.patch",
   "0441-net-batman-adv-version-genuine-rust.patch",
   "0442-kernel-locking-irqflag-debug-genuine-rust.patch",
-  "0443-net-6lowpan-nhc-fragment-genuine-rust.patch"
+  "0443-net-6lowpan-nhc-fragment-genuine-rust.patch",
+  "0447-sound-ac97-codec-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",

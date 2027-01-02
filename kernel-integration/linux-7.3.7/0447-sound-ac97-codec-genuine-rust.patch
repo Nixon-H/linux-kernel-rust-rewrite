@@ -1,0 +1,20 @@
+--- /dev/null
++++ b/sound/ac97/codec_rust.rs
+@@ -0,0 +1,8 @@
++// SPDX-License-Identifier: GPL-2.0-only
++//! Source-level Rust implementation of sound/ac97/codec.c.
++//!
++//! This translation unit contains only header includes in the reference source
++//! and therefore contributes no code or data objects.
++
++#![allow(missing_docs)]
++#![allow(dead_code)]
+--- a/sound/ac97/Makefile	2027-01-02 15:40:26.429353671 +0000
++++ b/sound/ac97/Makefile	2027-01-02 15:40:26.429353671 +0000
+@@ -5,5 +5,5 @@
+ 
+ obj-$(CONFIG_AC97_BUS_NEW)	+= ac97.o
+ 
+-ac97-y				+= bus.o codec.o
++ac97-y				+= bus.o codec_rust.o
+ ac97-$(CONFIG_AC97_BUS_COMPAT)	+= snd_ac97_compat.o

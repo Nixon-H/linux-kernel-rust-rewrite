@@ -10574,3 +10574,7 @@ Replaced the object transcription with a source-level implementation (`kernel-ru
 ## 2027-01-02 — net/6lowpan/nhc_fragment.c converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/net/6lowpan/nhc_fragment.c.rs`, patch `0443-net-6lowpan-nhc-fragment-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined parity; modinfo/initcall/addressable metadata parity; zero panic/unwrap relocations. Evidence: `evidence/net-6lowpan-nhc-fragment-genuine-20270102/`.
+
+## 2027-01-02 — sound/ac97/codec.c converted to genuine Rust
+
+Replaced the object transcription with a source-level Rust translation (`kernel-rust/sound/ac97/codec.c.rs`, patch `0447-sound-ac97-codec-genuine-rust.patch`). Warning-free compile; empty oracle symbol parity; zero panic/unwrap relocations. Evidence: `evidence/sound-ac97-codec-genuine-20270102/`.
