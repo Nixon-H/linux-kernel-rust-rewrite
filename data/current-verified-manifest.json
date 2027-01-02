@@ -238678,14 +238678,17 @@
   },
   {
    "artifact_path": "kernel-rust/net/ipv4/netlink.c.rs",
-   "integrated_path": null,
-   "kind": "bulk-transcription",
+   "integrated_path": "net/ipv4/netlink_rust.rs",
+   "kind": "c_source",
    "reference_obj": "net/ipv4/netlink.o",
    "reference_obj_sha256": "5668064631d1831c49d2161583152ca4e16f4d39faff8d656507af3b05232dfa",
-   "sha256": "bd63d217b801fcfdaf4fe89505b8551318f7eab54586d119cfb390182ce0b0fd",
+   "sha256": "47bf9ef6de8c8082c4de95c0d6a038afefb6a0efd5026a38ddb040862081e4ec",
    "source_path": "net/ipv4/netlink.c",
-   "verification": "verify_artifact positional deep gate PASS",
-   "wave": "c-net-ipv4-0"
+   "verification": "source-level Rust port; warning-free kbuild compile; matching symbols, undefineds, control flow, error handling, export/addressable metadata, and relocations; zero panic/unwrap relocations",
+   "wave": "c-net-ipv4-0",
+   "paradigm": "source-level-rust",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02"
   },
   {
    "artifact_path": "kernel-rust/net/ipv4/nexthop.c.rs",
@@ -295798,7 +295801,8 @@
   "0461-net-ipv6-xfrm6-state-genuine-rust.patch",
   "0462-net-ipv4-xfrm4-state-genuine-rust.patch",
   "0463-net-xfrm-xfrm-hash-genuine-rust.patch",
-  "0465-net-ipv4-udp-tunnel-stub-genuine-rust.patch"
+  "0465-net-ipv4-udp-tunnel-stub-genuine-rust.patch",
+  "0467-net-ipv4-netlink-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
