@@ -10414,3 +10414,7 @@ Replaced the object transcription with source-level table definitions (`kernel-r
 ## 2027-01-02 — sound/soc/intel/common/soc-acpi-intel-sdca-quirks.c converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/sound/soc/intel/common/soc-acpi-intel-sdca-quirks.c.rs`, patch `0403-sound-soc-intel-common-soc-acpi-intel-sdca-quirks-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined parity; zero panic/unwrap relocations. Evidence: `evidence/sound-soc-intel-common-soc-acpi-intel-sdca-quirks-genuine-20270102/`.
+
+## 2027-01-02 — sound/soc/intel/common/sof-function-topology-lib.c converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation (`kernel-rust/sound/soc/intel/common/sof-function-topology-lib.c.rs`, patch `0404-sound-soc-intel-common-sof-function-topology-lib-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined parity; zero panic/unwrap relocations. Evidence: `evidence/sound-soc-intel-common-sof-function-topology-lib-genuine-20270102/`.
