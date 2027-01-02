@@ -6815,11 +6815,11 @@
    "integrated_path": "net/ipv6/ip6_checksum_rust.rs",
    "kind": "c_source",
    "paradigm": "source-level-rust",
-   "sha256": "94b8c0111dd6a072ee23421a3c5768cc33b53c113bcb4b5e76a7d71d2d975aa4",
+   "sha256": "c93a28494adb04c0ffa1704fddfbddc6d5d17d595b6d72247abf9bf7fb3af07c",
    "source_path": "net/ipv6/ip6_checksum.c",
    "tier": "source-level-genuine",
-   "tier_upgrade_date": "2026-12-28",
-   "verification": "compile_genuine_port CLEAN + oracle_interface_diff MATCH + independent re-verification + integrated-boot KUnit PASS"
+   "tier_upgrade_date": "2027-01-02",
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations"
   },
   {
    "artifact_path": "kernel-rust/net/ipv6/ip6_icmp.c.rs",
@@ -294492,7 +294492,8 @@
   "0276-faux-genuine-rust.patch",
   "0277-firmware-builtin-main-genuine-rust.patch",
   "0278-ip6-icmp-genuine-rust.patch",
-  "0279-secure-seq-genuine-rust.patch"
+  "0279-secure-seq-genuine-rust.patch",
+  "0292-net-ipv6-ip6_checksum-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
