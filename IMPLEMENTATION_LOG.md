@@ -10186,3 +10186,7 @@ Replaced the object transcription with a source-level implementation (`kernel-ru
 ## 2027-01-02 — sound/firewire/dice/dice-presonus.c converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/sound/firewire/dice/dice-presonus.c.rs`, patch `0346-sound-firewire-dice-dice-presonus-genuine-rust.patch`). Warning-free compile; oracle parity verified; zero panic/unwrap relocations. Evidence: `evidence/sound-firewire-dice-dice-presonus-genuine-20270102/`.
+
+## 2027-01-02 — sound/firewire/dice/dice-alesis.c converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation (`kernel-rust/sound/firewire/dice/dice-alesis.c.rs`, patch `0348-sound-firewire-dice-dice-alesis-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined parity; zero panic/unwrap relocations. Evidence: `evidence/sound-firewire-dice-dice-alesis-genuine-20270102/`.
