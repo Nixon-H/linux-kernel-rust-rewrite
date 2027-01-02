@@ -10311,6 +10311,10 @@ Replaced the object transcription with source-level table definitions. Evidence:
 
 Replaced the object transcription with source-level table definitions (`kernel-rust/drivers/platform/x86/intel/int3472/discrete_quirks.c.rs`, patch `0377-drivers-platform-x86-intel-int3472-discrete_quirks-genuine-rust.patch`). Warning-free compile; oracle symbol size/undefined parity; zero panic/unwrap relocations. Evidence: `evidence/drivers-platform-x86-intel-int3472-discrete_quirks-genuine-20270102/`.
 
+## 2027-01-02 — sound/soc/intel/common/soc-acpi-intel-hda-match.c converted to genuine Rust
+
+Replaced the object transcription with source-level table definitions. Evidence: `evidence/sound-soc-intel-common-soc-acpi-intel-hda-match-genuine-20270102/`.
+
 ## 2027-01-02 — sound/soc/intel/common/soc-acpi-intel-hsw-bdw-match.c converted to genuine Rust
 
-Replaced the object transcription with source-level table definitions (`kernel-rust/sound/soc/intel/common/soc-acpi-intel-hsw-bdw-match.c.rs`, patch `0379-sound-soc-intel-common-soc-acpi-intel-hsw-bdw-match-genuine-rust.patch`). Warning-free compile; oracle symbol size/undefined parity; zero panic/unwrap relocations. Evidence: `evidence/sound-soc-intel-common-soc-acpi-intel-hsw-bdw-match-genuine-20270102/`.
+Replaced the object transcription with source-level table definitions. Evidence: `evidence/sound-soc-intel-common-soc-acpi-intel-hsw-bdw-match-genuine-20270102/`.
