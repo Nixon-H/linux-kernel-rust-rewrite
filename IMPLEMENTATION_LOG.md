@@ -10670,3 +10670,7 @@ Compiled pristine `net/dcb/dcbevent.o` with CONFIG_DCB=y and replaced the transc
 ## 2027-01-02 — net/ipv4/netlink.c converted to genuine Rust
 
 Replaced the transcription with a source-level port preserving protocol validation, extack message handling, GPL export and addressable metadata. Warning-free compile; matching code, symbols and relocations. Evidence: `evidence/net-ipv4-netlink-genuine-20270102/`.
+
+## 2027-01-02 — net/ipv4/fou_nl.c converted to genuine Rust (extended CONFIG_NET_FOU oracle)
+
+Compiled pristine `net/ipv4/fou_nl.o` with CONFIG_NET_FOU=y and replaced the transcription with source-level Rust policy and generic-netlink ops tables. Warning-free compile; matching rodata values, symbols and relocations. Evidence: `evidence/net-ipv4-fou-nl-genuine-20270102/`.
