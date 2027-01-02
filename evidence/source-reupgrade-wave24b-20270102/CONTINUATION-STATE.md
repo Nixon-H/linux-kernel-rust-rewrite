@@ -159,6 +159,19 @@ The foundation. Contains:
 - __pa() on direct-map vaddrs: v - page_offset_base (PAGE_OFFSET_BASE_LINK
   data link in abi).
 
+## MEMORY_INIT.RS — NOW WRITTEN (compile-verified, object-verified)
+- .export_symbol emission VERIFIED byte-exact size: scratch object section
+  is 0x150 == oracle 0x150. 21 records emitted.
+- randomize_va_space=2, highest_memmap_pfn, fault_around_bytes=65536 statics.
+- mm_trace_rss_stat, vma_pgtable_walk_begin/end, __might_fault implemented.
+- OPEN: fault_around_bytes placement — dead-stripped in scratch (unused);
+  needs the fault_around consumer or `used` linkage. read_mostly object size
+  4 vs oracle 0x14 — reconcile at integration.
+- OPEN: .initcall4.init record (PC32 to init_mm_sysctl) + .init.setup
+  norandmaps obs_kernel_param record NOT yet emitted — small global_asm
+  additions; init_mm_sysctl/disable_randmaps function bodies not yet written
+  (register_sysctl_init ctl_table composition — ctl_table layout in bindings).
+
 ## REMAINING MODULES — NOT STARTED (priority order)
 1. memory_fault.rs — THE CORE: do_swap_page (~400 C lines), do_anonymous_page,
    do_fault family (read/cow/shared/around), finish_fault, do_set_pmd,
