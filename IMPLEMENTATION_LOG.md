@@ -10166,3 +10166,7 @@ Replaced the object transcription with a source-level implementation (`kernel-ru
 ## 2027-01-02 — drivers/media/dvb-frontends/cxd2880/cxd2880_integ.c converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/drivers/media/dvb-frontends/cxd2880/cxd2880_integ.c.rs`, patch `0341-drivers-media-dvb-frontends-cxd2880-integ-genuine-rust.patch`). Warning-free compile; oracle parity verified; zero panic/unwrap relocations. Evidence: `evidence/drivers-media-dvb-frontends-cxd2880-cxd2880_integ-genuine-20270102/`.
+
+## 2027-01-02 — drivers/media/dvb-frontends/cxd2880/cxd2880_io.c converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation (`kernel-rust/drivers/media/dvb-frontends/cxd2880/cxd2880_io.c.rs`, patch `0342-drivers-media-dvb-frontends-cxd2880-io-genuine-rust.patch`). Warning-free compile; no undefined symbols; zero panic/unwrap relocations. Evidence: `evidence/drivers-media-dvb-frontends-cxd2880-cxd2880_io-genuine-20270102/`.
