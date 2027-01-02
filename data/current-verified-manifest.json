@@ -1113,10 +1113,13 @@
    "artifact_path": "kernel-rust/lib/math/lcm.c.rs",
    "integrated_path": "lib/math/lcm_rust.rs",
    "kind": "bulk-transcription",
-   "paradigm": "object-level-transcription",
-   "sha256": "ba54976910bc34b7503f93e76cf2365017965f71bd9455e0e336fb0349fb70a3",
+   "paradigm": "source-level-rust",
+   "sha256": "406bb4ef82baa7e335ca39659754860d4673b43e0608ea6ec0c6cc9ec599da3f",
    "source_path": "lib/math/lcm.c",
-   "validation_level": "byte-exact-transcription"
+   "validation_level": "byte-exact-transcription",
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02"
   },
   {
    "artifact_path": "kernel-rust/lib/math/polynomial.c.rs",
@@ -294749,6 +294752,7 @@
   "0352-lib-crypto-mpi-mpi-mod-genuine-rust.patch",
   "0353-net-9p-trans_common-genuine-rust.patch",
   "0354-drivers-xen-biomerge-genuine-rust.patch",
+  "0355-lib-math-lcm-genuine-rust.patch",
   "0356-lib-crypto-mpi-mpih-cmp-genuine-rust.patch"
  ],
  "patch_touched_missing": [
