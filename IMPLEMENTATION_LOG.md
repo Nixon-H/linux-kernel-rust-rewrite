@@ -10234,3 +10234,7 @@ Replaced the object transcription with a source-level implementation (`kernel-ru
 ## 2027-01-02 — lib/crypto/mpi/generic_mpih-sub1.c converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/lib/crypto/mpi/generic_mpih-sub1.c.rs`, patch `0358-lib-crypto-mpi-generic_mpih-sub1-genuine-rust.patch`). Warning-free compile; oracle symbol parity; zero panic/unwrap relocations. Evidence: `evidence/lib-crypto-mpi-generic_mpih-sub1-genuine-20270102/`.
+
+## 2027-01-02 — lib/crypto/mpi/generic_mpih-mul3.c converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation (`kernel-rust/lib/crypto/mpi/generic_mpih-mul3.c.rs`, patch `0362-lib-crypto-mpi-generic_mpih-mul3-genuine-rust.patch`). Warning-free compile; oracle symbol parity; zero panic/unwrap relocations. Evidence: `evidence/lib-crypto-mpi-generic_mpih-mul3-genuine-20270102/`.
