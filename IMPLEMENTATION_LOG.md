@@ -9963,3 +9963,7 @@ Converted another five integrated transcriptions to genuine source-level Rust on
 ## 2027-01-02 — genuine batch 4: net/devres and fs/ramfs/file-mmu
 
 Converted `net/devres.c` (`0285`) and `fs/ramfs/file-mmu.c` (`0286`) to genuine source-level Rust on `capy/genuine-batch-4`.
+
+## 2027-01-02 — lib/crc/crc4.c converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation (`kernel-rust/lib/crc/crc4.c.rs`, patch `0295-lib-crc-crc4-genuine-rust.patch`). Warning-free compile; zero panic/unwrap relocations. Evidence: `evidence/lib-crc-crc4-genuine-20270102/`.
