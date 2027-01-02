@@ -16,9 +16,12 @@ pub unsafe extern "C" fn fsstack_copy_inode_size(
 ) {
     // SAFETY: caller supplies valid inodes; 64-bit layout needs no i_lock.
     unsafe {
-        let i_size = (*src).i_size;
+        use core::sync::atomic::{AtomicI64, Ordering};
+        let src_size = core::ptr::addr_of!((*src).i_size) as *const AtomicI64;
+        let dst_size = core::ptr::addr_of_mut!((*dst).i_size) as *mut AtomicI64;
+        let i_size = (*src_size).load(Ordering::Acquire);
         let i_blocks = (*src).i_blocks;
-        (*dst).i_size = i_size;
+        (*dst_size).store(i_size, Ordering::Release);
         (*dst).i_blocks = i_blocks;
     }
 }
@@ -45,7 +48,7 @@ pub unsafe extern "C" fn fsstack_copy_attr_all(
         (*dest).i_mtime_nsec = (*src).i_mtime_nsec;
         let ctime = bindings::timespec64 {
             tv_sec: (*src).i_ctime_sec,
-            tv_nsec: (*src).i_ctime_nsec as _,
+            tv_nsec: ((*src).i_ctime_nsec & 0x7fff_ffff) as _,
         };
         bindings::inode_set_ctime_to_ts(dest, ctime);
         (*dest).i_blkbits = (*src).i_blkbits;

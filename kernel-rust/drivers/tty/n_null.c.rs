@@ -72,3 +72,7 @@ pub unsafe extern "C" fn n_null_exit() {
         bindings::tty_unregister_ldisc(core::ptr::addr_of_mut!(NULL_LDISC.0));
     }
 }
+
+#[used]
+#[link_section = ".initcall6.init"]
+static __INITCALL_N_NULL_INIT: unsafe extern "C" fn() -> c_int = n_null_init;

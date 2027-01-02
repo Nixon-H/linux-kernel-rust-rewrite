@@ -8,3 +8,5 @@ Source-level Rust implementation of the null line discipline with read/write
 stubs and init/exit registration. Warning-free kbuild compile; undefined
 symbols (`tty_register_ldisc`, `tty_unregister_ldisc`) match the C oracle;
 zero panic/unwrap relocations.
+
+Correction: retained `.initcall6.init` registration for `n_null_init`.
