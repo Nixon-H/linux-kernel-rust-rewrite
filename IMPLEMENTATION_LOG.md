@@ -10075,6 +10075,10 @@ Replaced the object transcription with a source-level implementation (`kernel-ru
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/drivers/media/usb/pwc/pwc-dec1.c.rs`, patch `0318-drivers-media-usb-pwc-pwc-dec1-genuine-rust.patch`). Warning-free compile; oracle parity verified; zero panic/unwrap relocations. Evidence: `evidence/drivers-media-usb-pwc-pwc-dec1-genuine-20270102/`.
 
+## 2027-01-02 — net/dsa/stubs.c converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation (`kernel-rust/net/dsa/stubs.c.rs`, patch `0314-net-dsa-stubs-genuine-rust.patch`). Warning-free compile; oracle parity verified; zero panic/unwrap relocations. Evidence: `evidence/net-dsa-stubs-genuine-20270102/`.
+
 ## 2027-01-02 — drivers/media/platform/dreamchip/rppx1/rppx1_xyz2luv.c converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/drivers/media/platform/dreamchip/rppx1/rppx1_xyz2luv.c.rs`, patch `0320-drivers-media-platform-dreamchip-rppx1-rppx1_xyz2luv-genuine-rust.patch`). Warning-free compile; oracle parity verified; zero panic/unwrap relocations. Evidence: `evidence/drivers-media-platform-dreamchip-rppx1-rppx1_xyz2luv-genuine-20270102/`.
