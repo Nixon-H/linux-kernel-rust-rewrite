@@ -5643,11 +5643,12 @@
    "integrated_path": "fs/stack_rust.rs",
    "kind": "c_source",
    "paradigm": "source-level-rust",
-   "sha256": "6cc1a18189b69ea63a973cc8b33e8540a412b3f534c3512b0b6682692d907227",
+   "sha256": "52447bc1dcd9eff94f939dc40552834abe46888a4e1f0cc2667d7fd4e32a7f6b",
    "source_path": "fs/stack.c",
    "tier": "source-level-genuine",
-   "tier_upgrade_date": "2026-12-28",
-   "validation_level": "interface-oracle-match+population-boot+spot-deep"
+   "tier_upgrade_date": "2027-01-02",
+   "validation_level": "interface-oracle-match+population-boot+spot-deep",
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations"
   },
   {
    "artifact_path": "kernel-rust/fs/statfs.c.rs",
@@ -6004,11 +6005,11 @@
    "integrated_path": "drivers/tty/tty_mutex_rust.rs",
    "kind": "c_source",
    "paradigm": "source-level-rust",
-   "sha256": "baae17a9df8b6b49ab8782adffb4b2123ad6e9ba0b4c6b8fe1c3aa47b541196d",
+   "sha256": "95f358a0d93e13854946279295cfdf5a23ee39e6cd89a546385a12ef128fde2a",
    "source_path": "drivers/tty/tty_mutex.c",
    "tier": "source-level-genuine",
-   "tier_upgrade_date": "2026-12-28",
-   "verification": "compile_genuine_port CLEAN + oracle_interface_diff MATCH + independent re-verification + integrated-boot KUnit PASS"
+   "tier_upgrade_date": "2027-01-02",
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations"
   },
   {
    "artifact_path": "kernel-rust/drivers/base/topology.c.rs",
@@ -7557,11 +7558,11 @@
    "integrated_path": "security/min_addr_rust.rs",
    "kind": "c_source",
    "paradigm": "source-level-rust",
-   "sha256": "ace25c154b4f988a6f70cfb3fafc566cd0768ea4d93657d1e518bb81e81d79f9",
+   "sha256": "44517a63d76bfed82d2a7bbb4071c716e084de1f34147c9808097d9e7355e115",
    "source_path": "security/min_addr.c",
    "tier": "source-level-genuine",
-   "tier_upgrade_date": "2026-12-28",
-   "verification": "compile_genuine_port CLEAN + oracle_interface_diff MATCH + independent re-verification + integrated-boot KUnit PASS"
+   "tier_upgrade_date": "2027-01-02",
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations"
   },
   {
    "artifact_path": "kernel-rust/drivers/iio/trigger/iio-trig-hrtimer.c.rs",
@@ -294489,7 +294490,10 @@
   "0273-driver-genuine-rust.patch",
   "0274-map-genuine-rust.patch",
   "0275-transport-class-genuine-rust.patch",
-  "0276-faux-genuine-rust.patch"
+  "0276-faux-genuine-rust.patch",
+  "0287-drivers-tty-tty_mutex-genuine-rust.patch",
+  "0288-security-min_addr-genuine-rust.patch",
+  "0289-fs-stack-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",

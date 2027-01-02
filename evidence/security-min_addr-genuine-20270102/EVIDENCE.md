@@ -1,0 +1,7 @@
+# security/min_addr.c — genuine Rust conversion evidence (2027-01-02)
+
+Artifact: `kernel-rust/security/min_addr.c.rs`
+Integrated file: `security/min_addr_rust.rs`
+Patch: `kernel-integration/linux-7.3.7/0288-security-min_addr-genuine-rust.patch`
+
+Source-level Rust implementation of the mmap minimum-address sysctl handler. Warning-free kbuild compile; defined symbols and undefined set match the C oracle; zero panic/unwrap relocations.

@@ -9941,3 +9941,7 @@ Interface gate: oracle-extern coverage 72/109 (remainder mostly rustc-DCE
 casualties — documented). NOT yet integrated/booted: export metadata +
 warning-free gate + byteverify/layout audits outstanding. Evidence:
 `evidence/source-reupgrade-wave24b-20270102/CONTINUATION-STATE.md`.
+
+## 2027-01-02 — genuine batch 5: tty_mutex, min_addr, fs/stack
+
+Converted `drivers/tty/tty_mutex.c` (`0287`), `security/min_addr.c` (`0288`), and `fs/stack.c` (`0289`) to genuine source-level Rust on `capy/genuine-batch-5`, each verified warning-free with oracle symbol/undefined parity.
