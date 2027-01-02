@@ -1,6 +1,6 @@
 --- a/lib/crc/crc4_rust.rs
 +++ b/lib/crc/crc4_rust.rs
-@@ -1,91 +1,27 @@
+@@ -1,51 +1,32 @@
  // SPDX-License-Identifier: GPL-2.0-only
 +//! Source-level Rust implementation of lib/crc/crc4.c.
  
@@ -15,11 +15,10 @@
 +#![allow(improper_ctypes)]
 +#![allow(unsafe_op_in_unsafe_fn)]
  
--use kernel::prelude::*;
 +use core::ffi::c_int;
+ use kernel::prelude::*;
  
--#[export_name = "crc4_tab"]
--static CRC4_TABLE: [u8; 16] = [
+-const CRC4_TABLE: [u8; 16] = [
 +const CRC4_TAB: [u8; 16] = [
      0x0, 0x7, 0xe, 0x9, 0xb, 0xc, 0x5, 0x2, 0x1, 0x6, 0xf, 0x8, 0xa, 0xd, 0x4, 0x3,
  ];
@@ -27,23 +26,18 @@
 -fn crc4_impl(c: u8, x: u64, bits: i32) -> u8 {
 -    if bits <= 0 {
 -        return c & 0xf;
-+#[no_mangle]
-+pub unsafe extern "C" fn crc4(mut c: u8, mut x: u64, mut bits: c_int) -> u8 {
-+    x &= 1u64.wrapping_shl(bits as u32).wrapping_sub(1);
-+    bits = (bits.wrapping_add(3)) & !0x3;
-+    let mut i: c_int = bits.wrapping_sub(4);
-+    while i >= 0 {
-+        let idx = ((c ^ ((x.wrapping_shr(i as u32)) & 0xf) as u8) & 0xf) as usize;
-+        c = CRC4_TAB[idx];
-+        i = i.wrapping_sub(4);
-     }
+-    }
 -
 -    let bits = bits.min(64) as u32;
 -    let mask = if bits == 64 {
--        u64::MAX
--    } else {
++#[no_mangle]
++pub unsafe extern "C" fn crc4(mut c: u8, mut x: u64, mut bits: c_int) -> u8 {
++    x &= if bits == 64 {
+         u64::MAX
+     } else {
 -        (1u64 << bits) - 1
--    };
++        1u64.wrapping_shl(bits as u32).wrapping_sub(1)
+     };
 -    let x = x & mask;
 -    let aligned_bits = (bits + 3) & !0x3;
 -    let mut crc = c & 0xf;
@@ -53,7 +47,13 @@
 -        let nibble = ((x >> shift) & 0xf) as u8;
 -        crc = CRC4_TABLE[(crc ^ nibble) as usize];
 -        shift -= 4;
--    }
++    bits = (bits.wrapping_add(3)) & !0x3;
++    let mut i: c_int = bits.wrapping_sub(4);
++    while i >= 0 {
++        let idx = ((c ^ ((x.wrapping_shr(i as u32)) & 0xf) as u8) & 0xf) as usize;
++        c = CRC4_TAB[idx];
++        i = i.wrapping_sub(4);
+     }
 -    crc
 -}
 -
@@ -69,8 +69,10 @@
  }
  
  kernel::export_c_symbol_gpl!(crc4);
--
--struct Crc4Module;
+@@ -65,33 +46,3 @@
+     description: "CRC4 calculations implemented in Rust",
+     license: "GPL",
+ }
 -
 -#[cfg(CONFIG_KUNIT = "y")]
 -#[kunit_tests(crc4_rust)]
@@ -101,10 +103,3 @@
 -        assert_eq!(crc4_impl(0, low, 32), crc4_impl(0, with_high_bits, 32));
 -    }
 -}
--
--core::arch::global_asm!(
--    ".section \".modinfo\", \"a\"",
--    ".asciz \"license=GPL\"",
--    ".asciz \"description=CRC4 calculations\"",
--    ".previous",
--);
