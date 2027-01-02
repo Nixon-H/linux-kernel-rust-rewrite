@@ -10630,3 +10630,7 @@ Built the pristine `drivers/rtc/lib.o` oracle on demand and replaced the transcr
 ## 2027-01-02 — drivers/tty/tty_baudrate.c converted to genuine Rust
 
 Built the pristine `drivers/tty/tty_baudrate.o` oracle on demand and replaced the transcription with a source-level implementation (`kernel-rust/drivers/tty/tty_baudrate.c.rs`, patch `0456-drivers-tty-tty-baudrate-genuine-rust.patch`). Warning-free compile; oracle export/addressable metadata and table parity; zero panic/unwrap relocations. Evidence: `evidence/drivers-tty-tty-baudrate-genuine-20270102/`.
+
+## 2027-01-02 — net/ipv6/exthdrs_core.c converted to genuine Rust (extended CONFIG_IPV6 oracle)
+
+Enabled CONFIG_NET, CONFIG_INET, and CONFIG_IPV6 in both build and oracle configs, added IPv6 headers to the Rust bindings helper, and compiled the pristine `net/ipv6/exthdrs_core.o` oracle on demand. Replaced the transcription with a source-level implementation (`kernel-rust/net/ipv6/exthdrs_core.c.rs`, patch `0459-net-ipv6-exthdrs-core-genuine-rust.patch`). Warning-free compile; oracle undefined/metadata parity; zero panic/unwrap relocations. Evidence: `evidence/net-ipv6-exthdrs-core-genuine-20270102/`.
