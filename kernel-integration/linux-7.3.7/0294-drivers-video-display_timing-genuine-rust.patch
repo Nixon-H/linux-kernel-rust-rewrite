@@ -33,14 +33,3 @@
 +}
 +
 +kernel::export_c_symbol_gpl!(display_timings_release);
---- a/drivers/video/Makefile
-+++ b/drivers/video/Makefile
-@@ -17,7 +17,7 @@
- obj-$(CONFIG_VGA_CONSOLE) += vgacon.o
- obj-$(CONFIG_MDA_CONSOLE) += mdacon.o
- 
--obj-$(CONFIG_VIDEOMODE_HELPERS) += display_timing.o videomode.o
-+obj-$(CONFIG_VIDEOMODE_HELPERS) += display_timing_rust.o videomode.o
- 
- obj-$(CONFIG_VIDEOMODE_HELPERS) += of_display_timing_dummy.o
- obj-$(CONFIG_VIDEOMODE_HELPERS) += of_videomode.o
