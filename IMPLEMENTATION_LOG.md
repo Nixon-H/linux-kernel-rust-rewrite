@@ -10054,3 +10054,7 @@ Replaced the object transcription with a source-level implementation (`kernel-ru
 ## 2027-01-02 — drivers/net/phy/stubs.c converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/drivers/net/phy/stubs.c.rs`, patch `0313-drivers-net-phy-stubs-genuine-rust.patch`). Warning-free compile; no undefined symbols; zero panic/unwrap relocations. Evidence: `evidence/drivers-net-phy-stubs-genuine-20270102/`.
+
+## 2027-01-02 — lib/fdt_empty_tree.c converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation (`kernel-rust/lib/fdt_empty_tree.c.rs`, patch `0315-lib-fdt-empty-tree-genuine-rust.patch`). Warning-free compile; undefined symbols match the C oracle; zero panic/unwrap relocations. Evidence: `evidence/lib-fdt_empty_tree-genuine-20270102/`.
