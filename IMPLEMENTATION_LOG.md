@@ -9961,6 +9961,9 @@ Converted `drivers/tty/tty_mutex.c` (`0287`), `security/min_addr.c` (`0288`), an
 ## 2027-01-02 — drivers/tty/n_null.c transcription converted to genuine Rust
 
 Replaced the object transcription with a source-level null line discipline (`kernel-rust/drivers/tty/n_null.c.rs`, patch `0290-drivers-tty-n_null-genuine-rust.patch`). Warning-free compile; undefined symbols match the C oracle; zero panic/unwrap relocations. Evidence: `evidence/drivers-tty-n_null-genuine-20270102/`.
+## 2027-01-02 — drivers/input/touchscreen.c converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation of touchscreen property parsing and coordinate helpers (`kernel-rust/drivers/input/touchscreen.c.rs`, patch `0291-drivers-input-touchscreen-genuine-rust.patch`). Warning-free compile; undefined symbols match the C oracle; zero panic/unwrap relocations. Evidence: `evidence/drivers-input-touchscreen-genuine-20270102/`.
 ## 2027-01-02 — net/ipv6/ip6_checksum.c converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation of `udp6_set_csum` (`kernel-rust/net/ipv6/ip6_checksum.c.rs`, patch `0292-net-ipv6-ip6_checksum-genuine-rust.patch`). Warning-free compile; undefined symbol matches the C oracle; zero panic/unwrap relocations. Evidence: `evidence/net-ipv6-ip6_checksum-genuine-20270102/`.
