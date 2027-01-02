@@ -1,0 +1,25 @@
+--- /dev/null
++++ b/drivers/firmware/efi/libstub/systable_rust.rs
+@@ -0,0 +1,11 @@
++// SPDX-License-Identifier: GPL-2.0
++//! Source-level Rust implementation of drivers/firmware/efi/libstub/systable.c.
++
++#![allow(missing_docs)]
++#![allow(improper_ctypes)]
++#![allow(unsafe_op_in_unsafe_fn)]
++
++use core::ffi::c_void;
++
++#[no_mangle]
++pub static mut efi_system_table: *const c_void = core::ptr::null();
+--- a/drivers/firmware/efi/libstub/Makefile
++++ b/drivers/firmware/efi/libstub/Makefile
+@@ -78,7 +78,7 @@
+ $(obj)/lib-%.o: $(srctree)/lib/%.c FORCE
+ 	$(call if_changed_rule,cc_o_c)
+ 
+-lib-$(CONFIG_EFI_GENERIC_STUB)	+= efi-stub.o string.o intrinsics.o systable.o \
++lib-$(CONFIG_EFI_GENERIC_STUB)	+= efi-stub.o string.o intrinsics.o systable_rust.o \
+ 				   primary_display.o efi-stub-entry.o
+ 
+ lib-$(CONFIG_ARM)		+= arm32-stub.o

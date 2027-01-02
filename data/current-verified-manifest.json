@@ -277835,14 +277835,17 @@
   },
   {
    "artifact_path": "kernel-rust/drivers/firmware/efi/libstub/systable.c.rs",
-   "integrated_path": null,
+   "integrated_path": "drivers/firmware/efi/libstub/systable_rust.rs",
    "kind": "bulk-transcription",
    "reference_obj": "drivers/firmware/efi/libstub/systable.o",
    "reference_obj_sha256": "4fcdde76698fff73ff950716eeaaa03e64df311f2ea969353cd44f3d6930a9ad",
-   "sha256": "327d4263adf0eecb90f2d92509b5039fb718fca0648b0bcdfabe83bee310734e",
+   "sha256": "be79179f43d933e230362467e537d47b29c002db82350f1963b7adadd4ad578e",
    "source_path": "drivers/firmware/efi/libstub/systable.c",
-   "verification": "verify_artifact positional deep gate PASS",
-   "wave": "c-drivers-firmware-0"
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations",
+   "wave": "c-drivers-firmware-0",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02",
+   "paradigm": "source-level-rust"
   },
   {
    "artifact_path": "kernel-rust/drivers/firmware/efi/libstub/tpm.c.rs",
@@ -294565,7 +294568,8 @@
   "0306-drivers-misc-lkdtm-rodata-genuine-rust.patch",
   "0307-security-integrity-evm-posix-acl-genuine-rust.patch",
   "0309-drivers-virtio-virtio-rtc-arm-genuine-rust.patch",
-  "0308-drivers-gpu-drm-i915-mmio-range-genuine-rust.patch"
+  "0308-drivers-gpu-drm-i915-mmio-range-genuine-rust.patch",
+  "0310-drivers-firmware-efi-libstub-systable-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
