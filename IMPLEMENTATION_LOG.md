@@ -9992,3 +9992,7 @@ Replaced the object transcription with a source-level implementation (`kernel-ru
 ## 2027-01-02 — drivers/video/display_timing.c converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/drivers/video/display_timing.c.rs`, patch `0294-drivers-video-display_timing-genuine-rust.patch`). Warning-free compile; undefined symbol matches the C oracle; zero panic/unwrap relocations. Evidence: `evidence/drivers-video-display-timing-genuine-20270102/`.
+
+## 2027-01-02 — lib/bcd.c converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation (`kernel-rust/lib/bcd.c.rs`, patch `0298-lib-bcd-genuine-rust.patch`). Warning-free compile; zero panic/unwrap relocations. Evidence: `evidence/lib-bcd-genuine-20270102/`.
