@@ -10042,3 +10042,7 @@ Replaced the object transcription with a source-level implementation (`kernel-ru
 ## 2027-01-02 — drivers/firmware/efi/libstub/systable.c converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/drivers/firmware/efi/libstub/systable.c.rs`, patch `0310-drivers-firmware-efi-libstub-systable-genuine-rust.patch`). Warning-free compile; zero panic/unwrap relocations. Evidence: `evidence/drivers-firmware-efi-libstub-systable-genuine-20270102/`.
+
+## 2027-01-02 — drivers/net/ethernet/mediatek/mtk_wed_ops.c converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation (`kernel-rust/drivers/net/ethernet/mediatek/mtk_wed_ops.c.rs`, patch `0311-drivers-net-ethernet-mediatek-mtk-wed-ops-genuine-rust.patch`). Warning-free compile; zero panic/unwrap relocations. Evidence: `evidence/drivers-net-ethernet-mediatek-mtk-wed-ops-genuine-20270102/`.

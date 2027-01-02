@@ -152369,14 +152369,17 @@
   },
   {
    "artifact_path": "kernel-rust/drivers/net/ethernet/mediatek/mtk_wed_ops.c.rs",
-   "integrated_path": null,
+   "integrated_path": "drivers/net/ethernet/mediatek/mtk_wed_ops_rust.rs",
    "kind": "bulk-transcription",
    "reference_obj": "drivers/net/ethernet/mediatek/mtk_wed_ops.o",
    "reference_obj_sha256": "bf61c2bdbb45f901059aa3001e85145bfc9e3d3d320f07a317503477cfc344e5",
-   "sha256": "e950742a2056156b4899a944f8030f06f614e9622cecb76f85a2005144c027b4",
+   "sha256": "bfd827251df50b9c452a50a47acea8fcf239bb2011856df9be62152ea523c71b",
    "source_path": "drivers/net/ethernet/mediatek/mtk_wed_ops.c",
-   "verification": "verify_artifact positional deep gate PASS",
-   "wave": "c-drivers-net-5"
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations",
+   "wave": "c-drivers-net-5",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02",
+   "paradigm": "source-level-rust"
   },
   {
    "artifact_path": "kernel-rust/drivers/net/ethernet/mediatek/mtk_wed_wo.c.rs",
@@ -294569,7 +294572,8 @@
   "0307-security-integrity-evm-posix-acl-genuine-rust.patch",
   "0309-drivers-virtio-virtio-rtc-arm-genuine-rust.patch",
   "0308-drivers-gpu-drm-i915-mmio-range-genuine-rust.patch",
-  "0310-drivers-firmware-efi-libstub-systable-genuine-rust.patch"
+  "0310-drivers-firmware-efi-libstub-systable-genuine-rust.patch",
+  "0311-drivers-net-ethernet-mediatek-mtk-wed-ops-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",

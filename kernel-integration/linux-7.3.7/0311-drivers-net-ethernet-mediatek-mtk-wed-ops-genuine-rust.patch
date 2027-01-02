@@ -1,0 +1,25 @@
+--- /dev/null
++++ b/drivers/net/ethernet/mediatek/mtk_wed_ops_rust.rs
+@@ -0,0 +1,13 @@
++// SPDX-License-Identifier: GPL-2.0-only
++//! Source-level Rust implementation of drivers/net/ethernet/mediatek/mtk_wed_ops.c.
++
++#![allow(missing_docs)]
++#![allow(improper_ctypes)]
++#![allow(unsafe_op_in_unsafe_fn)]
++
++use core::ffi::c_void;
++
++#[no_mangle]
++pub static mut mtk_soc_wed_ops: *const c_void = core::ptr::null();
++
++kernel::export_c_symbol_gpl!(mtk_soc_wed_ops);
+--- a/drivers/net/ethernet/mediatek/Makefile
++++ b/drivers/net/ethernet/mediatek/Makefile
+@@ -9,5 +9,5 @@
+ ifdef CONFIG_DEBUG_FS
+ mtk_eth-$(CONFIG_NET_MEDIATEK_SOC_WED) += mtk_wed_debugfs.o
+ endif
+-obj-$(CONFIG_NET_MEDIATEK_SOC_WED) += mtk_wed_ops.o
++obj-$(CONFIG_NET_MEDIATEK_SOC_WED) += mtk_wed_ops_rust.o
+ obj-$(CONFIG_NET_MEDIATEK_STAR_EMAC) += mtk_star_emac.o
