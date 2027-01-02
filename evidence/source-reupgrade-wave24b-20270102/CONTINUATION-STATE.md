@@ -198,6 +198,53 @@ CRITICAL ORACLE VERIFICATIONS LANDED THIS SESSION:
 - pte write protect seqcount: write_protect_seq in mm inner struct,
   bindgen path verified.
 
+## SESSION-3 FINAL STATE — 7 OF 9 MODULES COMPILE-VERIFIED
+memory_zap.rs (~700 lines) added: do_zap_pte_range engine,
+zap_present/nonpresent_ptes faithful implementations (folio batching,
+uffd-wp reinstall delegation, device-private zap, rss accounting),
+zap_pte/pmd/pud/p4d_range walkers with reclaim protocol, unmap_vmas with
+mmu-notifier brackets, zap_vma_range/batched, unmap_mapping_pages/range,
+folio_zero_user, print_vma_addr/print_bad_pte delegation shells.
+unmap_desc mirror struct (mm/vma.h layout — mas is a POINTER) in zap module.
+mmu_gather offsets oracle-verified: mm@0, bitfields@0x20 (fullmm bit0).
+REMAINING STUBS IN ZAP marked with memsym-link indirections that MUST be
+implemented in-unit: zap_install_uffd_wp_if_needed (uffd wp machinery),
+print_bad_pte/print_bad_page_map internals (currently extern shells).
+foliage: unmap_mapping_range_tree/mmu_notifier extern NAMES are guesses —
+verify against the oracle undefined-symbol list at integration time and
+correct (real upstream names: mmu_notifier_invalidate_range_start with
+range struct initialized inline — the notifier range init composition
+itself needs implementing, NOT a guessed extern).
+
+## FINAL TWO MODULES — NOT STARTED
+1. memory_cow.rs — wp_page_copy full source captured in session-3
+   conversation (lines 3995-4170 read). Needs: folio_prealloc (in copy —
+   reuse), __wp_page_copy_user (copy_user_highpage loop), ptep_clear_flush
+   x86 composition (get_and_clear + flush_tlb_page), wp_page_reuse,
+   do_wp_page tail (lines 4168-4350 partially read), restore_exclusive_pte
+   family (lines 947-1007). vmf_anon_prepare extern chain.
+2. memory_fault.rs — the core. finish_fault/set_pte_range + do_anonymous_page
+   full source captured session-3. handle_mm_fault/__handle_mm_fault/
+   handle_pte_fault at lines 6552-6957 NOT yet read. do_swap_page lines
+   4924-5331 not yet read. do_fault family 6023-6190 not yet read.
+   ESTIMATED EFFORT: the largest remaining single work item (~1500 lines
+   Rust + composition verification).
+
+## CRITICAL INTEGRATION-TIME CHECKLIST (session-4 entry)
+1. Extern name verification: several zap/copy extern link_names are
+   SEMANTIC guesses (mmu_notifier_invalidate_range_start_protect etc) —
+   MUST diff against `nm memory.o | grep " U "` full list and correct.
+   The real mmu_notifier API takes struct mmu_notifier_range initialized
+   in-caller — implement range init composition, fix call signatures.
+2. ptep_set_access_flags must become the arch-exact x86 version.
+3. mmu_notifier_range_init composition needed (copied in copy module too).
+4. folio_nr_pages: verify whether extern or memdesc-flags composition.
+5. free_pgtables (pgtable additions) still unimplemented — uses unmap_desc
+   mirror from zap module.
+6. print_bad machinery internals (print_bad_page_map_pgtable etc).
+7. folio_zero_user per-page loop verify against oracle (hugepage contig
+   zeroing compositions at 7558-7700 in source).
+
 ## REMAINING — THE FINAL 3 MODULES (ordered by implementation complexity)
 1. memory_zap.rs — NEEDS mmu_gather field access (OPAQUE in bindgen —
    struct has bitfields; layout: mm@0 batch@8 start@16 end@24 bitfields@32
