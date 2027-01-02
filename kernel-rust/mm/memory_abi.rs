@@ -2036,7 +2036,7 @@ pub(crate) const ZAP_FLAG_UNMAP: c_uint = 1 << 1;
 pub(crate) const MM_SWAPENTS: usize = 2;
 
 /* gfp masks used by the fault paths. */
-pub(crate) const GFP_HIGHUSER_MOVABLE: c_uint = 0x1000c0;
+pub(crate) const GFP_HIGHUSER_MOVABLE: c_uint = 0x100cca; /* oracle-decoded: both copy and fault alloc paths carry this immediate */
 pub(crate) const __GFP_ZERO: c_uint = 0x100;
 pub(crate) const __GFP_IO: c_uint = 0x40;
 pub(crate) const __GFP_FS: c_uint = 0x80;

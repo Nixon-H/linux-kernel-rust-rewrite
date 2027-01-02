@@ -935,7 +935,7 @@ unsafe fn do_numa_page_mem(vmf: *mut bindings::vm_fault) -> c_uint {
  * plus write-goes-to-dirty-accounting bits. */
 #[inline(always)]
 pub(crate) unsafe fn fault_gfp_mask_mem(_vma: *mut bindings::vm_area_struct) -> c_ulong {
-    0x1420cau64 as c_ulong
+    0x100ccau64 as c_ulong /* oracle-decoded HIGHUSER_MOVABLE; write variants OR additional bits upstream */
 }
 
 /* ------------------------------------------------------------------
