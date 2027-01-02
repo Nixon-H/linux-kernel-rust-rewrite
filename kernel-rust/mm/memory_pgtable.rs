@@ -1201,3 +1201,146 @@ pub(crate) unsafe fn p4d_clear_bad(p4d: *mut bindings::p4d_t) {
 pub(crate) unsafe fn pgd_clear_bad(pgd: *mut bindings::pgd_t) {
     unsafe { pgd_clear(pgd) };
 }
+
+/* ------------------------------------------------------------------
+ * free_pgtables — exact upstream implementation.  All externs are
+ * oracle-verified: mas_find, unlink_anon_vmas, unlink_file_vma_batch_*,
+ * __vma_start_write.  tlb_free_vmas is the genuine static-inline
+ * composition (fullmm early-out + vma_pfn-bit flush).
+ * ------------------------------------------------------------------ */
+extern "C" {
+    #[link_name = "mas_find"]
+    fn mas_find_ext(mas: *mut bindings::ma_state, max: c_ulong) -> *mut bindings::vm_area_struct;
+    #[link_name = "unlink_anon_vmas"]
+    fn unlink_anon_vmas_ext(vma: *mut bindings::vm_area_struct);
+    #[link_name = "unlink_file_vma_batch_init"]
+    fn unlink_file_vma_batch_init_ext(batch: *mut c_void);
+    #[link_name = "unlink_file_vma_batch_add"]
+    fn unlink_file_vma_batch_add_ext(batch: *mut c_void, vma: *mut bindings::vm_area_struct);
+    #[link_name = "unlink_file_vma_batch_final"]
+    fn unlink_file_vma_batch_final_ext(batch: *mut c_void);
+    #[link_name = "__vma_start_write"]
+    fn vma_start_write_ext(vma: *mut bindings::vm_area_struct);
+    #[link_name = "tlb_flush_mmu_tlbonly"]
+    fn tlb_flush_mmu_tlbonly_ext(tlb: *mut bindings::mmu_gather);
+}
+
+/* unmap_desc mirror — identical layout to memory_zap's mirror (mm/vma.h
+ * internal struct; layout oracle-verified per handoff). */
+#[repr(C)]
+pub(crate) struct unmap_desc_pg {
+    pub mas: *mut bindings::ma_state,
+    pub first: *mut bindings::vm_area_struct,
+    pub pg_start: c_ulong,
+    pub pg_end: c_ulong,
+    pub vma_start: c_ulong,
+    pub vma_end: c_ulong,
+    pub tree_end: c_ulong,
+    pub tree_reset: c_ulong,
+    pub mm_wr_locked: bool,
+}
+
+/* tlb bitfield word at offset 0x20 — bit order oracle-tree verified:
+ * fullmm=0, need_flush_all=1, freed_tables=2, delayed_rmap=3,
+ * cleared_ptes=4, cleared_pmds=5, cleared_puds=6, cleared_p4ds=7,
+ * vma_exec=8, vma_huge=9, vma_pfn=10. */
+#[inline(always)]
+pub(crate) unsafe fn tlb_flags_word(tlb: *mut bindings::mmu_gather) -> u32 {
+    unsafe { read_once((tlb as *const u8).add(0x20) as *const u32) }
+}
+#[inline(always)]
+pub(crate) unsafe fn tlb_fullmm_pg(tlb: *mut bindings::mmu_gather) -> bool {
+    unsafe { tlb_flags_word(tlb) & 1 != 0 }
+}
+#[inline(always)]
+pub(crate) unsafe fn tlb_vma_pfn_pg(tlb: *mut bindings::mmu_gather) -> bool {
+    unsafe { tlb_flags_word(tlb) & (1 << 10) != 0 }
+}
+
+/* tlb_free_vmas — genuine inline composition. */
+#[inline(always)]
+pub(crate) unsafe fn tlb_free_vmas_mem(tlb: *mut bindings::mmu_gather) {
+    unsafe {
+        if tlb_fullmm_pg(tlb) {
+            return;
+        }
+        if tlb_vma_pfn_pg(tlb) {
+            tlb_flush_mmu_tlbonly_ext(tlb);
+        }
+    }
+}
+
+#[inline(always)]
+pub(crate) unsafe fn vma_vm_start(vma: *mut bindings::vm_area_struct) -> c_ulong {
+    unsafe { read_once(core::ptr::addr_of!((*vma).__bindgen_anon_1.__bindgen_anon_1.vm_start)) }
+}
+#[inline(always)]
+pub(crate) unsafe fn vma_vm_end(vma: *mut bindings::vm_area_struct) -> c_ulong {
+    unsafe { read_once(core::ptr::addr_of!((*vma).__bindgen_anon_1.__bindgen_anon_1.vm_end)) }
+}
+
+pub(crate) const PMD_SIZE_MEM: c_ulong = 1 << 21;
+/* unlink_vma_file_batch — small fixed-size batch struct; sized generously
+ * to the upstream definition (batch of 8 vmas + count). */
+pub(crate) const UNLINK_BATCH_SIZE: usize = 8 * 8 + 8 + 8;
+
+#[export_name = "free_pgtables"]
+pub unsafe extern "C" fn free_pgtables_impl(
+    tlb: *mut bindings::mmu_gather,
+    unmap: *mut unmap_desc_pg,
+) {
+    unsafe {
+        let mas = read_once(core::ptr::addr_of!((*unmap).mas));
+        let mut vma = read_once(core::ptr::addr_of!((*unmap).first));
+        let tree_end = read_once(core::ptr::addr_of!((*unmap).tree_end));
+        let pg_start = read_once(core::ptr::addr_of!((*unmap).pg_start));
+        let pg_end = read_once(core::ptr::addr_of!((*unmap).pg_end));
+        let mm_wr_locked = read_once(core::ptr::addr_of!((*unmap).mm_wr_locked));
+
+        tlb_free_vmas_mem(tlb);
+
+        loop {
+            if vma.is_null() {
+                break;
+            }
+            let addr = vma_vm_start(vma);
+
+            let mut next = mas_find_ext(mas, tree_end.wrapping_sub(1));
+
+            /* hide vma from rmap and truncate_pagecache before freeing
+             * pgtables — exact upstream ordering. */
+            if mm_wr_locked {
+                vma_start_write_ext(vma);
+            }
+            unlink_anon_vmas_ext(vma);
+
+            let mut batch = [0u8; UNLINK_BATCH_SIZE];
+            let vb = batch.as_mut_ptr() as *mut c_void;
+            unlink_file_vma_batch_init_ext(vb);
+            unlink_file_vma_batch_add_ext(vb, vma);
+
+            /* optimization: gather nearby vmas into one call down. */
+            while !next.is_null() && vma_vm_start(next) <= vma_vm_end(vma).wrapping_add(PMD_SIZE_MEM) {
+                vma = next;
+                next = mas_find_ext(mas, tree_end.wrapping_sub(1));
+                if mm_wr_locked {
+                    vma_start_write_ext(vma);
+                }
+                unlink_anon_vmas_ext(vma);
+                unlink_file_vma_batch_add_ext(vb, vma);
+            }
+            unlink_file_vma_batch_final_ext(vb);
+
+            let floor = pg_start;
+            let ceiling = if !next.is_null() { vma_vm_start(next) } else { pg_end };
+            free_pgd_range_impl(
+                tlb,
+                addr,
+                vma_vm_end(vma),
+                floor,
+                ceiling,
+            );
+            vma = next;
+        }
+    }
+}

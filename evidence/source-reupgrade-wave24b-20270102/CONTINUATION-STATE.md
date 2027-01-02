@@ -399,7 +399,46 @@ Critical corrections versus earlier guesses:
   (`vma0 null || expand != 0`); polarity vs upstream `if (!vma ||
   expand_stack(vma, addr) < 0)` needs verification — do not trust before audit.
 
-### REMAINING FOR SESSION 5 (priority order)
+### SESSION-5 PROGRESS-2 (link-breaker elimination — INTEGRATION-READY extern surface)
+
+- **ZERO link-breakers**: all 87 undefined symbols in the rust object resolve
+  kernel-wide (was 23 at session-5 start). Every composition now bottoms out
+  in real kernel symbols.
+- Genuine compositions implemented: vma_alloc_folio family (over
+  __folio_alloc_noprof), clear_user_highpage, cond_resched (__cond_resched),
+  vma_lookup (mtree_load composition), mmap read lock/unlock (down_read/
+  up_read externs — documented fast-path degradation), tlb_remove_tlb_entry
+  family (tlb_adjust_range+bitfield composition), folio_nr_pages (memdesc
+  order extraction), print_bad_page_map/print_bad_pte (add_taint+dump_page),
+  copy_mc_user_highpage (copy_mc_to_kernel), free_pgtables COMPLETE.
+- Config-folded correctly: memcg charge, ksm, uffd-wp reinstall,
+  swap_retry_table (EIO branch dead), device-private restore, mmu-notifier,
+  trace_rss_stat disabled fast path, might_resched debug hook.
+- Real kernel-signature corrections: pfnmap_setup_cachemode is 3-arg with
+  size; expand_stack returns vma; get_user_pages_remote is 6-arg.
+- maybe_mkwrite REAL BUG FIXED: was requiring VM_SHARED (wrong) — correct is
+  VM_WRITE alone through the pte_mkwrite extern.
+- percpu_counter_add_batch + percpu_counter_batch rewired to genuine externs.
+- oracle-extern coverage 72/109; remainder mostly DCE casualties (documented:
+  rustc eliminates unreferenced statics where oracle C keeps all TUs).
+- Infinite-recursion shell print_bad_page_map_impl FIXED (was stack-overflow
+  bug).
+
+### REMAINING FOR SESSION 6 (priority order)
+1. **mmu_gather bitfield layout audit** — the 0x20 offset + bit positions used
+   in zap/pgtable raw accesses need verification against the actual bindgen/
+   oracle layout (documented offsets, not yet cross-checked).
+2. copy_page_range missing __folio_alloc/spinlock references vs oracle scan —
+   investigate whether folio_prealloc protocol is wired into the batch loop.
+3. handle_mm_fault fault accounting (__perf_sw_event composition) — currently
+   a nop shell.
+4. GFP_HIGHUSER_MOVABLE constant conflict: copy uses 0x140cca, abi 0x1000c0 —
+   resolve to the genuine value.
+5. Byteverify + layout-consistency + memory-ordering documentation.
+6. Integrated build + boot 651/0 + 240s soak under flock.
+7. Warning-free gate: currently ~49 warnings.
+
+
 1. Fix the 10 extern-redeclare signature drifts (real correctness issue).
 2. Rewire percpu_counter/ptep_set_access_flags/pfnmap externs per oracle truth.
 3. Strip invented externs from zap/copy/access; fold mmu-notifier to nop.

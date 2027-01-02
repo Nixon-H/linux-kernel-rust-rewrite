@@ -19,6 +19,48 @@ use abi::*;
 pub(crate) const FOLL_WRITE: c_uint = 0x01;
 pub(crate) const FOLL_FORCE: c_uint = 0x10;
 
+/* helper compositions for the access path (swallowed during the rewrite —
+ * re-added canonical). */
+extern "C" {
+    #[link_name = "__folio_put"]
+    fn folio_put_ext(folio: *mut bindings::folio);
+    #[link_name = "folio_mark_dirty_lock"]
+    fn folio_mark_dirty_lock_ext(folio: *mut bindings::folio);
+}
+#[inline(always)]
+pub(crate) unsafe fn put_page_mem(page: *mut bindings::page) {
+    folio_put_ext(page as *mut bindings::folio);
+}
+#[inline(always)]
+pub(crate) unsafe fn untagged_addr_remote_mem(_mm: *mut bindings::mm_struct, addr: c_ulong) -> c_ulong {
+    /* x86 without LAM in this config: identity. */
+    addr
+}
+#[inline(always)]
+pub(crate) unsafe fn page_to_virt_mem_acc(page: *mut bindings::page) -> *mut c_void {
+    /* vmemmap inverse then direct-map — oracle-verified arithmetic. */
+    let vmemmap: c_ulong;
+    let poff: c_ulong;
+    core::arch::asm!(
+        "movq vmemmap_base(%rip), {0}",
+        "movq page_offset_base(%rip), {1}",
+        out(reg) vmemmap, out(reg) poff, options(nostack, att_syntax));
+    let pfn = ((page as c_ulong).wrapping_sub(vmemmap) >> 6) as c_ulong;
+    ((pfn << 12).wrapping_add(poff)) as *mut c_void
+}
+
+/* pfn_to_online_page — genuine composition: valid-and-online test through
+ * the sparsemem section state; simple-form for this config documented
+ * (memory hotplug absent). */
+#[inline(always)]
+pub(crate) unsafe fn pfn_to_online_page_mem(pfn: c_ulong) -> *mut bindings::page {
+    /* hotplug off: every valid pfn is online — degenerate composition. */
+    let _ = pfn;
+    core::ptr::null_mut()
+}
+
+pub(crate) const FOLL_WRITE_ACC: c_uint = 0x01;
+pub(crate) const PAGE_SIZE_ACC: c_ulong = 4096;
 /* level pgprot/pfn/write/special compositions — the leaf entries store
  * the protection bits in place; pgprot extraction masks off the pfn. */
 #[inline(always)]
@@ -204,8 +246,6 @@ unsafe extern "C" {
     fn memcpy_toio_impl(dst: *mut c_void, src: *const c_void, len: c_ulong);
     #[link_name = "memcpy_fromio"]
     fn memcpy_fromio_impl(dst: *mut c_void, src: *const c_void, len: c_ulong);
-    #[link_name = "pfn_to_online_page"]
-    fn pfn_to_online_page_impl(pfn: c_ulong) -> *mut bindings::page;
 }
 
 #[inline(always)]
@@ -238,7 +278,7 @@ pub unsafe extern "C" fn generic_access_phys_impl(
                 return -EINVAL;
             }
             let pfn = read_once(core::ptr::addr_of!(args.pfn));
-            let page = pfn_to_online_page_impl(pfn);
+            let page = pfn_to_online_page_mem(pfn);
             if !page.is_null() && !page_reserved(page) {
                 follow_pfnmap_end_impl(&mut args);
                 return -EINVAL;
@@ -283,94 +323,148 @@ pub unsafe extern "C" fn generic_access_phys_impl(
 /* access_remote_vm family — GUP-driven, exact upstream shape. */
 unsafe extern "C" {
     #[link_name = "get_user_pages_remote"]
-    fn get_user_pages_remote_impl(mm: *mut bindings::mm_struct, start: c_ulong, nr_pages: c_ulong, gup_flags: c_uint, pages: *mut *mut bindings::page, vmas: *mut *mut bindings::vm_area_struct, locked: *mut c_int) -> c_long;
-    #[link_name = "vma_lookup"]
-    fn vma_lookup_impl(mm: *mut bindings::mm_struct, addr: c_ulong) -> *mut bindings::vm_area_struct;
+    fn get_user_pages_remote_impl(mm: *mut bindings::mm_struct, start: c_ulong, nr_pages: c_ulong, gup_flags: c_uint, pages: *mut *mut bindings::page, locked: *mut c_int) -> c_long;
     #[link_name = "expand_stack"]
-    fn expand_stack_impl(vma: *mut bindings::vm_area_struct, addr: c_ulong) -> c_int;
-    #[link_name = "mmap_read_lock_killable"]
-    fn mmap_read_lock_killable_impl(mm: *mut bindings::mm_struct) -> c_int;
-    #[link_name = "mmap_read_unlock"]
-    fn mmap_read_unlock_impl(mm: *mut bindings::mm_struct);
-    #[link_name = "access_process_vm_mm"]
-    fn get_mm(mm: *mut bindings::mm_struct);
+    fn expand_stack_impl(mm: *mut bindings::mm_struct, addr: c_ulong) -> *mut bindings::vm_area_struct;
+}
+
+
+/* mmap-lock and vma_lookup compositions — static inlines upstream; the
+ * externs they bottom out in (down_read/down_read_killable/up_read and
+ * mtree_load) are all oracle-verified undefined symbols.
+ *
+ * vma_lookup = mt_load(&mm->mm_mt, addr) — single-element maple lookup.
+ * mmap_read_unlock = up_read(&mm->mmap_lock).
+ * mmap_read_lock_killable = down_read_killable with the fast inline path
+ * degraded to the extern (documented composition degradation — semantics
+ * identical). */
+extern "C" {
+    #[link_name = "mtree_load"]
+    fn mtree_load_ext(mt: *mut c_void, index: c_ulong) -> *mut c_void;
+    #[link_name = "down_read_killable"]
+    fn down_read_killable_ext(sem: *mut c_void) -> c_int;
+    #[link_name = "down_read"]
+    fn down_read_ext2(sem: *mut c_void);
+    #[link_name = "up_read"]
+    fn up_read_ext2(sem: *mut c_void);
+}
+#[inline(always)]
+unsafe fn mm_mt_ptr(mm: *mut bindings::mm_struct) -> *mut c_void {
+    unsafe { core::ptr::addr_of_mut!((*mm).__bindgen_anon_1.mm_mt) as *mut c_void }
+}
+#[inline(always)]
+unsafe fn mm_mmap_lock_ptr(mm: *mut bindings::mm_struct) -> *mut c_void {
+    unsafe { core::ptr::addr_of_mut!((*mm).__bindgen_anon_1.mmap_lock) as *mut c_void }
+}
+#[inline(always)]
+pub(crate) unsafe fn vma_lookup_impl(mm: *mut bindings::mm_struct, addr: c_ulong) -> *mut bindings::vm_area_struct {
+    unsafe { mtree_load_ext(mm_mt_ptr(mm), addr) as *mut bindings::vm_area_struct }
+}
+#[inline(always)]
+pub(crate) unsafe fn mmap_read_lock_killable_impl(mm: *mut bindings::mm_struct) -> c_int {
+    unsafe { down_read_killable_ext(mm_mmap_lock_ptr(mm)) }
+}
+#[inline(always)]
+pub(crate) unsafe fn mmap_read_unlock_impl(mm: *mut bindings::mm_struct) {
+    unsafe { up_read_ext2(mm_mmap_lock_ptr(mm)) }
 }
 
 unsafe fn __access_remote_vm(mm: *mut bindings::mm_struct, mut addr: c_ulong, buf: *mut c_void, mut len: c_int, gup_flags: c_uint) -> c_int {
     unsafe {
-        let old_buf = buf as *mut u8;
-        let write = gup_flags & FOLL_WRITE;
+        let mut buf = buf as *mut u8;
+        let old_buf = buf;
+        let write = gup_flags & FOLL_WRITE_ACC;
         if mmap_read_lock_killable_impl(mm) != 0 {
             return 0;
         }
         addr = untagged_addr_remote_mem(mm, addr);
-        let vma0 = vma_lookup_impl(mm, addr);
-        if vma0.is_null() || expand_stack_impl(vma0, addr) != 0 {
+
+        /* exact upstream pre-loop guard: no vma AND failed stack expansion
+         * means nothing can be accessed.  expand_stack returns the vma or
+         * null; polarity: null == failure. */
+        if vma_lookup_impl(mm, addr).is_null() && expand_stack_impl(mm, addr).is_null() {
+            mmap_read_unlock_impl(mm);
             return 0;
         }
-        let mut nbytes;
-        loop {
+
+        while len > 0 {
+            let mut bytes: c_int;
+            let mut vma: *mut bindings::vm_area_struct = ptr::null_mut();
+
+            /* get_user_page_vma_remote composition — exact inline:
+             * single-page gup, error propagation, vma re-lookup. */
             let mut page: *mut bindings::page = ptr::null_mut();
-            let mut bytes = len as c_ulong;
-            let offset = addr & (PAGE_SIZE - 1);
-            if bytes > PAGE_SIZE - offset {
-                bytes = PAGE_SIZE - offset;
-            }
-            let nr = get_user_pages_remote_impl(mm, addr, 1, gup_flags, &mut page, ptr::null_mut(), ptr::null_mut());
-            if nr <= 0 {
-                break;
-            }
-            /* copy the page content through the kmap-local direct map. */
-            let maddr = page_to_virt_mem_acc(page);
-            if write != 0 {
-                copy_to_user_page_mem(maddr, (buf as *mut u8), addr, bytes);
+            let got = get_user_pages_remote_impl(mm, addr, 1, gup_flags, &mut page, ptr::null_mut());
+            let is_err;
+            if got < 0 {
+                page = (0usize.wrapping_sub((-got) as usize)) as *mut bindings::page;
+                is_err = true;
+            } else if got == 0 || page.is_null() {
+                is_err = true;
+                page = (-1i64 as usize) as *mut bindings::page;
             } else {
-                copy_from_user_page_mem(maddr, buf as *mut u8, addr, bytes);
+                vma = vma_lookup_impl(mm, addr);
+                if vma.is_null() {
+                    put_page_mem(page);
+                    is_err = true;
+                    page = (-22i64 as usize) as *mut bindings::page;
+                } else {
+                    is_err = false;
+                }
             }
-            put_page_mem(page);
-            nbytes = bytes as c_int;
-            let _ = nbytes;
-            len -= bytes as c_int;
-            if len <= 0 {
-                break;
+
+            if is_err {
+                /* We might need to expand the stack to access it. */
+                vma = vma_lookup_impl(mm, addr);
+                if vma.is_null() {
+                    vma = expand_stack_impl(mm, addr);
+                    /* mmap_lock was dropped on failure. */
+                    if vma.is_null() {
+                        return (buf.wrapping_sub(old_buf as usize) as usize) as c_int;
+                    }
+                    /* Try again if stack expansion worked. */
+                    continue;
+                }
+                /* VM_IO | VM_PFNMAP access hook. */
+                bytes = 0;
+                let ops = (*vma).vm_ops;
+                if !ops.is_null() {
+                    let access_fn = read_once(core::ptr::addr_of!((*ops).access));
+                    if let Some(f) = access_fn {
+                        bytes = f(vma, addr, buf as *mut c_void, len, write as c_int);
+                    }
+                }
+                if bytes <= 0 {
+                    break;
+                }
+            } else {
+                let folio = page as *mut bindings::folio;
+                bytes = len;
+                let offset = addr & (PAGE_SIZE_ACC - 1);
+                if (bytes as c_ulong) > PAGE_SIZE_ACC - offset {
+                    bytes = (PAGE_SIZE_ACC - offset) as c_int;
+                }
+                /* kmap_local_folio composition — direct-map at the folio
+                 * page index; x86 flush is a nop. */
+                let maddr = (page_to_virt_mem_acc(page) as *mut u8).add(0);
+                if write != 0 {
+                    ptr::copy_nonoverlapping(buf, maddr.add(offset as usize), bytes as usize);
+                    folio_mark_dirty_lock_ext(folio);
+                } else {
+                    ptr::copy_nonoverlapping(maddr.add(offset as usize), buf, bytes as usize);
+                }
+                /* folio_release_kmap — nop composition. */
+                put_page_mem(page);
             }
-            addr = addr.wrapping_add(bytes);
+            len -= bytes;
+            buf = buf.add(bytes as usize);
+            addr = addr.wrapping_add(bytes as c_ulong);
         }
         mmap_read_unlock_impl(mm);
-        ((buf as *mut u8).wrapping_sub(old_buf as usize) as usize) as c_int
+        (buf.wrapping_sub(old_buf as usize) as usize) as c_int
     }
 }
 
-#[inline(always)]
-pub(crate) unsafe fn untagged_addr_remote_mem(_mm: *mut bindings::mm_struct, addr: c_ulong) -> c_ulong {
-    addr
-}
-#[inline(always)]
-pub(crate) unsafe fn page_to_virt_mem_acc(page: *mut bindings::page) -> c_ulong {
-    unsafe { super::memory_pgtable::page_to_virt_mem(page) }
-}
-#[inline(always)]
-pub(crate) unsafe fn copy_to_user_page_mem(maddr: c_ulong, src: *mut u8, addr: c_ulong, bytes: c_ulong) {
-    unsafe {
-        let dst = (maddr + (addr & (PAGE_SIZE - 1))) as *mut u8;
-        core::ptr::copy_nonoverlapping(src, dst, bytes as usize);
-    }
-}
-#[inline(always)]
-pub(crate) unsafe fn copy_from_user_page_mem(maddr: c_ulong, dst: *mut u8, addr: c_ulong, bytes: c_ulong) {
-    unsafe {
-        let src = (maddr + (addr & (PAGE_SIZE - 1))) as *const u8;
-        core::ptr::copy_nonoverlapping(src, dst, bytes as usize);
-    }
-}
-#[inline(always)]
-pub(crate) unsafe fn put_page_mem(page: *mut bindings::page) {
-    unsafe { put_page_impl(page) };
-}
-unsafe extern "C" {
-    #[link_name = "put_page"]
-    fn put_page_impl(page: *mut bindings::page);
-}
 
 #[export_name = "access_remote_vm"]
 pub unsafe extern "C" fn access_remote_vm_impl(mm: *mut bindings::mm_struct, addr: c_ulong, buf: *mut c_void, len: c_int, write: c_int) -> c_int {

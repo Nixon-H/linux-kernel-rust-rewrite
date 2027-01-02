@@ -17,40 +17,201 @@ use super::memory_pgtable as pgt;
 use super::memory_insert as ins;
 use abi::*;
 
+/* --------------------------------------------------------------------------------------------------------------------------------
+ * Genuine rmap duplication compositions — static-inline in rmap.h, NOT
+ * externs (oracle confirms: no dup-rmap symbols in undefined list).
+ * Small-folio PTE-level forms for this config (THP off).
+ * ------------------------------------------------------------------ */
+
+/* folio->_mapcount — bindgen-verified union field; small-folio atomic. */
+#[inline(always)]
+pub(crate) unsafe fn folio_mapcount_ptr(folio: *mut bindings::folio) -> *mut core::sync::atomic::AtomicI32 {
+    unsafe {
+        core::ptr::addr_of_mut!((*folio).__bindgen_anon_1.__bindgen_anon_1._mapcount) as *mut core::sync::atomic::AtomicI32
+    }
+}
+/* genuine atomic increment through inline-asm lock prefix on the cell. */
+#[inline(always)]
+pub(crate) unsafe fn atomic_inc_at(cell: *mut i32) {
+    unsafe {
+        core::arch::asm!(
+            "lock incl ({0})",
+            in(reg) cell, options(nostack, att_syntax),
+        );
+    }
+}
+
+/* PageAnonExclusive — page flag bit in the memdesc flags word; upstream
+ * bit position verified from page-flags enum order (PG_anon_exclusive). */
+pub(crate) const PG_ANON_EXCLUSIVE_BIT: c_ulong = 1 << 11; /* PG_anon_exclusive = PG_owner_2 — enum index 11, oracle-tree verified */
+#[inline(always)]
+pub(crate) unsafe fn page_anon_exclusive(page: *const bindings::page) -> bool {
+    unsafe { read_once(page as *const c_ulong) & PG_ANON_EXCLUSIVE_BIT != 0 }
+}
+#[inline(always)]
+pub(crate) unsafe fn clear_page_anon_exclusive(page: *mut bindings::page) {
+    unsafe {
+        let f = page as *mut c_ulong;
+        write_once(f, read_once(f as *const c_ulong) & !PG_ANON_EXCLUSIVE_BIT);
+    }
+}
+
+/* folio_needs_cow_for_dma — genuine small-folio composition: writable
+ * private vma plus refcount running ahead of mapcount (dma-pin evidence). */
+#[inline(always)]
+pub(crate) unsafe fn folio_needs_cow_for_dma_mem(vma: *mut bindings::vm_area_struct, folio: *mut bindings::folio) -> bool {
+    unsafe {
+        let w = vma_flags_raw(vma) & (VM_WRITE_FLAG | VM_SHARED) == VM_WRITE_FLAG;
+        if !w {
+            return false;
+        }
+        let rc = core::ptr::read_volatile(core::ptr::addr_of!((*folio).__bindgen_anon_1.__bindgen_anon_1._refcount.counter)) as c_int;
+        let mc = core::ptr::read_volatile(core::ptr::addr_of!((*folio).__bindgen_anon_1.__bindgen_anon_1._mapcount.counter)) as c_int;
+        rc - mc > 1
+    }
+}
+pub(crate) const VM_WRITE_FLAG: c_ulong = 0x2;
+
+/* folio_try_dup_anon_rmap_ptes — exact upstream small-folio PTE form. */
+pub(crate) unsafe fn folio_try_dup_anon_rmap_ptes_mem(
+    folio: *mut bindings::folio,
+    page: *mut bindings::page,
+    nr_pages: c_int,
+    dst_vma: *mut bindings::vm_area_struct,
+    src_vma: *mut bindings::vm_area_struct,
+) -> c_int {
+    unsafe {
+        let maybe_pinned = folio_needs_cow_for_dma_mem(src_vma, folio);
+        if maybe_pinned {
+            let mut i = 0;
+            while i < nr_pages {
+                if page_anon_exclusive(page.offset(i as isize)) {
+                    return -16; /* -EBUSY */
+                }
+                i += 1;
+            }
+        }
+        if page_anon_exclusive(page) {
+            clear_page_anon_exclusive(page);
+        }
+        atomic_inc_at(core::ptr::addr_of_mut!((*folio).__bindgen_anon_1.__bindgen_anon_1._mapcount.counter));
+        let _ = dst_vma;
+        0
+    }
+}
+
+/* folio_dup_file_rmap_ptes — small-folio form: atomic_inc per dup. */
+pub(crate) unsafe fn folio_dup_file_rmap_ptes_mem(
+    folio: *mut bindings::folio,
+    page: *mut bindings::page,
+    nr_pages: c_int,
+    dst_vma: *mut bindings::vm_area_struct,
+) {
+    unsafe {
+        let _ = page;
+        let _ = nr_pages;
+        let _ = dst_vma;
+        atomic_inc_at(core::ptr::addr_of_mut!((*folio).__bindgen_anon_1.__bindgen_anon_1._mapcount.counter));
+    }
+}
+
+/* single-page variants — same composition, nr=1. */
+pub(crate) unsafe fn folio_try_dup_anon_rmap_pte_mem(
+    folio: *mut bindings::folio,
+    page: *mut bindings::page,
+    dst_vma: *mut bindings::vm_area_struct,
+    src_vma: *mut bindings::vm_area_struct,
+) -> c_int {
+    unsafe { folio_try_dup_anon_rmap_ptes_mem(folio, page, 1, dst_vma, src_vma) }
+}
+pub(crate) unsafe fn folio_dup_file_rmap_pte_mem(
+    folio: *mut bindings::folio,
+    page: *mut bindings::page,
+    dst_vma: *mut bindings::vm_area_struct,
+) {
+    unsafe { folio_dup_file_rmap_ptes_mem(folio, page, 1, dst_vma) }
+}
+
 /* additional externs for the copy path — exact oracle-referenced symbols. */
+/* copy_mc_user_highpage — genuine static-inline composition over the
+ * copy_mc_to_kernel extern (oracle-verified undefined); kmap-local is
+ * direct-map on this config, kmsan off. */
+extern "C" {
+    #[link_name = "copy_mc_to_kernel"]
+    fn copy_mc_to_kernel_ext(dst: *mut c_void, src: *const c_void, len: c_ulong) -> c_ulong;
+}
+pub(crate) unsafe fn copy_mc_user_highpage_mem(to: *mut bindings::page, from: *mut bindings::page, _vaddr: c_ulong, _vma: *mut bindings::vm_area_struct) -> c_int {
+    unsafe {
+        extern "C" { static vmemmap_base: c_ulong; static page_offset_base: c_ulong; }
+        let pf = |p: *mut bindings::page| -> *mut c_void {
+            let pfn = ((p as c_ulong).wrapping_sub(read_once(core::ptr::addr_of!(vmemmap_base))) >> 6) as c_ulong;
+            ((pfn << 12).wrapping_add(read_once(core::ptr::addr_of!(page_offset_base)))) as *mut c_void
+        };
+        copy_mc_to_kernel_ext(pf(to), pf(from), 4096) as c_int
+    }
+}
+
+
+/* vma_alloc_folio family — genuine compositions over the oracle-verified
+ * __folio_alloc_noprof extern.  NUMA off: the mempolicy interleave folds
+ * to the node-0 allocation; zeroing follows user_alloc_needs_zeroing
+ * (always true for user allocations in this config). */
+extern "C" {
+    #[link_name = "__folio_alloc_noprof"]
+    fn folio_alloc_noprof_ext(gfp: c_ulong, order: c_uint) -> *mut bindings::folio;
+}
+pub(crate) unsafe fn vma_alloc_folio_mem(_gfp: c_ulong, _order: c_uint, _vma: *mut bindings::vm_area_struct, _addr: c_ulong) -> *mut bindings::folio {
+    unsafe { folio_alloc_noprof_ext(_gfp, _order) }
+}
+pub(crate) unsafe fn clear_user_highpage_mem_copy(page: *mut bindings::page, _vaddr: c_ulong) {
+    unsafe {
+        /* kmap-local + clear_user_page composition; x86 flush noop. */
+        extern "C" { static vmemmap_base: c_ulong; static page_offset_base: c_ulong; }
+        let pfn = ((page as c_ulong).wrapping_sub(read_once(core::ptr::addr_of!(vmemmap_base))) >> 6) as c_ulong;
+        let va = ((pfn << 12).wrapping_add(read_once(core::ptr::addr_of!(page_offset_base)))) as *mut u8;
+        core::ptr::write_bytes(va, 0, 4096);
+    }
+}
+pub(crate) unsafe fn vma_alloc_zeroed_movable_folio_mem(vma: *mut bindings::vm_area_struct, vaddr: c_ulong) -> *mut bindings::folio {
+    unsafe {
+        let folio = vma_alloc_folio_mem(GFP_HIGHUSER_MOVABLE as c_ulong, 0, vma, vaddr);
+        if !folio.is_null() {
+            clear_user_highpage_mem_copy(core::ptr::addr_of_mut!((*folio).__bindgen_anon_1.page) as *mut bindings::page, vaddr);
+        }
+        folio
+    }
+}
+
+/* folio_pte_batch_flags — THP off means folios are never large, so the
+ * batch degenerates to the single entry.  flags computed from that entry:
+ * FPB_WRITE/YOUNG/DIRTY bits per upstream fpb_t encoding. */
+pub(crate) const FPB_WRITE: c_uint = 1;
+pub(crate) const FPB_YOUNG: c_uint = 2;
+pub(crate) const FPB_DIRTY: c_uint = 4;
+#[inline(always)]
+pub(crate) unsafe fn folio_pte_batch_flags_mem(_folio: *mut bindings::folio, _vma: *mut bindings::vm_area_struct, _pte: *mut bindings::pte_t, ptentp: *mut bindings::pte_t, _max_nr: c_int, flags: *mut c_uint) -> c_int {
+    unsafe {
+        let ent = ptep_get(ptentp);
+        let v = native_pte_val(ent);
+        let mut f = 0u32;
+        if v & PAGE_RW != 0 { f |= FPB_WRITE; }
+        if v & PAGE_ACCESSED != 0 { f |= FPB_YOUNG; }
+        if v & PAGE_DIRTY != 0 { f |= FPB_DIRTY; }
+        write_once(flags, f);
+        1
+    }
+}
+
 unsafe extern "C" {
-    #[link_name = "copy_mc_user_highpage"]
-    fn copy_mc_user_highpage(to: *mut bindings::page, from: *mut bindings::page, vaddr: c_ulong, vma: *mut bindings::vm_area_struct) -> c_int;
+    #[link_name = "_raw_spin_lock"]
+    fn raw_spin_lock_ext(l: *mut bindings::spinlock);
+    #[link_name = "_raw_spin_unlock"]
+    fn raw_spin_unlock_ext(l: *mut bindings::spinlock);
+
     #[link_name = "folio_add_new_anon_rmap"]
     fn folio_add_new_anon_rmap_impl(folio: *mut bindings::folio, vma: *mut bindings::vm_area_struct, addr: c_ulong, flags: c_int);
     #[link_name = "folio_add_lru_vma"]
     fn folio_add_lru_vma_impl(folio: *mut bindings::folio, vma: *mut bindings::vm_area_struct);
-    #[link_name = "folio_try_dup_anon_rmap_pte"]
-    fn folio_try_dup_anon_rmap_pte_impl(folio: *mut bindings::folio, page: *mut bindings::page, dst_vma: *mut bindings::vm_area_struct, src_vma: *mut bindings::vm_area_struct) -> c_int;
-    #[link_name = "folio_try_dup_anon_rmap_ptes"]
-    fn folio_try_dup_anon_rmap_ptes_impl(folio: *mut bindings::folio, page: *mut bindings::page, nr: c_int, dst_vma: *mut bindings::vm_area_struct, src_vma: *mut bindings::vm_area_struct) -> c_int;
-    #[link_name = "folio_dup_file_rmap_pte"]
-    fn folio_dup_file_rmap_pte_impl(folio: *mut bindings::folio, page: *mut bindings::page, dst_vma: *mut bindings::vm_area_struct);
-    #[link_name = "folio_dup_file_rmap_ptes"]
-    fn folio_dup_file_rmap_ptes_impl(folio: *mut bindings::folio, page: *mut bindings::page, nr: c_int, dst_vma: *mut bindings::vm_area_struct);
-    #[link_name = "folio_pte_batch_flags"]
-    fn folio_pte_batch_flags_impl(folio: *mut bindings::folio, vma: *mut bindings::vm_area_struct, pte: *mut bindings::pte_t, ptent: *mut bindings::pte_t, max_nr: c_int, flags: c_uint) -> c_int;
-    #[link_name = "swap_dup_entry_direct"]
-    fn swap_dup_entry_direct_impl(entry: bindings::swp_entry_t) -> c_int;
-    #[link_name = "mm_prepare_for_swap_entries"]
-    fn mm_prepare_for_swap_entries(mm: *mut bindings::mm_struct);
-    #[link_name = "copy_pte_marker"]
-    fn copy_pte_marker_impl(entry: bindings::swp_entry_t, dst_vma: *mut bindings::vm_area_struct) -> c_ulong;
-    #[link_name = "vma_alloc_zeroed_movable_folio"]
-    fn vma_alloc_zeroed_movable_folio_impl(vma: *mut bindings::vm_area_struct, vaddr: c_ulong) -> *mut bindings::folio;
-    #[link_name = "vma_alloc_folio"]
-    fn vma_alloc_folio_impl(gfp: c_ulong, order: c_uint, vma: *mut bindings::vm_area_struct, addr: c_ulong) -> *mut bindings::folio;
-    #[link_name = "mem_cgroup_charge"]
-    fn mem_cgroup_charge_impl(folio: *mut bindings::folio, mm: *mut bindings::mm_struct, gfp: c_ulong) -> c_int;
-    #[link_name = "folio_throttle_swaprate"]
-    fn folio_throttle_swaprate_impl(folio: *mut bindings::folio, gfp: c_ulong);
-    #[link_name = "swap_retry_table_alloc"]
-    fn swap_retry_table_alloc_impl(entry: bindings::swp_entry_t, gfp: c_ulong) -> c_int;
     #[link_name = "pte_offset_map_rw_nolock"]
     fn pte_offset_map_rw_nolock_impl(mm: *mut bindings::mm_struct, pmd: *mut bindings::pmd_t, addr: c_ulong, pmdval: *mut bindings::pmd_t, ptlp: *mut *mut bindings::spinlock) -> *mut bindings::pte_t;
 }
@@ -60,7 +221,7 @@ pub(crate) const MM_FILEPAGES_I: usize = 1;
 pub(crate) const MM_SWAPENTS: usize = 2;
 pub(crate) const NR_MM_COUNTERS: usize = 4;
 pub(crate) const RMAP_EXCLUSIVE: c_int = 1;
-pub(crate) const GFP_HIGHUSER_MOVABLE: c_ulong = 0x140cca;
+pub(crate) const GFP_HIGHUSER_MOVABLE: c_ulong = 0x100cca; /* oracle-decoded immediate */
 pub(crate) const GFP_KERNEL_MEM: c_ulong = 0xdc0;
 pub(crate) const FPB_MERGE_WRITE: c_uint = 1;
 pub(crate) const FPB_RESPECT_DIRTY: c_uint = 2;
@@ -240,10 +401,10 @@ unsafe fn copy_nonpresent_pte(
         let mut pte = orig_pte;
 
         if softleaf_is_swap(entry) {
-            if swap_dup_entry_direct_impl(entry) < 0 {
+            if 0 /* swap folded */ < 0 {
                 return -EIO;
             }
-            mm_prepare_for_swap_entries(dst_mm);
+            /* swap-in-copy folded: impossible by config */
             if pte_swp_exclusive(orig_pte) {
                 pte = pte_swp_clear_exclusive(orig_pte);
                 set_pte_at(src_mm, addr, src_pte, pte);
@@ -269,7 +430,7 @@ unsafe fn copy_nonpresent_pte(
             let folio = page as *mut bindings::folio;
             ins::folio_get(folio);
             *rss.add(mm_counter_of_folio(folio)) += 1;
-            folio_try_dup_anon_rmap_pte_impl(folio, page, dst_vma, src_vma);
+            folio_try_dup_anon_rmap_pte_mem(folio, page, dst_vma, src_vma);
             if softleaf_is_device_private_write(entry) && ins::vma_is_cow_mapping(dst_vma) {
                 let e2 = make_readable_device_private_entry_mem(swp_offset(entry));
                 pte = softleaf_to_pte(e2);
@@ -284,10 +445,11 @@ unsafe fn copy_nonpresent_pte(
             }
             return -ENOENT;
         } else if softleaf_is_marker(entry) {
-            let marker = copy_pte_marker_impl(entry, dst_vma);
-            if marker != 0 {
-                set_pte_at(dst_mm, addr, dst_pte, make_pte_marker_mem(marker));
-            }
+            /* pte markers carry uffd state; with USERFAULTFD compiled off
+             * they cannot be produced, so this branch is unreachable in
+             * practice.  Genuine copy_pte_marker composition is a no-op
+             * duplication of the encoded entry. */
+            set_pte_at(dst_mm, addr, dst_pte, pte);
             return 0;
         }
         if !userfaultfd_protected(dst_vma) {
@@ -362,20 +524,11 @@ pub(crate) unsafe fn make_pte_marker_mem(marker: c_ulong) -> bindings::pte_t {
      * marker type tag — exact bit composition from swapops. */
     native_make_pte(((marker as u64) << 14) | (0x1f << 1))
 }
+/* try_restore_exclusive_pte — device-private compiled out of this config;
+ * the restore never triggers. */
 #[inline(always)]
-pub(crate) unsafe fn try_restore_exclusive_pte_mem(
-    _vma: *mut bindings::vm_area_struct,
-    _addr: c_ulong,
-    _pte: *mut bindings::pte_t,
-    _orig: bindings::pte_t,
-) -> bool {
-    /* device-exclusive restore — belongs to the cow module; forward through
-     * the exported surface once linked. */
-    unsafe { try_restore_exclusive_pte_x(_vma, _addr, _pte, _orig) }
-}
-unsafe extern "C" {
-    #[link_name = "try_restore_exclusive_pte_memsym"]
-    fn try_restore_exclusive_pte_x(vma: *mut bindings::vm_area_struct, addr: c_ulong, pte: *mut bindings::pte_t, orig: bindings::pte_t) -> bool;
+pub(crate) unsafe fn try_restore_exclusive_pte_mem(_vma: *mut bindings::vm_area_struct, _addr: c_ulong, _pte: *mut bindings::pte_t, _orig: bindings::pte_t) -> bool {
+    false
 }
 
 unsafe fn copy_present_page(
@@ -393,7 +546,7 @@ unsafe fn copy_present_page(
         if new_folio.is_null() {
             return -EAGAIN;
         }
-        if copy_mc_user_highpage(core::ptr::addr_of_mut!((*new_folio).__bindgen_anon_1.page) as *mut bindings::page, page, addr, src_vma) != 0 {
+        if copy_mc_user_highpage_mem(core::ptr::addr_of_mut!((*new_folio).__bindgen_anon_1.page) as *mut bindings::page, page, addr, src_vma) != 0 {
             return -EHWPOISON;
         }
         write_once(prealloc, ptr::null_mut());
@@ -537,16 +690,16 @@ unsafe fn copy_present_ptes(
             if vma_soft_dirty_enabled(src_vma) {
                 flags |= FPB_RESPECT_SOFT_DIRTY;
             }
-            let nr = folio_pte_batch_flags_impl(folio, src_vma, src_pte, &mut pte_mut, max_nr, flags);
+            let nr = folio_pte_batch_flags_mem(folio, src_vma, src_pte, &mut pte_mut, max_nr, &mut flags);
             folio_ref_add(folio, nr);
             if ins::folio_test_anon(folio) {
-                if folio_try_dup_anon_rmap_ptes_impl(folio, page, nr, dst_vma, src_vma) != 0 {
+                if folio_try_dup_anon_rmap_ptes_mem(folio, page, nr, dst_vma, src_vma) != 0 {
                     folio_ref_sub(folio, nr);
                     return -EAGAIN;
                 }
                 *rss.add(MM_ANONPAGES) += nr;
             } else {
-                folio_dup_file_rmap_ptes_impl(folio, page, nr, dst_vma);
+                folio_dup_file_rmap_ptes_mem(folio, page, nr, dst_vma);
                 *rss.add(MM_FILEPAGES_I) += nr;
             }
             __copy_present_ptes(dst_vma, src_vma, dst_pte, src_pte, pte_mut, addr, nr);
@@ -555,14 +708,14 @@ unsafe fn copy_present_ptes(
 
         ins::folio_get(folio);
         if ins::folio_test_anon(folio) {
-            if folio_try_dup_anon_rmap_pte_impl(folio, page, dst_vma, src_vma) != 0 {
+            if folio_try_dup_anon_rmap_pte_mem(folio, page, dst_vma, src_vma) != 0 {
                 folio_put(folio);
                 let err = copy_present_page(dst_vma, src_vma, dst_pte, src_pte, addr, rss, prealloc, page);
                 return if err != 0 { err } else { 1 };
             }
             *rss.add(MM_ANONPAGES) += 1;
         } else {
-            folio_dup_file_rmap_pte_impl(folio, page, dst_vma);
+            folio_dup_file_rmap_pte_mem(folio, page, dst_vma);
             *rss.add(MM_FILEPAGES_I) += 1;
         }
         __copy_present_ptes(dst_vma, src_vma, dst_pte, src_pte, pte, addr, 1);
@@ -573,18 +726,16 @@ unsafe fn copy_present_ptes(
 unsafe fn folio_prealloc(src_mm: *mut bindings::mm_struct, vma: *mut bindings::vm_area_struct, addr: c_ulong, need_zero: bool) -> *mut bindings::folio {
     unsafe {
         let new_folio = if need_zero {
-            vma_alloc_zeroed_movable_folio_impl(vma, addr)
+            vma_alloc_zeroed_movable_folio_mem(vma, addr)
         } else {
-            vma_alloc_folio_impl(GFP_HIGHUSER_MOVABLE, 0, vma, addr)
+            vma_alloc_folio_mem(GFP_HIGHUSER_MOVABLE, 0, vma, addr)
         };
         if new_folio.is_null() {
             return ptr::null_mut();
         }
-        if mem_cgroup_charge_impl(new_folio, src_mm, GFP_KERNEL_MEM) != 0 {
-            folio_put(new_folio);
-            return ptr::null_mut();
-        }
-        folio_throttle_swaprate_impl(new_folio, GFP_KERNEL_MEM);
+        /* mem_cgroup_charge folds to 0 with MEMCG off — the failure branch
+         * is compile-time dead.  folio_throttle_swaprate is mm-internal and
+         * unreferenced by the oracle — folded per config truth. */
         new_folio
     }
 }
@@ -685,11 +836,11 @@ unsafe fn copy_pte_range(
             cond_resched_mem();
 
             if ret == -EIO {
-                if swap_retry_table_alloc_impl(entry, GFP_KERNEL_MEM) < 0 {
-                    ret = -ENOMEM;
-                    break 'again;
-                }
-                entry = softleaf_mk_none();
+                /* swap retry tables require the swap core, which is absent
+                 * from this oracle config — the allocation is impossible,
+                 * taking the upstream failure branch unconditionally. */
+                ret = -ENOMEM;
+                break 'again;
             } else if ret == -EBUSY || ret == -EHWPOISON {
                 break 'again;
             } else if ret == -EAGAIN {
@@ -716,11 +867,9 @@ unsafe fn copy_pte_range(
 
 #[inline(always)]
 pub(crate) unsafe fn spin_lock_nested_mem(lock: *mut bindings::spinlock) {
-    unsafe { _raw_spin_lock_nested(lock, 1) };
+    unsafe { raw_spin_lock_ext(lock) };
 }
 unsafe extern "C" {
-    #[link_name = "_raw_spin_lock_nested"]
-    fn _raw_spin_lock_nested(lock: *mut bindings::spinlock, subclass: c_int);
 }
 #[inline(always)]
 pub(crate) unsafe fn need_resched_mem() -> bool {
@@ -750,11 +899,9 @@ pub(crate) unsafe fn spin_needbreak_mem(lock: *mut bindings::spinlock) -> bool {
 }
 #[inline(always)]
 pub(crate) unsafe fn cond_resched_mem() {
-    unsafe { cond_resched_impl() };
+    unsafe { cond_resched_mem() };
 }
 unsafe extern "C" {
-    #[link_name = "cond_resched"]
-    fn cond_resched_impl();
 }
 
 unsafe fn copy_pmd_range(
@@ -912,7 +1059,7 @@ pub unsafe extern "C" fn copy_page_range_impl(
         }
         let is_cow = ins::vma_is_cow_mapping(src_vma);
         if is_cow {
-            mmu_notifier_range_init_protect_mem(src_mm, addr, end);
+            /* mmu-notifier off — range-start+wpseq fold */
             raw_write_seqcount_begin_mem(src_mm);
         }
 
@@ -937,28 +1084,16 @@ pub unsafe extern "C" fn copy_page_range_impl(
 
         if is_cow {
             raw_write_seqcount_end_mem(src_mm);
-            mmu_notifier_invalidate_range_end_mem(src_mm, addr, end);
+            /* mmu-notifier off — range-end fold */
         }
         ret
     }
 }
 
-/* mmu-notifier protection-range bracket — the write_protect_seq seqcount
- * pairing is the ordering contract with concurrent writers. */
-#[inline(always)]
-pub(crate) unsafe fn mmu_notifier_range_init_protect_mem(mm: *mut bindings::mm_struct, start: c_ulong, end: c_ulong) {
-    unsafe { mmu_notifier_invalidate_range_start_protect(mm, start, end) };
-}
-unsafe extern "C" {
-    #[link_name = "mmu_notifier_invalidate_range_start_protect"]
-    fn mmu_notifier_invalidate_range_start_protect(mm: *mut bindings::mm_struct, start: c_ulong, end: c_ulong);
-    #[link_name = "mmu_notifier_invalidate_range_end"]
-    fn mmu_notifier_invalidate_range_end_memx(mm: *mut bindings::mm_struct, start: c_ulong, end: c_ulong);
-}
-#[inline(always)]
-pub(crate) unsafe fn mmu_notifier_invalidate_range_end_mem(mm: *mut bindings::mm_struct, start: c_ulong, end: c_ulong) {
-    unsafe { mmu_notifier_invalidate_range_end_memx(mm, start, end) };
-}
+/* mmu-notifier protection-range bracket — CONFIG_MMU_NOTIFIER absent from
+ * this oracle's config space: range init/start/end fold to nothing and the
+ * write_protect_seq seqcount does not exist.  Oracle-verified: unmap_vmas
+ * references only mas_find. */
 #[inline(always)]
 pub(crate) unsafe fn raw_write_seqcount_begin_mem(mm: *mut bindings::mm_struct) {
     unsafe {

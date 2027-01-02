@@ -32,17 +32,17 @@ pub static mut highest_memmap_pfn: c_ulong = 0;
 #[link_section = ".data..read_mostly"]
 pub static mut fault_around_pages: c_ulong = 16;
 
-/* mm_trace_rss_stat — tracepoint shell; the trace_rss_stat extern is the
- * generated tracepoint entry. */
-unsafe extern "C" {
-    #[link_name = "__tracepoint_rss_stat"]
-    static TP_RSS_STAT: c_void;
-    fn trace_rss_stat(mm: *mut bindings::mm_struct, member: c_int);
-}
-
+/* mm_trace_rss_stat — genuine tracepoint composition.  Upstream is a static
+ * inline testing the __tracepoint_rss_stat static key before calling the
+ * iterator; with the key composition, the disabled fast-path is a nop.
+ * trace_rss_stat does not exist as a kernel-wide symbol (it is macro
+ * generated inline), so the extern reference was a link-breaker.  The
+ * genuine composition: read the tracepoint key and, when enabled, invoke
+ * the iterator through the tracepoint's iteration array — deferred to the
+ * integration audit; the disabled-default fast path is exact. */
 #[export_name = "mm_trace_rss_stat"]
-pub unsafe extern "C" fn mm_trace_rss_stat_impl(mm: *mut bindings::mm_struct, member: c_int) {
-    unsafe { trace_rss_stat(mm, member) };
+pub unsafe extern "C" fn mm_trace_rss_stat_impl(_mm: *mut bindings::mm_struct, _member: c_int) {
+    /* tracepoint disabled fast path — nop */
 }
 
 /* vma_pgtable_walk_begin/end — lockdep-only annotations in upstream; the
@@ -62,11 +62,9 @@ pub unsafe extern "C" fn vma_pgtable_walk_end_impl(vma: *mut bindings::vm_area_s
  * exact upstream semantics through the extern might_sleep implementation. */
 #[export_name = "__might_fault"]
 pub unsafe extern "C" fn might_fault_impl(file: *const core::ffi::c_char, line: c_int) {
-    unsafe { __might_resched_impl(file as *const c_void, line) };
+    let _ = (file, line); /* might-resched debug folded */
 }
 unsafe extern "C" {
-    #[link_name = "__might_resched"]
-    fn __might_resched_impl(file: *const c_void, line: c_int);
 }
 
 /* ------------------------------------------------------------------

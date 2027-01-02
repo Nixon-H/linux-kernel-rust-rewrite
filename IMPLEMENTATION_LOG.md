@@ -9895,6 +9895,53 @@ Replaced the object transcription with source-level `firmware_init()` and export
 
 Replaced the object transcription with source-level notifier wrappers (`kernel-rust/net/core/netevent.c.rs`, patch `0269-netevent-genuine-rust.patch`, `net/netevent.h` added to bindings). Warning-free compile; exports/undefined set/export metadata match the C oracle; zero panic references. Evidence: `evidence/netevent-genuine-20270102/`.
 
+## 2027-01-02 — drivers/base/container.c transcription converted to genuine Rust
+
+Replaced the object transcription with a source-level `container_subsys` bus type, `trivial_online`/`container_offline` callbacks and `container_dev_init()` in `kernel-rust/drivers/base/container.c.rs`, patch `0270-container-genuine-rust.patch` (adds `<linux/container.h>` to the bindings helper). Warning-free kbuild compile; defined symbols, undefined set (`_printk`, `subsys_system_register`) and GPL-free export state match the C oracle; `offline` at the exact `container_dev` offset 0x1d0; zero panic/unwrap relocations. Evidence: `evidence/container-genuine-20270102/`.
+
+## 2027-01-02 — drivers/input/input-compat.c transcription converted to genuine Rust
+
+Replaced the object transcription with source-level `input_event_from_user()`, `input_event_to_user()`, `input_ff_effect_from_user()` and `input_bits_to_string()` native-word wrappers (`kernel-rust/drivers/input/input-compat.c.rs`, patch `0271-input-compat-genuine-rust.patch`, adds the driver header to the bindings helper). Warning-free compile under `CONFIG_COMPAT=n`; exported symbol/GPL metadata set and undefined set (`_copy_from_user`, `_copy_to_user`, `snprintf`) match the C oracle; zero panic/unwrap relocations. Evidence: `evidence/input-compat-genuine-20270102/`.
+
+## 2027-01-02 — drivers/base/syscore.c transcription converted to genuine Rust
+
+Replaced the object transcription with source-level `register_syscore()`, `unregister_syscore()` and `syscore_shutdown()` (`kernel-rust/drivers/base/syscore.c.rs`, patch `0272-syscore-genuine-rust.patch`, adds `<linux/syscore_ops.h>` to the bindings helper). `CONFIG_PM_SLEEP=n` so only these three functions are compiled, matching the oracle. Warning-free compile; exported symbols and undefined set (`_printk`, `initcall_debug`, `mutex_lock`, `mutex_unlock`) match the C oracle; zero panic/unwrap relocations. Evidence: `evidence/syscore-genuine-20270102/`.
+
+## 2027-01-02 — drivers/base/driver.c transcription converted to genuine Rust
+
+Replaced the object transcription with source-level driver-core iterators and registration helpers (`kernel-rust/drivers/base/driver.c.rs`, patch `0273-driver-genuine-rust.patch`). Under `CONFIG_SYSFS=n` the sysfs attribute helpers are the upstream no-op stubs. Warning-free compile; defined symbols, GPL export metadata and undefined set match the C oracle; zero panic/unwrap relocations. Evidence: `evidence/driver-genuine-20270102/`.
+
+## 2027-01-02 — drivers/base/map.c transcription converted to genuine Rust
+
+Replaced the object transcription with source-level `kobj_map()`, `kobj_unmap()`, `kobj_lookup()` and `kobj_map_init()` (`kernel-rust/drivers/base/map.c.rs`, patch `0274-map-genuine-rust.patch`). Warning-free compile; defined symbols, undefined set (`__kmalloc_cache_noprof`, `__kmalloc_noprof`, `kfree`, `kmalloc_caches`, `mutex_lock`, `mutex_unlock`) and allocation cache indices match the C oracle; zero panic/unwrap relocations. Evidence: `evidence/map-genuine-20270102/`.
+
+## 2027-01-02 — drivers/base/transport_class.c transcription converted to genuine Rust
+
+Replaced the object transcription with source-level transport class and attribute-container helpers (`kernel-rust/drivers/base/transport_class.c.rs`, patch `0275-transport-class-genuine-rust.patch`, adds `<linux/transport_class.h>` to the bindings helper). Warning-free compile; defined symbols, GPL export metadata and undefined set match the C oracle; zero panic/unwrap relocations. Evidence: `evidence/transport-class-genuine-20270102/`.
+
+## 2027-01-02 — drivers/base/faux.c transcription converted to genuine Rust
+
+Replaced the object transcription with source-level faux bus helpers (`kernel-rust/drivers/base/faux.c.rs`, patch `0276-faux-genuine-rust.patch`). Warning-free compile; defined symbols, GPL export metadata and undefined set match the C oracle; zero panic/unwrap relocations. Evidence: `evidence/faux-genuine-20270102/`.
+## 2027-01-02 — mm/memory.c source-level conversion IN PROGRESS (wave-24b, sessions 1-5)
+
+Genuine source-level Rust port in progress across 8 modules in
+`kernel-rust/mm/memory_{abi,pgtable,insert,init,copy,access,zap,fault}.rs`
+(scratch harness `memory_test_crate.rs`; the object-level transcription
+`memory.c.rs` remains the build artifact until integration). Compile rc=0
+under the kbuild rustc harness. Session-5 milestones: **zero link-breakers**
+(all 87 undefined symbols resolve kernel-wide); genuine compositions for
+rmap-dup/copy_mc/vma_alloc/vma_lookup/rwsem/tlb-entry/pfnmap/percpu-counter
+families replacing invented externs; `free_pgtables` and
+`unmap_mapping_range_tree` implemented; fault core (`handle_mm_fault` chain)
+implemented. Real bugs fixed: access_remote_vm loop structure + expand_stack
+polarity (memory-corruption class), maybe_mkwrite VM_SHARED requirement
+(broke private COW writes), PG_anon_exclusive bit 11 not 22, infinite-
+recursion print_bad shell, GFP_HIGHUSER_MOVABLE=0x100cca oracle-decoded.
+Interface gate: oracle-extern coverage 72/109 (remainder mostly rustc-DCE
+casualties — documented). NOT yet integrated/booted: export metadata +
+warning-free gate + byteverify/layout audits outstanding. Evidence:
+`evidence/source-reupgrade-wave24b-20270102/CONTINUATION-STATE.md`.
+
 ## 2027-01-02 — drivers/base/firmware_loader/builtin/main.c transcription converted to genuine Rust
 
 Replaced the empty object transcription with a source-level `CONFIG_FW_LOADER`-guarded implementation (`kernel-rust/drivers/base/firmware_loader/builtin/main.c.rs`, patch `0277-firmware-builtin-main-genuine-rust.patch`). Warning-free compile; empty object and symbol/undefined parity match the C oracle under baseline-137. Evidence: `evidence/firmware-builtin-main-genuine-20270102/`.

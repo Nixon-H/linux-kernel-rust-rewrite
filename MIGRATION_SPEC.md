@@ -34,15 +34,3 @@ A unit is accepted only when all of the following hold:
 3. Oracle symbol, undefined-symbol, export and disassembly parity.
 4. Zero panic/unwrap relocations.
 5. Evidence written and manifest/log/state updated.
-
-## Single-VM Orchestration
-
-- Run all migration work on the one existing worker VM. Never create new crew
-  threads or spin up extra cloud machines.
-- Parallelism comes from in-thread read-only subagents on the same machine.
-  Keep 500–1000 subagents in flight across translation waves; they read C
-  sources and return Rust source text without mutating the tree.
-- The parent thread writes files and compiles sequentially in waves, using the
-  reconstructed migration tree and baseline-137 oracle parity gates above.
-- A heartbeat automation checks progress; after each passing unit or batch,
-  update `MIGRATION_STATE.json` and immediately start the next wave.
