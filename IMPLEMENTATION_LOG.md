@@ -10278,3 +10278,7 @@ Replaced the object transcription with a source-level implementation. Evidence: 
 ## 2027-01-02 — lib/memcat_p.c converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation. Evidence: `evidence/lib-memcat_p-genuine-20270102/`.
+
+## 2027-01-02 — lib/crypto/mpi/mpi-add.c converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation (`kernel-rust/lib/crypto/mpi/mpi-add.c.rs`, patch `0373-lib-crypto-mpi-mpi-add-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined parity; zero panic/unwrap relocations. Evidence: `evidence/lib-crypto-mpi-mpi-add-genuine-20270102/`.
