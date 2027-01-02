@@ -104,8 +104,25 @@ The foundation. Contains:
 ## ORACLE FACTS CAPTURED (evidence/oracle-disassembly.txt + oracle-syms.txt)
 - Oracle object: mm/memory.o upstream 7.3.7, sha in oracle-object.sha256.
 - 109 externs, 194 defined symbols — sized list in prior session evidence.
-- Export/initcall tables: 12 exports, 1 initcall — in evidence/oracle-exports
-  analysis files (session 1).
+- EXPORT SURFACE — EXACT, decoded from oracle .export_symbol relocs
+  (21 exports, 16-byte records, fn ptr at +8): zap_special_vma_range,
+  vm_insert_pages, map_kernel_pages_prepare, map_kernel_pages_complete,
+  vm_insert_page, vm_map_pages, vm_map_pages_zero, vmf_insert_pfn_prot,
+  vmf_insert_pfn, vmf_insert_page_mkwrite, vmf_insert_mixed,
+  remap_pfn_range, vm_iomap_memory, apply_to_page_range,
+  unmap_mapping_pages, unmap_mapping_range, handle_mm_fault,
+  follow_pfnmap_start, follow_pfnmap_end, generic_access_phys,
+  access_process_vm. NOTE: kernel uses NEW `.export_symbol` section
+  (NOT classic __ksymtab) — emission pattern reference:
+  kernel-rust/mm/alloc_tag.c.rs:1573-1590 global_asm pushsection+.reloc.
+- SECTION INVENTORY (oracle): .text 0x6955, .bss 0x18, .initcall4.init 0x4
+  (ONE initcall: subsys init_mm_sysctl), .export_symbol 0x150,
+  .altinstructions 0x222, .altinstr_replacement 0x74,
+  .discard.annotate_data 0x1b0, .altinstr_aux 0x10e, .init.text 0x22,
+  .rodata.str1.1 0x197, .discard.addressable 0xb0, .data..read_mostly 0x14,
+  .init.setup 0x18 (norandmaps __setup), .init.rodata 0xb, __ex_table.
+- DATA OBJECTS: randomize_va_space=2 (COMPAT_BRK off verified),
+  highest_memmap_pfn, fault_around_bytes; .data..read_mostly 20B + .bss 24B.
 - Oracle-local (static but object-present) functions include: pfn_valid,
   print_bad machinery, __print_bad_page_map_pgtable, ptval_bytes_to_hex_str,
   copy_present/nonpresent helpers inlined, do_swap_page, do_anonymous_page,
@@ -185,6 +202,16 @@ The foundation. Contains:
   oracle-local suppression).
 - Validation pipeline per brief: localization + interface MATCH + relcmp3 +
   byteverify + layout-consistency + boot.
+
+## UNIMPLEMENTED-BUT-SOURCE-CAPTURED (session 2 reads, in conversation history)
+- apply_to_page_range family: pristine memory.c lines 3445-3668
+- pmd_install/__pte_alloc/__pte_alloc_kernel: lines 425-480
+- __p4d/pud/pmd_alloc: lines 6958-7023
+- follow_pfnmap_start leaf-walk: lines 7024-7120 (needs pud_write/special/
+  pgprot/pfn + pmd variants: write=RW bit, special=special bit, leaf=PSE bit)
+- insert/remap full source: lines 2437-3445 captured.
+Key ordering fact: pmd_install smp_wmb-before-populate is the publish
+protocol (memory-ordering doc requirement).
 
 ## SESSION-2 COMMANDS RUN / FILES
 - kernel-rust/mm/memory_pgtable.rs — NEW (461 lines)
