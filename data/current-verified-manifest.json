@@ -234745,14 +234745,17 @@
   },
   {
    "artifact_path": "kernel-rust/net/atm/atm_misc.c.rs",
-   "integrated_path": null,
+   "integrated_path": "net/atm/atm_misc_rust.rs",
    "kind": "bulk-transcription",
    "reference_obj": "net/atm/atm_misc.o",
    "reference_obj_sha256": "d8b581db79246217a5b998f450494b794ff04239e5395012ae99ac7cb219ae57",
-   "sha256": "b062673037840e91829c9f364af3014559b474c99645c4c786e57223759ec9fc",
+   "sha256": "4931a64e078e44dad5e24f6f07703be595d12106961be4cbfc88219df4348c9f",
    "source_path": "net/atm/atm_misc.c",
-   "verification": "verify_artifact positional deep gate PASS",
-   "wave": "c-net-atm-0"
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations",
+   "wave": "c-net-atm-0",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02",
+   "paradigm": "source-level-rust"
   },
   {
    "artifact_path": "kernel-rust/net/atm/atm_sysfs.c.rs",
@@ -294573,7 +294576,8 @@
   "0309-drivers-virtio-virtio-rtc-arm-genuine-rust.patch",
   "0308-drivers-gpu-drm-i915-mmio-range-genuine-rust.patch",
   "0310-drivers-firmware-efi-libstub-systable-genuine-rust.patch",
-  "0311-drivers-net-ethernet-mediatek-mtk-wed-ops-genuine-rust.patch"
+  "0311-drivers-net-ethernet-mediatek-mtk-wed-ops-genuine-rust.patch",
+  "0312-net-atm-atm_misc-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
