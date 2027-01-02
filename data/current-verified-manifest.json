@@ -247848,14 +247848,17 @@
   },
   {
    "artifact_path": "kernel-rust/security/integrity/evm/evm_posix_acl.c.rs",
-   "integrated_path": null,
+   "integrated_path": "security/integrity/evm/evm_posix_acl_rust.rs",
    "kind": "bulk-transcription",
    "reference_obj": "security/integrity/evm/evm_posix_acl.o",
    "reference_obj_sha256": "e5817326e805a397348470777f6ad2d0049ccb4d13417aa3a4e84a1cec3a1034",
-   "sha256": "29a7a7369a6aca121fb2970c2580a1381bce1d0f63edc1fd495328f8b8028503",
+   "sha256": "19de4c610627e9fa15bf8d54592411d502a724d51b94e8ac555a16ba2c6fd04b",
    "source_path": "security/integrity/evm/evm_posix_acl.c",
-   "verification": "verify_artifact positional deep gate PASS",
-   "wave": "c-security-0"
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations",
+   "wave": "c-security-0",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02",
+   "paradigm": "source-level-rust"
   },
   {
    "artifact_path": "kernel-rust/security/integrity/evm/evm_secfs.c.rs",
@@ -294553,7 +294556,8 @@
   "0303-drivers-virtio-virtio_anchor-genuine-rust.patch",
   "0305-drivers-firmware-efi-libstub-skip-spaces-genuine-rust.patch",
   "0304-drivers-clk-mxs-clk-genuine-rust.patch",
-  "0306-drivers-misc-lkdtm-rodata-genuine-rust.patch"
+  "0306-drivers-misc-lkdtm-rodata-genuine-rust.patch",
+  "0307-security-integrity-evm-posix-acl-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
