@@ -10063,6 +10063,10 @@ Replaced the object transcription with a source-level implementation (`kernel-ru
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/kernel/bpf/bpf_lsm_proto.c.rs`, patch `0316-kernel-bpf-bpf_lsm_proto-genuine-rust.patch`). Warning-free compile; no undefined symbols; zero panic/unwrap relocations. Evidence: `evidence/kernel-bpf-bpf_lsm_proto-genuine-20270102/`.
 
+## 2027-01-02 — drivers/net/ovpn/stats.c converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation (`kernel-rust/drivers/net/ovpn/stats.c.rs`, patch `0317-drivers-net-ovpn-stats-genuine-rust.patch`). Warning-free compile; no undefined symbols; zero panic/unwrap relocations. Evidence: `evidence/drivers-net-ovpn-stats-genuine-20270102/`.
+
 ## 2027-01-02 — drivers/media/usb/pwc/pwc-dec1.c converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/drivers/media/usb/pwc/pwc-dec1.c.rs`, patch `0318-drivers-media-usb-pwc-pwc-dec1-genuine-rust.patch`). Warning-free compile; no undefined symbols; zero panic/unwrap relocations. Evidence: `evidence/drivers-media-usb-pwc-pwc-dec1-genuine-20270102/`.
