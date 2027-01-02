@@ -69,7 +69,10 @@ unsafe fn csum_ipv6_magic(
     if carry {
         folded = folded.wrapping_add(1);
     }
-    let folded = (folded & 0xffff) + (folded >> 16);
+    let folded = {
+        let f = (folded & 0xffff) + (folded >> 16);
+        (f & 0xffff) + (f >> 16)
+    };
     !(folded as u16)
 }
 
