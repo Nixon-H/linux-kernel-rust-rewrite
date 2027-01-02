@@ -247533,14 +247533,17 @@
   },
   {
    "artifact_path": "kernel-rust/net/xfrm/xfrm_hash.c.rs",
-   "integrated_path": null,
-   "kind": "bulk-transcription",
+   "integrated_path": "net/xfrm/xfrm_hash_rust.rs",
+   "kind": "c_source",
    "reference_obj": "net/xfrm/xfrm_hash.o",
    "reference_obj_sha256": "b6f59dacef70c307c4788fd9a3bc05f121a100fbe96695fc81445f89dd8a2426",
-   "sha256": "dee51fd6e60a461856549aa8729675d74032ae32d568e14ed208a63a404c9bcd",
+   "sha256": "4dc5d6fd898aa083afb40dd8d92899caf9b5fd32f639a60f394adadc0c884853",
    "source_path": "net/xfrm/xfrm_hash.c",
-   "verification": "verify_artifact positional deep gate PASS",
-   "wave": "c-net-xfrm-0"
+   "verification": "source-level Rust port; extended CONFIG_XFRM oracle parity; warning-free kbuild compile; matching symbols, undefineds, relocations, and semantics; zero panic/unwrap relocations",
+   "wave": "c-net-xfrm-0",
+   "paradigm": "source-level-rust",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02"
   },
   {
    "artifact_path": "kernel-rust/net/xfrm/xfrm_input.c.rs",
@@ -295779,7 +295782,8 @@
   "0456-drivers-tty-tty-baudrate-genuine-rust.patch",
   "0458-drivers-tty-vt-ucs-genuine-rust.patch",
   "0459-net-ipv6-exthdrs-core-genuine-rust.patch",
-  "0460-net-core-hotdata-genuine-rust.patch"
+  "0460-net-core-hotdata-genuine-rust.patch",
+  "0463-net-xfrm-xfrm-hash-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
