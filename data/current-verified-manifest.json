@@ -6753,11 +6753,11 @@
    "integrated_path": "net/core/secure_seq_rust.rs",
    "kind": "c_source",
    "paradigm": "source-level-rust",
-   "sha256": "b295fa8bebf8740371f6f5f7ff9ade2396b6b87b2786a3a06d66e392d9737602",
+   "sha256": "2c1d0ed11575a51f01a6cd57247fc4c8233c0b0dc875501bd429ae0781e8079b",
    "source_path": "net/core/secure_seq.c",
    "tier": "source-level-genuine",
-   "tier_upgrade_date": "2026-12-28",
-   "verification": "compile_genuine_port CLEAN + oracle_interface_diff MATCH + independent re-verification + integrated-boot KUnit PASS"
+   "tier_upgrade_date": "2027-01-02",
+   "verification": "source-level implementation; baseline kbuild compile warning-free; empty CONFIG_INET/CONFIG_IPV6=n object matches C oracle; zero panic/unwrap relocations"
   },
   {
    "artifact_path": "kernel-rust/net/devres.c.rs",
@@ -294491,7 +294491,8 @@
   "0275-transport-class-genuine-rust.patch",
   "0276-faux-genuine-rust.patch",
   "0277-firmware-builtin-main-genuine-rust.patch",
-  "0278-ip6-icmp-genuine-rust.patch"
+  "0278-ip6-icmp-genuine-rust.patch",
+  "0279-secure-seq-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",

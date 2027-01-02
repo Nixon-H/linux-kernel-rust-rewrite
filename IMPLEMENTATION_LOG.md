@@ -9949,3 +9949,7 @@ Replaced the empty object transcription with a source-level `CONFIG_FW_LOADER`-g
 ## 2027-01-02 — net/ipv6/ip6_icmp.c transcription converted to genuine Rust
 
 Replaced the empty object transcription with a source-level `CONFIG_IPV6 && CONFIG_NF_NAT`-guarded implementation (`kernel-rust/net/ipv6/ip6_icmp.c.rs`, patch `0278-ip6-icmp-genuine-rust.patch`). Warning-free compile; empty object matches the C oracle under baseline-137. Evidence: `evidence/ip6-icmp-genuine-20270102/`.
+
+## 2027-01-02 — net/core/secure_seq.c transcription converted to genuine Rust
+
+Replaced the empty object transcription with a source-level `CONFIG_INET`/`CONFIG_IPV6`-guarded implementation (`kernel-rust/net/core/secure_seq.c.rs`, patch `0279-secure-seq-genuine-rust.patch`). Warning-free compile; empty object matches the C oracle under baseline-137. Evidence: `evidence/secure-seq-genuine-20270102/`.
