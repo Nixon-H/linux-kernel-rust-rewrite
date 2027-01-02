@@ -10454,3 +10454,7 @@ Replaced the object transcription with a source-level implementation (`kernel-ru
 ## 2027-01-02 — lib/bitmap-str.c converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/lib/bitmap-str.c.rs`, patch `0413-lib-bitmap-str-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined parity; zero panic/unwrap relocations. Evidence: `evidence/lib-bitmap-str-genuine-20270102/`.
+
+## 2027-01-02 — lib/crypto/simd.c converted to genuine Rust
+
+Replaced the object transcription with a source-level per-CPU flag definition (`kernel-rust/lib/crypto/simd.c.rs`, patch `0415-lib-crypto-simd-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined/export parity. Evidence: `evidence/lib-crypto-simd-genuine-20270102/`.
