@@ -228056,14 +228056,17 @@
   },
   {
    "artifact_path": "kernel-rust/kernel/bpf/bpf_lsm_proto.c.rs",
-   "integrated_path": null,
+   "integrated_path": "kernel/bpf/bpf_lsm_proto_rust.rs",
    "kind": "bulk-transcription",
    "reference_obj": "kernel/bpf/bpf_lsm_proto.o",
    "reference_obj_sha256": "25388dbb25f66a804de3a0c157a732e1ff6ecef71aef10d81b44f74ad4bc4057",
-   "sha256": "7392fb8dad063539a3cd518ae8c4eb4fafd0424b7939e68b0b5a4e67ee3f3402",
+   "sha256": "f44bca72234e41f048e9ab7aa06b1f65481085932f62b0366fdb879ea5767be5",
    "source_path": "kernel/bpf/bpf_lsm_proto.c",
-   "verification": "verify_artifact positional deep gate PASS",
-   "wave": "c-kernel-0"
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations",
+   "wave": "c-kernel-0",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02",
+   "paradigm": "source-level-rust"
   },
   {
    "artifact_path": "kernel-rust/kernel/bpf/bpf_struct_ops.c.rs",
@@ -294585,7 +294588,8 @@
   "0311-drivers-net-ethernet-mediatek-mtk-wed-ops-genuine-rust.patch",
   "0312-net-atm-atm_misc-genuine-rust.patch",
   "0313-drivers-net-phy-stubs-genuine-rust.patch",
-  "0315-lib-fdt-empty-tree-genuine-rust.patch"
+  "0315-lib-fdt-empty-tree-genuine-rust.patch",
+  "0316-kernel-bpf-bpf_lsm_proto-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
