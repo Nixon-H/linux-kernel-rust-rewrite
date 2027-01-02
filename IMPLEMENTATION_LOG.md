@@ -9961,3 +9961,6 @@ Converted `drivers/tty/tty_mutex.c` (`0287`), `security/min_addr.c` (`0288`), an
 ## 2027-01-02 — drivers/tty/n_null.c transcription converted to genuine Rust
 
 Replaced the object transcription with a source-level null line discipline (`kernel-rust/drivers/tty/n_null.c.rs`, patch `0290-drivers-tty-n_null-genuine-rust.patch`). Warning-free compile; undefined symbols match the C oracle; zero panic/unwrap relocations. Evidence: `evidence/drivers-tty-n_null-genuine-20270102/`.
+## 2027-01-02 — genuine batch 4: net/devres and fs/ramfs/file-mmu
+
+Converted `net/devres.c` (`0285`) and `fs/ramfs/file-mmu.c` (`0286`) to genuine source-level Rust on `capy/genuine-batch-4`.
