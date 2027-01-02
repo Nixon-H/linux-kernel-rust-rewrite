@@ -9979,3 +9979,7 @@ Converted another five integrated transcriptions to genuine source-level Rust on
 ## 2027-01-02 — genuine batch 4: net/devres and fs/ramfs/file-mmu
 
 Converted `net/devres.c` (`0285`) and `fs/ramfs/file-mmu.c` (`0286`) to genuine source-level Rust on `capy/genuine-batch-4`.
+
+## 2027-01-02 — drivers/video/display_timing.c converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation (`kernel-rust/drivers/video/display_timing.c.rs`, patch `0294-drivers-video-display_timing-genuine-rust.patch`). Warning-free compile; undefined symbol matches the C oracle; zero panic/unwrap relocations. Evidence: `evidence/drivers-video-display-timing-genuine-20270102/`.
