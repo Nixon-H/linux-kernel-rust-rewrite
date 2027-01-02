@@ -1,0 +1,33 @@
+--- /dev/null
++++ b/drivers/gpu/drm/i915/display/intel_display_conversion_rust.rs
+@@ -0,0 +1,19 @@
++// SPDX-License-Identifier: MIT
++//! Source-level Rust implementation of drivers/gpu/drm/i915/display/intel_display_conversion.c.
++
++#![allow(missing_docs)]
++#![allow(unsafe_op_in_unsafe_fn)]
++
++use core::ffi::c_void;
++
++#[repr(C)]
++pub struct IntelGenericDevice {
++    _drm: [u8; 0x610],
++    display: *mut c_void,
++}
++
++#[no_mangle]
++pub unsafe extern "C" fn __drm_to_display(drm: *mut c_void) -> *mut c_void {
++    let device = drm as *mut IntelGenericDevice;
++    (*device).display
++}
+--- a/drivers/gpu/drm/i915/Makefile
++++ b/drivers/gpu/drm/i915/Makefile
+@@ -258,7 +258,7 @@
+ 	display/intel_de.o \
+ 	display/intel_display_clock_gating.o \
+ 	display/intel_display.o \
+-	display/intel_display_conversion.o \
++	display/intel_display_conversion_rust.o \
+ 	display/intel_display_driver.o \
+ 	display/intel_display_irq.o \
+ 	display/intel_display_params.o \

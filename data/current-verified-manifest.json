@@ -65344,14 +65344,17 @@
   },
   {
    "artifact_path": "kernel-rust/drivers/gpu/drm/i915/display/intel_display_conversion.c.rs",
-   "integrated_path": null,
+   "integrated_path": "drivers/gpu/drm/i915/display/intel_display_conversion_rust.rs",
    "kind": "bulk-transcription",
    "reference_obj": "drivers/gpu/drm/i915/display/intel_display_conversion.o",
    "reference_obj_sha256": "36e3e5c46c265cc390881489d133e4c896abf2756077e8163cbf4f7282e0b22b",
-   "sha256": "e05b16078a4675b30ca348f1f33b64f320430a37b08ce8bc6c7258431a3e84ac",
+   "sha256": "36f04e7a831cd44175b5574416936f262f6d9732601f47201185535b42f3d793",
    "source_path": "drivers/gpu/drm/i915/display/intel_display_conversion.c",
-   "verification": "verify_artifact positional deep gate PASS",
-   "wave": "c-drivers-gpu-7"
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; generated code matches oracle; zero panic/unwrap relocations",
+   "wave": "c-drivers-gpu-7",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02",
+   "paradigm": "source-level-rust"
   },
   {
    "artifact_path": "kernel-rust/drivers/gpu/drm/i915/display/intel_display_debugfs.c.rs",
@@ -294697,7 +294700,8 @@
   "0339-sound-firewire-dice-dice-teac-genuine-rust.patch",
   "0340-drivers-media-platform-dreamchip-rppx1-rppx1_awbg-genuine-rust.patch",
   "0341-drivers-media-dvb-frontends-cxd2880-integ-genuine-rust.patch",
-  "0342-drivers-media-dvb-frontends-cxd2880-io-genuine-rust.patch"
+  "0342-drivers-media-dvb-frontends-cxd2880-io-genuine-rust.patch",
+  "0343-drivers-gpu-drm-i915-display-intel_display_conversion-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
