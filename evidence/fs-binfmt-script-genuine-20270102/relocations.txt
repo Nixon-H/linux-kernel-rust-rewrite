@@ -1,0 +1,32 @@
+
+Relocation section '.rela.text' at offset 0x550 contains 7 entries:
+    Offset             Info             Type               Symbol's Value  Symbol's Name + Addend
+0000000000000044  0000000a00000004 R_X86_64_PLT32         0000000000000000 strnchr - 4
+0000000000000159  0000000b00000004 R_X86_64_PLT32         0000000000000000 remove_arg_zero - 4
+0000000000000181  0000000c00000004 R_X86_64_PLT32         0000000000000000 copy_string_kernel - 4
+00000000000001a1  0000000c00000004 R_X86_64_PLT32         0000000000000000 copy_string_kernel - 4
+00000000000001b3  0000000c00000004 R_X86_64_PLT32         0000000000000000 copy_string_kernel - 4
+00000000000001c5  0000000d00000004 R_X86_64_PLT32         0000000000000000 bprm_change_interp - 4
+00000000000001d1  0000000e00000004 R_X86_64_PLT32         0000000000000000 open_exec - 4
+
+Relocation section '.rela.initcall1.init' at offset 0x5f8 contains 1 entry:
+    Offset             Info             Type               Symbol's Value  Symbol's Name + Addend
+0000000000000000  0000000400000002 R_X86_64_PC32          0000000000000000 init_script_binfmt + 0
+
+Relocation section '.rela.discard.addressable' at offset 0x610 contains 1 entry:
+    Offset             Info             Type               Symbol's Value  Symbol's Name + Addend
+0000000000000000  0000000400000001 R_X86_64_64            0000000000000000 init_script_binfmt + 0
+
+Relocation section '.rela.exit.text' at offset 0x628 contains 2 entries:
+    Offset             Info             Type               Symbol's Value  Symbol's Name + Addend
+0000000000000007  000000060000000b R_X86_64_32S           0000000000000000 script_format + 0
+000000000000000c  0000000700000004 R_X86_64_PLT32         0000000000000000 unregister_binfmt - 4
+
+Relocation section '.rela.init.text' at offset 0x658 contains 2 entries:
+    Offset             Info             Type               Symbol's Value  Symbol's Name + Addend
+0000000000000008  000000060000000b R_X86_64_32S           0000000000000000 script_format + 0
+000000000000000f  0000000800000004 R_X86_64_PLT32         0000000000000000 __register_binfmt - 4
+
+Relocation section '.rela.data' at offset 0x688 contains 1 entry:
+    Offset             Info             Type               Symbol's Value  Symbol's Name + Addend
+0000000000000018  0000000900000001 R_X86_64_64            0000000000000000 load_script + 0

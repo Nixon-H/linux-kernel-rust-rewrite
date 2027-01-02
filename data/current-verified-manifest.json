@@ -5232,11 +5232,11 @@
    "integrated_path": "fs/binfmt_script_rust.rs",
    "kind": "c_source",
    "paradigm": "source-level-rust",
-   "sha256": "3f7696f37b41c13f0e25f786ce186d0199d88bd4d262fe8fe93b6a1e22dbf76b",
+   "sha256": "a18da645ff57f7dbf88ea43b7ef0ee68dcc8fcd1f182e41fe360eeb233218886",
    "source_path": "fs/binfmt_script.c",
    "tier": "source-level-genuine",
-   "tier_upgrade_date": "2026-12-28",
-   "verification": "compile_genuine_port CLEAN + oracle_interface_diff MATCH + independent re-verification + integrated-boot KUnit PASS"
+   "tier_upgrade_date": "2027-01-02",
+   "verification": "source-level Rust port; baseline kbuild compile warning-free; oracle undefined symbol and export/addressable metadata parity; matching script format data layout and initcall registration; zero panic/unwrap relocations"
   },
   {
    "artifact_path": "kernel-rust/fs/char_dev.c.rs",
@@ -295765,7 +295765,8 @@
   "0449-drivers-cpufreq-cpufreq-governor-attr-set-genuine-rust.patch",
   "0447-sound-ac97-codec-genuine-rust.patch",
   "0448-drivers-cpufreq-cpufreq-performance-genuine-rust.patch",
-  "0450-drivers-tty-serial-serial-ctrl-genuine-rust.patch"
+  "0450-drivers-tty-serial-serial-ctrl-genuine-rust.patch",
+  "0452-fs-binfmt-script-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
