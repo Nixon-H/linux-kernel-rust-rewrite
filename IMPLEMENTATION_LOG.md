@@ -10031,3 +10031,7 @@ Replaced the object transcription with a source-level implementation (`kernel-ru
 ## 2027-01-02 — security/integrity/evm/evm_posix_acl.c converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/security/integrity/evm/evm_posix_acl.c.rs`, patch `0307-security-integrity-evm-posix-acl-genuine-rust.patch`). Warning-free compile; undefined symbols match the C oracle; zero panic/unwrap relocations. Evidence: `evidence/security-integrity-evm-posix-acl-genuine-20270102/`.
+
+## 2027-01-02 — drivers/virtio/virtio_rtc_arm.c converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation (`kernel-rust/drivers/virtio/virtio_rtc_arm.c.rs`, patch `0309-drivers-virtio-virtio-rtc-arm-genuine-rust.patch`). Warning-free compile; zero panic/unwrap relocations. Evidence: `evidence/drivers-virtio-virtio-rtc-arm-genuine-20270102/`.

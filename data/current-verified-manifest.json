@@ -209572,14 +209572,17 @@
   },
   {
    "artifact_path": "kernel-rust/drivers/virtio/virtio_rtc_arm.c.rs",
-   "integrated_path": null,
+   "integrated_path": "drivers/virtio/virtio_rtc_arm_rust.rs",
    "kind": "bulk-transcription",
    "reference_obj": "drivers/virtio/virtio_rtc_arm.o",
    "reference_obj_sha256": "3843c3296c2f929206f8fd7bcf00d2597b030a3a5146ecce089d7be37f890302",
-   "sha256": "9ccda14461f092df442abfd4f57520fd150741689cfe4ce5b4df1006f32e2bdc",
+   "sha256": "d6c1aa00dbbae0c31bdd7aa8f3caf34a6a28dd9362ac8151367c64f9d13786a5",
    "source_path": "drivers/virtio/virtio_rtc_arm.c",
-   "verification": "verify_artifact positional deep gate PASS",
-   "wave": "c-drivers-virtio-0"
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations",
+   "wave": "c-drivers-virtio-0",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02",
+   "paradigm": "source-level-rust"
   },
   {
    "artifact_path": "kernel-rust/drivers/virtio/virtio_rtc_class.c.rs",
@@ -294557,7 +294560,8 @@
   "0305-drivers-firmware-efi-libstub-skip-spaces-genuine-rust.patch",
   "0304-drivers-clk-mxs-clk-genuine-rust.patch",
   "0306-drivers-misc-lkdtm-rodata-genuine-rust.patch",
-  "0307-security-integrity-evm-posix-acl-genuine-rust.patch"
+  "0307-security-integrity-evm-posix-acl-genuine-rust.patch",
+  "0309-drivers-virtio-virtio-rtc-arm-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
