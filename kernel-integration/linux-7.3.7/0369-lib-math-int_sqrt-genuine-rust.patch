@@ -1,0 +1,41 @@
+--- /dev/null
++++ b/lib/math/int_sqrt_rust.rs
+@@ -0,0 +1,29 @@
++// SPDX-License-Identifier: GPL-2.0
++//! Source-level Rust implementation of lib/math/int_sqrt.c.
++
++#![allow(missing_docs)]
++#![allow(unsafe_op_in_unsafe_fn)]
++
++use kernel::ffi::c_ulong;
++
++#[no_mangle]
++pub unsafe extern "C" fn int_sqrt(mut x: c_ulong) -> c_ulong {
++    let mut y: c_ulong = 0;
++    if x <= 1 {
++        return x;
++    }
++    let fls: c_ulong = (63 - x.leading_zeros() as c_ulong) & !1;
++    let mut m: c_ulong = (1 as c_ulong).wrapping_shl(fls as u32);
++    while m != 0 {
++        let b = y.wrapping_add(m);
++        y >>= 1;
++        if x >= b {
++            x = x.wrapping_sub(b);
++            y = y.wrapping_add(m);
++        }
++        m >>= 2;
++    }
++    y
++}
++
++kernel::export_c_symbol!(int_sqrt);
+--- a/lib/math/Makefile
++++ b/lib/math/Makefile
+@@ -1,5 +1,5 @@
+ # SPDX-License-Identifier: GPL-2.0-only
+-obj-y += div64.o gcd.o lcm.o int_log.o int_pow.o int_sqrt.o reciprocal_div.o
++obj-y += div64.o gcd.o lcm.o int_log.o int_pow.o int_sqrt_rust.o reciprocal_div.o
+ 
+ obj-$(CONFIG_CORDIC)		+= cordic.o
+ obj-$(CONFIG_POLYNOMIAL)	+= polynomial.o
