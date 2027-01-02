@@ -10338,3 +10338,7 @@ Replaced the object transcription with source-level table definitions (`kernel-r
 ## 2027-01-02 — drivers/video/nomodeset.c converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/drivers/video/nomodeset.c.rs`, patch `0384-drivers-video-nomodeset-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined parity; zero panic/unwrap relocations. Evidence: `evidence/drivers-video-nomodeset-genuine-20270102/`.
+
+## 2027-01-02 — drivers/memory/emif-asm-offsets.c converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation (`kernel-rust/drivers/memory/emif-asm-offsets.c.rs`, patch `0385-drivers-memory-emif-asm-offsets-genuine-rust.patch`). Warning-free compile; oracle symbol parity; zero panic/unwrap relocations. Evidence: `evidence/drivers-memory-emif-asm-offsets-genuine-20270102/`.

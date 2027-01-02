@@ -284125,14 +284125,17 @@
   },
   {
    "artifact_path": "kernel-rust/drivers/memory/emif-asm-offsets.c.rs",
-   "integrated_path": null,
+   "integrated_path": "drivers/memory/emif-asm-offsets_rust.rs",
    "kind": "bulk-transcription",
    "reference_obj": "drivers/memory/emif-asm-offsets.o",
    "reference_obj_sha256": "06afb479fb54e3c812266df6d9d91662cff3eb98fa8bff656e22b837bcbb9f91",
-   "sha256": "5ca69ba3fdfa222447deddf76ba2c94a5ff67b2ba45391ea65beb7830e5aa155",
+   "sha256": "cf75be94b67cd8df1ad1ae8119898347dd635d59108f5381af56911b6c1771d3",
    "source_path": "drivers/memory/emif-asm-offsets.c",
-   "verification": "verify_artifact positional deep gate PASS",
-   "wave": "c-drivers-memory-0"
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations",
+   "wave": "c-drivers-memory-0",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02",
+   "paradigm": "source-level-rust"
   },
   {
    "artifact_path": "kernel-rust/drivers/memory/emif.c.rs",
@@ -294861,7 +294864,8 @@
   "0381-sound-soc-intel-common-soc-acpi-intel-glk-match-genuine-rust.patch",
   "0382-sound-soc-intel-common-soc-acpi-intel-kbl-match-genuine-rust.patch",
   "0383-sound-soc-intel-common-soc-acpi-intel-jsl-match-genuine-rust.patch",
-  "0384-drivers-video-nomodeset-genuine-rust.patch"
+  "0384-drivers-video-nomodeset-genuine-rust.patch",
+  "0385-drivers-memory-emif-asm-offsets-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
