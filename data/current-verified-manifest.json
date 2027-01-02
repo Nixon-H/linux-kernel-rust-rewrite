@@ -291262,14 +291262,17 @@
   },
   {
    "artifact_path": "kernel-rust/net/dcb/dcbevent.c.rs",
-   "integrated_path": null,
-   "kind": "bulk-transcription",
+   "integrated_path": "net/dcb/dcbevent_rust.rs",
+   "kind": "c_source",
    "reference_obj": "net/dcb/dcbevent.o",
    "reference_obj_sha256": "e53876b18d0c039066e0f0717e8b7fe2190200f9b8c2bcae2249e56e04dd9077",
-   "sha256": "cbe939fbc577f0ef512c7040811aa4093a846512ae9455b4066c5f7bbfc54fea",
+   "sha256": "a4a3c9fc8d8e72aa5b12965e0bb5997f51178936127df0fd06b792fa1e5b5a1e",
    "source_path": "net/dcb/dcbevent.c",
-   "verification": "verify_artifact positional deep gate PASS",
-   "wave": "c-net-0"
+   "verification": "source-level Rust port; extended CONFIG_DCB oracle parity; warning-free kbuild compile; matching exported/undefined symbols, BSS storage, export and addressable metadata, and semantics; zero panic/unwrap relocations",
+   "wave": "c-net-0",
+   "paradigm": "source-level-rust",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02"
   },
   {
    "artifact_path": "kernel-rust/net/dcb/dcbnl.c.rs",
@@ -295802,7 +295805,7 @@
   "0462-net-ipv4-xfrm4-state-genuine-rust.patch",
   "0463-net-xfrm-xfrm-hash-genuine-rust.patch",
   "0465-net-ipv4-udp-tunnel-stub-genuine-rust.patch",
-  "0467-net-ipv4-netlink-genuine-rust.patch"
+  "0466-net-dcb-dcbevent-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",

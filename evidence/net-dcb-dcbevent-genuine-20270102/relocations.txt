@@ -1,0 +1,19 @@
+
+Relocation section '.rela.text' at offset 0x250 contains 6 entries:
+    Offset             Info             Type               Symbol's Value  Symbol's Name + Addend
+000000000000000d  000000070000000b R_X86_64_32S           0000000000000000 .bss + 0
+0000000000000012  0000000b00000004 R_X86_64_PLT32         0000000000000000 atomic_notifier_call_chain - 4
+0000000000000020  000000070000000b R_X86_64_32S           0000000000000000 .bss + 0
+0000000000000025  0000000c00000004 R_X86_64_PLT32         0000000000000000 atomic_notifier_chain_register - 4
+0000000000000033  000000070000000b R_X86_64_32S           0000000000000000 .bss + 0
+0000000000000038  0000000d00000004 R_X86_64_PLT32         0000000000000000 atomic_notifier_chain_unregister - 4
+
+Relocation section '.rela.export_symbol' at offset 0x2e0 contains 2 entries:
+    Offset             Info             Type               Symbol's Value  Symbol's Name + Addend
+0000000000000008  0000000800000001 R_X86_64_64            0000000000000016 register_dcbevent_notifier + 0
+0000000000000018  0000000900000001 R_X86_64_64            0000000000000029 unregister_dcbevent_notifier + 0
+
+Relocation section '.rela.discard.addressable' at offset 0x310 contains 2 entries:
+    Offset             Info             Type               Symbol's Value  Symbol's Name + Addend
+0000000000000000  0000000800000001 R_X86_64_64            0000000000000016 register_dcbevent_notifier + 0
+0000000000000008  0000000900000001 R_X86_64_64            0000000000000029 unregister_dcbevent_notifier + 0
