@@ -8,7 +8,7 @@ use core::ffi::c_uchar;
 
 #[repr(C)]
 pub struct PwcDevice {
-    _before_release: [u8; 0x4ec],
+    _before_release: [u8; 0xce4],
     release: u32,
     _before_dec1: [u8; 0x80],
     dec1_version: u32,
