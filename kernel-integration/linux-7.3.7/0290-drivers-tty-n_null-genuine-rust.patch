@@ -1,6 +1,6 @@
 --- a/drivers/tty/n_null_rust.rs
 +++ b/drivers/tty/n_null_rust.rs
-@@ -1,380 +1,78 @@
+@@ -1,380 +1,80 @@
  // SPDX-License-Identifier: GPL-2.0
 -//! Pure-Rust migration of Linux 7.3.7 drivers/tty/n_null.c — exact source-level
 -//! transcription. No C fallback implementation, no C export shim, and no
@@ -142,21 +142,9 @@
 -    dcd_change: None,
 -    receive_buf2: None,
 -    lookahead_buf: None,
+-};
 +struct SyncLdisc(bindings::tty_ldisc_ops);
 +unsafe impl Sync for SyncLdisc {}
-+
-+static NULL_LDISC_NAME: [u8; 7] = *b"n_null\0";
-+
-+static mut NULL_LDISC: SyncLdisc = {
-+    // SAFETY: all-zero ldisc ops is a valid base for the designated initializer.
-+    let mut ldisc: bindings::tty_ldisc_ops = unsafe { core::mem::zeroed() };
-+    ldisc.owner = core::ptr::null_mut();
-+    ldisc.num = N_NULL;
-+    ldisc.name = NULL_LDISC_NAME.as_ptr().cast_mut().cast::<kernel::ffi::c_char>();
-+    ldisc.read = Some(n_null_read);
-+    ldisc.write = Some(n_null_write);
-+    SyncLdisc(ldisc)
- };
  
 -// Upstream compiles this unit with x86 function alignment 16. Rust's custom
 -// section override does not inherit that input-section alignment. These empty
@@ -170,7 +158,8 @@
 -    ".p2align 4",
 -    ".popsection",
 -);
--
++static NULL_LDISC_NAME: [u8; 7] = *b"n_null\0";
+ 
 -/// x86 migration-config `BUG_ON()` composition. With `CONFIG_BUG` unset, the
 -/// architecture helper still emits the fatal `ud2` instruction on the taken
 -/// branch; execution must never continue after it.
@@ -181,6 +170,30 @@
 -        // `ud2` instruction does not return; using it here is the exact
 -        // CONFIG_BUG-off lowering of BUG(), not a recoverable Rust operation.
 -        unsafe { core::arch::asm!("ud2", options(noreturn, nostack)) };
+-    }
+-}
++static mut NULL_LDISC: SyncLdisc = {
++    // SAFETY: all-zero ldisc ops is a valid base for the designated initializer.
++    let mut ldisc: bindings::tty_ldisc_ops = unsafe { core::mem::zeroed() };
++    ldisc.owner = core::ptr::null_mut();
++    ldisc.num = N_NULL;
++    ldisc.name = NULL_LDISC_NAME.as_ptr().cast_mut().cast::<kernel::ffi::c_char>();
++    ldisc.read = Some(n_null_read);
++    ldisc.write = Some(n_null_write);
++    SyncLdisc(ldisc)
++};
+ 
+-/// Upstream `n_null_init()` in `.init.text`: register the null ldisc, BUG on
+-/// registration failure, and return zero on success.
+-#[link_section = ".init.text"]
+-#[cold]
+-#[inline(never)]
+-unsafe extern "C" fn n_null_init_impl() -> c_int {
+-    // SAFETY: `NULL_LDISC` is live static storage with the exact upstream
+-    // initializer. Registration consumes it by const pointer and does not
+-    // require a Rust reference to mutable static state.
+-    let ret = unsafe { bindings::tty_register_ldisc(core::ptr::addr_of!(NULL_LDISC)) };
+-    bug_on(ret != 0);
 +/// Upstream `static int __init n_null_init(void)`.
 +///
 +/// # Safety
@@ -193,20 +206,7 @@
 +        if bindings::tty_register_ldisc(core::ptr::addr_of_mut!(NULL_LDISC.0)) != 0 {
 +            core::arch::asm!("ud2", options(noreturn));
 +        }
-     }
--}
--
--/// Upstream `n_null_init()` in `.init.text`: register the null ldisc, BUG on
--/// registration failure, and return zero on success.
--#[link_section = ".init.text"]
--#[cold]
--#[inline(never)]
--unsafe extern "C" fn n_null_init_impl() -> c_int {
--    // SAFETY: `NULL_LDISC` is live static storage with the exact upstream
--    // initializer. Registration consumes it by const pointer and does not
--    // require a Rust reference to mutable static state.
--    let ret = unsafe { bindings::tty_register_ldisc(core::ptr::addr_of!(NULL_LDISC)) };
--    bug_on(ret != 0);
++    }
      0
  }
  
@@ -219,8 +219,19 @@
 -unsafe extern "C" fn n_null_exit_impl() {
 -    // SAFETY: this is the same live static object passed to registration.
 -    unsafe { bindings::tty_unregister_ldisc(core::ptr::addr_of!(NULL_LDISC)) };
--}
--
++/// Upstream `static void __exit n_null_exit(void)`.
++///
++/// # Safety
++///
++/// Called once during module teardown.
++#[no_mangle]
++pub unsafe extern "C" fn n_null_exit() {
++    // SAFETY: unregisters the static null line discipline.
++    unsafe {
++        bindings::tty_unregister_ldisc(core::ptr::addr_of_mut!(NULL_LDISC.0));
++    }
+ }
+ 
 -type InitCallFn = unsafe extern "C" fn() -> c_int;
 -
 -/// `module_init()` upstream also emits `__ADDRESSABLE(n_null_init)` so LTO
@@ -231,7 +242,7 @@
 -#[link_section = ".discard.addressable"]
 -static mut N_NULL_INIT_ADDRESSABLE: InitCallFn = n_null_init_impl;
 -
--core::arch::global_asm!(
+ core::arch::global_asm!(
 -    // Restore the exact local C object interface. The implementations above
 -    // remain genuine Rust code; these aliases carry no instructions or data
 -    // bytes of their own.
@@ -247,16 +258,16 @@
 -    ".set n_null_exit, {}",
 -    // Built-in module_init(n_null_init): device initcall level 6. On x86 the
 -    // entry is a PREL32 displacement rather than an eight-byte absolute pointer.
--    ".pushsection .initcall6.init,\"a\",@progbits",
+     ".pushsection .initcall6.init,\"a\",@progbits",
 -    "__initcall__kmod_n_null__334_44_n_null_init6:",
--    ".long n_null_init - .",
--    ".popsection",
+     ".long n_null_init - .",
+     ".popsection",
 -    sym n_null_read_impl,
 -    sym n_null_write_impl,
 -    sym NULL_LDISC,
 -    sym n_null_init_impl,
 -    sym n_null_exit_impl,
--);
+ );
 -
 -const MODINFO_LEN: usize = 0x88;
 -
@@ -301,26 +312,16 @@
 -        out[pos] = file[i];
 -        pos += 1;
 -        i += 1;
-+/// Upstream `static void __exit n_null_exit(void)`.
-+///
-+/// # Safety
-+///
-+/// Called once during module teardown.
-+#[no_mangle]
-+pub unsafe extern "C" fn n_null_exit() {
-+    // SAFETY: unregisters the static null line discipline.
-+    unsafe {
-+        bindings::tty_unregister_ldisc(core::ptr::addr_of_mut!(NULL_LDISC.0));
-     }
+-    }
 -    out
- }
- 
+-}
+-
 -const _: () = assert!(build_modinfo()[MODINFO_LEN - 1] == 0);
 -
 -/// Module metadata emitted exactly as upstream `MODULE_LICENSE("GPL")`,
 -/// `MODULE_AUTHOR("Alan Cox")`, `MODULE_ALIAS_LDISC(N_NULL)`,
 -/// `MODULE_DESCRIPTION("Null ldisc driver")`, and kbuild's file record.
- #[used]
+-#[used]
 -#[link_section = ".modinfo"]
 -static MODINFO: [u8; MODINFO_LEN] = build_modinfo();
 -
@@ -436,5 +437,3 @@
 -        }
 -    }
 -}
-+#[link_section = ".initcall6.init"]
-+static __INITCALL_N_NULL_INIT: unsafe extern "C" fn() -> c_int = n_null_init;

@@ -10,3 +10,5 @@ symbols (`tty_register_ldisc`, `tty_unregister_ldisc`) match the C oracle;
 zero panic/unwrap relocations.
 
 Correction: retained `.initcall6.init` registration for `n_null_init`.
+
+Initcall record uses the PREL32 `.long n_null_init - .` form in `.initcall6.init` (4 bytes), matching `CONFIG_HAVE_ARCH_PREL32_RELOCATIONS`.

@@ -58,6 +58,8 @@ pub unsafe extern "C" fn mmap_min_addr_init() -> c_int {
     0
 }
 
-#[used]
-#[link_section = ".initcall0.init"]
-static __INITCALL_MMAP_MIN_ADDR_INIT: unsafe extern "C" fn() -> c_int = mmap_min_addr_init;
+core::arch::global_asm!(
+    ".pushsection .initcall0.init,\"a\",@progbits",
+    ".long mmap_min_addr_init - .",
+    ".popsection",
+);

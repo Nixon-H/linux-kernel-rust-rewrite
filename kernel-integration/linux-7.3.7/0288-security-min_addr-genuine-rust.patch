@@ -132,7 +132,7 @@
  pub unsafe extern "C" fn mmap_min_addr_handler(
      table: *const bindings::ctl_table,
      write: c_int,
-@@ -114,145 +36,28 @@
+@@ -114,145 +36,30 @@
      lenp: *mut usize,
      ppos: *mut bindings::loff_t,
  ) -> c_int {
@@ -141,19 +141,14 @@
 -        if write != 0 && !bindings::capable(bindings::CAP_SYS_RAWIO as c_int) {
 -            return -(bindings::EPERM as c_int);
 -        }
-+    // SAFETY: delegates to the upstream proc handler then updates the global.
-+    unsafe {
-+        let ret = bindings::proc_doulongvec_minmax(table, write, buffer, lenp, ppos);
-+        update_mmap_min_addr();
-+        ret
-     }
+-    }
 -    // !CONFIG_MULTIUSER: capable() is the constant-true inline; the guard
 -    // dead-code-eliminates exactly as in the migration object.
 -    let ret = unsafe { proc_doulongvec_minmax(table, write, buffer, lenp, ppos) };
 -    unsafe { update_mmap_min_addr() };
 -    ret
- }
- 
+-}
+-
 -// ── sysctl table + registration (CONFIG_SYSCTL-faithful) ────────────────────
 -//
 -// Under CONFIG_SYSCTL the upstream unit registers a one-entry "vm" table;
@@ -190,9 +185,14 @@
 -        ) -> c_int,
 -    > {
 -        Some(super::mmap_min_addr_handler)
--    }
--}
--
++    // SAFETY: delegates to the upstream proc handler then updates the global.
++    unsafe {
++        let ret = bindings::proc_doulongvec_minmax(table, write, buffer, lenp, ppos);
++        update_mmap_min_addr();
++        ret
+     }
+ }
+ 
 -// ── mmap_min_addr_init (static, .init.text, pure_initcall level 0) ──────────
 -
 -#[cfg(CONFIG_SYSCTL)]
@@ -239,17 +239,17 @@
 -// symbol. The counter digits (444/445) are GCC __COUNTER__ expansions — fully
 -// deterministic for this translation unit, so the exact oracle names are
 -// reproduced rather than treated as noise.
--core::arch::global_asm!(
--    ".pushsection .initcall0.init,\"a\",@progbits",
+ core::arch::global_asm!(
+     ".pushsection .initcall0.init,\"a\",@progbits",
 -    "__initcall__kmod_min_addr__444_62_mmap_min_addr_init0:",
--    ".long mmap_min_addr_init - .",
--    ".popsection",
+     ".long mmap_min_addr_init - .",
+     ".popsection",
 -    ".pushsection .discard.addressable,\"aw\",@progbits",
 -    ".balign 8",
 -    "__UNIQUE_ID_addressable_mmap_min_addr_init_445:",
 -    ".quad mmap_min_addr_init",
 -    ".popsection",
--);
+ );
 -
 -// ── KUnit behavioral validation (compiled in under CONFIG_KUNIT) ────────────
 -#[cfg(CONFIG_KUNIT)]
@@ -292,6 +292,3 @@
 -        ) -> c_int = mmap_min_addr_handler;
 -    }
 -}
-+#[used]
-+#[link_section = ".initcall0.init"]
-+static __INITCALL_MMAP_MIN_ADDR_INIT: unsafe extern "C" fn() -> c_int = mmap_min_addr_init;

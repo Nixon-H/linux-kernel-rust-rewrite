@@ -73,6 +73,8 @@ pub unsafe extern "C" fn n_null_exit() {
     }
 }
 
-#[used]
-#[link_section = ".initcall6.init"]
-static __INITCALL_N_NULL_INIT: unsafe extern "C" fn() -> c_int = n_null_init;
+core::arch::global_asm!(
+    ".pushsection .initcall6.init,\"a\",@progbits",
+    ".long n_null_init - .",
+    ".popsection",
+);
