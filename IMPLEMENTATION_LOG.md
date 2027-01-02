@@ -10482,3 +10482,7 @@ Replaced the object transcription with source-level extern declarations and expo
 ## 2027-01-02 — lib/is_single_threaded.c converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/lib/is_single_threaded.c.rs`, patch `0420-lib-is-single-threaded-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined parity; zero panic/unwrap relocations. Evidence: `evidence/lib-is-single-threaded-genuine-20270102/`.
+
+## 2027-01-02 — lib/ts_kmp.c converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation (`kernel-rust/lib/ts_kmp.c.rs`, patch `0421-lib-ts-kmp-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined parity; zero panic/unwrap relocations. Evidence: `evidence/lib-ts-kmp-genuine-20270102/`.
