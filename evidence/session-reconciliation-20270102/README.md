@@ -45,7 +45,7 @@ Key milestones extracted from the readable transcript:
 
 ## Remaining work (unchanged in scope)
 
-- ~324 integrated transcriptions remain in the reconstructed tree (the manifest's larger counts are
+- ~322 integrated transcriptions remain in the reconstructed tree (the manifest's larger counts are
   state drift; manifest recomputation must be updated from the reconstructed tree).
 - ~26,362 kernel-rust artifacts still carry byte-exact transcription headers.
 - ~2,377 kernel-runtime C files still have no artifact according to the archived inventory; full

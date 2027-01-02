@@ -9886,3 +9886,7 @@ Full compact evidence is in `evidence/source-reupgrade-wave23a-20270101/`.
 ## 2027-01-02 — drivers/base/init.c transcription converted to genuine Rust
 
 Replaced the object transcription with a source-level `driver_init()` implementation (`kernel-rust/drivers/base/init.c.rs`, patch `0267-driver-init-genuine-rust.patch`). Warning-free kbuild compile; exported symbol and undefined-symbol set identical to the C oracle; zero panic references. Evidence: `evidence/driver-init-genuine-20270102/`.
+
+## 2027-01-02 — drivers/base/firmware.c transcription converted to genuine Rust
+
+Replaced the object transcription with source-level `firmware_init()` and exported `firmware_kobj` (`kernel-rust/drivers/base/firmware.c.rs`, patch `0268-firmware-genuine-rust.patch`). Warning-free compile; symbols, GPL export and undefined set match the C oracle; zero panic references. Evidence: `evidence/firmware-genuine-20270102/`.
