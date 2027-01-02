@@ -310,6 +310,6 @@ pub unsafe extern "C" fn touchscreen_report_pos(
     );
 }
 
-kernel::export_c_symbol_gpl!(touchscreen_parse_properties);
-kernel::export_c_symbol_gpl!(touchscreen_set_mt_pos);
-kernel::export_c_symbol_gpl!(touchscreen_report_pos);
+kernel::export_c_symbol!(touchscreen_parse_properties);
+kernel::export_c_symbol!(touchscreen_set_mt_pos);
+kernel::export_c_symbol!(touchscreen_report_pos);
