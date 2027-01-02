@@ -32,13 +32,19 @@ unsafe fn lock_ptr(lock: *mut bindings::spinlock_t) -> *mut bindings::raw_spinlo
 
 #[inline(always)]
 unsafe fn rcu_read_lock() {
-    asm!("incl %gs:__preempt_count(%rip)", options(nostack, att_syntax, preserves_flags));
+    asm!("incl %gs:__preempt_count(%rip)", options(nostack, att_syntax));
 }
 
 #[inline(always)]
 unsafe fn rcu_read_unlock() {
-    asm!("decl %gs:__preempt_count(%rip)", options(nostack, att_syntax, preserves_flags));
-    if bindings::__preempt_count == 0 {
+    let zero: u8;
+    asm!(
+        "decl %gs:__preempt_count(%rip)",
+        "sete {zero}",
+        zero = out(reg_byte) zero,
+        options(nostack, att_syntax),
+    );
+    if zero != 0 {
         bindings::preempt_schedule_thunk();
     }
 }
@@ -98,8 +104,9 @@ unsafe fn list_del_init(entry: *mut bindings::list_head) {
     let next = (*entry).next;
     (*next).prev = prev;
     (*prev).next = next;
-    (*entry).next = entry;
     (*entry).prev = entry;
+    let next_ptr = ptr::addr_of_mut!((*entry).next) as *mut *mut bindings::list_head;
+    core::sync::atomic::AtomicPtr::from_ptr(next_ptr).store(entry, core::sync::atomic::Ordering::Release);
 }
 
 #[inline(always)]
