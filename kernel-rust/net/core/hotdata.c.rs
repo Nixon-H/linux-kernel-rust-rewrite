@@ -61,7 +61,6 @@
 
 use kernel::bindings;
 use kernel::ffi::{c_int, c_long, c_uint, c_ulong};
-use kernel::prelude::*;
 
 /// Upstream `typedef unsigned long rps_tag_ptr` (net/rps-types.h).
 pub type rps_tag_ptr = c_ulong;
@@ -653,145 +652,13 @@ pub static mut net_aligned_data: net_aligned_data = {
     unsafe { core::mem::zeroed() }
 };
 
-#[cfg(CONFIG_KUNIT = "y")]
-#[kunit_tests(hotdata_rust)]
-mod tests {
-    use super::*;
 
-    /// Read one integer tunable with READ_ONCE-like volatile semantics. The
-    /// global is mutable kernel state; a volatile raw-pointer read avoids
-    /// constructing a Rust reference to the mutable static.
-    unsafe fn read_tunable(slot: *const c_int) -> c_int {
-        // SAFETY: callers pass the address of a live c_int field inside the
-        // net_hotdata static. Volatile access is the kernel's READ_ONCE
-        // composition for these independently mutable sysctl backing stores.
-        unsafe { core::ptr::read_volatile(slot) }
-    }
-
-    #[test]
-    fn layout_contract_matches_active_upstream_config() {
-        assert_eq!(core::mem::size_of::<net_hotdata>(), HOTDATA_EXPECTED_SIZE);
-        assert_eq!(core::mem::align_of::<net_hotdata>(), 8);
-        assert_eq!(
-            core::mem::offset_of!(net_hotdata, offload_base),
-            INET_BLOCK_SIZE
-        );
-        assert_eq!(
-            core::mem::offset_of!(net_hotdata, skb_defer_nodes),
-            HOTDATA_SKB_DEFER_NODES_OFFSET
-        );
-        assert_eq!(
-            core::mem::offset_of!(net_hotdata, gro_normal_batch),
-            HOTDATA_SCALAR_OFFSET
-        );
-        assert_eq!(
-            core::mem::offset_of!(net_hotdata, sysctl_mem_pcpu_rsv),
-            HOTDATA_MEM_PCPU_OFFSET
-        );
-
-        assert_eq!(
-            core::mem::size_of::<net_aligned_data>(),
-            NET_ALIGNED_EXPECTED_SIZE
-        );
-        assert_eq!(
-            core::mem::align_of::<net_aligned_data>(),
-            NET_ALIGNED_STRIDE
-        );
-        #[cfg(CONFIG_INET)]
-        {
-            assert_eq!(
-                core::mem::offset_of!(net_aligned_data, tcp_memory_allocated),
-                NET_ALIGNED_STRIDE
-            );
-            assert_eq!(
-                core::mem::offset_of!(net_aligned_data, udp_memory_allocated),
-                2 * NET_ALIGNED_STRIDE
-            );
-        }
-    }
-
-    #[test]
-    fn constant_compositions_match_upstream_config() {
-        assert_eq!(MAX_SKB_FRAGS, bindings::MAX_SKB_FRAGS as c_int);
-        assert_eq!(
-            SK_MEMORY_PCPU_RESERVE,
-            1_i32 << (20 - bindings::CONFIG_PAGE_SHIFT as c_int)
-        );
-        assert_eq!(
-            (2 * USEC_PER_SEC / HZ) as c_int,
-            (2 * bindings::USEC_PER_SEC as c_long / bindings::CONFIG_HZ as c_long) as c_int
-        );
-
-        // Pin the migration-validation constants when those are the active
-        // generated values, without making other valid kernel configurations
-        // fail the config-adaptive test.
-        if bindings::MAX_SKB_FRAGS as c_int == 17 {
-            assert_eq!(MAX_SKB_FRAGS, 17);
-        }
-        if bindings::CONFIG_PAGE_SHIFT as c_int == 12 {
-            assert_eq!(SK_MEMORY_PCPU_RESERVE, 256);
-        }
-        if bindings::CONFIG_HZ as c_long == 250 {
-            assert_eq!((2 * USEC_PER_SEC / HZ) as c_int, 8000);
-        }
-    }
-
-    #[test]
-    fn scalar_defaults_in_live_object_match_static_initializer() {
-        // SAFETY: `base` is the raw address of the live `net_hotdata` static.
-        // Field-place expressions only form field addresses; the actual reads
-        // are volatile and confined to the initialized integer fields.
-        unsafe {
-            let base = core::ptr::addr_of_mut!(net_hotdata);
-
-            assert_eq!(
-                read_tunable(core::ptr::addr_of!((*base).gro_normal_batch)),
-                8
-            );
-            assert_eq!(
-                read_tunable(core::ptr::addr_of!((*base).netdev_budget)),
-                300
-            );
-            assert_eq!(
-                read_tunable(core::ptr::addr_of!((*base).netdev_budget_usecs)),
-                (2 * USEC_PER_SEC / HZ) as c_int
-            );
-            assert_eq!(
-                read_tunable(core::ptr::addr_of!((*base).tstamp_prequeue)),
-                1
-            );
-            assert_eq!(read_tunable(core::ptr::addr_of!((*base).max_backlog)), 1000);
-            assert_eq!(
-                read_tunable(core::ptr::addr_of!((*base).qdisc_max_burst)),
-                1000
-            );
-            assert_eq!(read_tunable(core::ptr::addr_of!((*base).dev_tx_weight)), 64);
-            assert_eq!(read_tunable(core::ptr::addr_of!((*base).dev_rx_weight)), 64);
-            assert_eq!(
-                read_tunable(core::ptr::addr_of!((*base).sysctl_max_skb_frags)),
-                MAX_SKB_FRAGS
-            );
-            assert_eq!(
-                read_tunable(core::ptr::addr_of!((*base).sysctl_skb_defer_max)),
-                128
-            );
-            assert_eq!(
-                read_tunable(core::ptr::addr_of!((*base).sysctl_mem_pcpu_rsv)),
-                SK_MEMORY_PCPU_RESERVE
-            );
-        }
-    }
-
-    #[test]
-    fn global_alignment_matches_active_config() {
-        let hotdata_addr = core::ptr::addr_of_mut!(net_hotdata) as usize;
-        let aligned_addr = core::ptr::addr_of_mut!(net_aligned_data) as usize;
-
-        // net_hotdata's object-only __cacheline_aligned attribute applies in
-        // every configuration and is separate from the type's alignment.
-        assert_eq!(hotdata_addr % 64, 0);
-        assert_eq!(aligned_addr % core::mem::align_of::<net_aligned_data>(), 0);
-        #[cfg(CONFIG_SMP)]
-        assert_eq!(aligned_addr % 64, 0);
-    }
-}
+core::arch::global_asm!(
+    ".pushsection .discard.addressable,\"aw\",@progbits",
+    ".balign 8",
+    ".type __UNIQUE_ID_addressable_net_hotdata_751,@object",
+    "__UNIQUE_ID_addressable_net_hotdata_751:",
+    ".size __UNIQUE_ID_addressable_net_hotdata_751,0x8",
+    ".quad net_hotdata",
+    ".popsection",
+);

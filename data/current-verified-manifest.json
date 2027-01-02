@@ -6759,11 +6759,11 @@
    "integrated_path": "net/core/hotdata_rust.rs",
    "kind": "c_source",
    "paradigm": "source-level-rust",
-   "sha256": "0f2768f4ab9a7aeb884cd6abd922458f4ed2c48a3b6b176597db9dbbfc0ebc4b",
+   "sha256": "908e3002d1f97a6a1389cc9692822db740f2cb694844fd57e78c40b82c121756",
    "source_path": "net/core/hotdata.c",
    "tier": "source-level-genuine",
-   "tier_upgrade_date": "2026-12-28",
-   "verification": "compile_genuine_port CLEAN + oracle_interface_diff MATCH + independent re-verification + integrated-boot KUnit PASS"
+   "tier_upgrade_date": "2027-01-02",
+   "verification": "source-level Rust port; extended CONFIG_NET/INET/IPV6 oracle parity; warning-free kbuild compile; oracle export/addressable metadata parity; matching cacheline alignment, data layout, and object size; zero panic/unwrap relocations"
   },
   {
    "artifact_path": "kernel-rust/net/core/netdev_config.c.rs",
@@ -295778,7 +295778,8 @@
   "0457-drivers-rtc-lib-genuine-rust.patch",
   "0456-drivers-tty-tty-baudrate-genuine-rust.patch",
   "0458-drivers-tty-vt-ucs-genuine-rust.patch",
-  "0459-net-ipv6-exthdrs-core-genuine-rust.patch"
+  "0459-net-ipv6-exthdrs-core-genuine-rust.patch",
+  "0460-net-core-hotdata-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",

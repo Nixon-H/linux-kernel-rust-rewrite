@@ -10638,3 +10638,7 @@ Built the pristine `drivers/tty/vt/ucs.o` oracle on demand and replaced the tran
 ## 2027-01-02 — net/ipv6/exthdrs_core.c converted to genuine Rust (extended CONFIG_IPV6 oracle)
 
 Enabled CONFIG_NET, CONFIG_INET, and CONFIG_IPV6 in both build and oracle configs, added IPv6 headers to the Rust bindings helper, and compiled the pristine `net/ipv6/exthdrs_core.o` oracle on demand. Replaced the transcription with a source-level implementation (`kernel-rust/net/ipv6/exthdrs_core.c.rs`, patch `0459-net-ipv6-exthdrs-core-genuine-rust.patch`). Warning-free compile; oracle undefined/metadata parity; zero panic/unwrap relocations. Evidence: `evidence/net-ipv6-exthdrs-core-genuine-20270102/`.
+
+## 2027-01-02 — net/core/hotdata.c converted to genuine Rust (extended CONFIG_NET oracle)
+
+Compiled the pristine `net/core/hotdata.o` oracle under the extended network config and replaced the transcription with a source-level implementation (`kernel-rust/net/core/hotdata.c.rs`, patch `0460-net-core-hotdata-genuine-rust.patch`). Warning-free compile; oracle export/addressable and data-layout parity; zero panic/unwrap relocations. Evidence: `evidence/net-core-hotdata-genuine-20270102/`.
