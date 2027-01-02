@@ -293596,6 +293596,20 @@
    "tier": "source-level-genuine",
    "tier_upgrade_date": "2027-01-02",
    "paradigm": "source-level-rust"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/ratelimit.c.rs",
+   "integrated_path": "lib/ratelimit_rust.rs",
+   "kind": "bulk-transcription",
+   "reference_obj": "lib/ratelimit.o",
+   "reference_obj_sha256": "f1093917c49f4aeeec64356f81a8c655bc2a2b8fc664ec2466a3dfb865f956c2",
+   "sha256": "a4e3abfbc7b1de523d00ffb7105b4e6813ff5fb7cb1e9103fedfbb32512e6b94",
+   "source_path": "lib/ratelimit.c",
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations",
+   "wave": "c-lib",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02",
+   "paradigm": "source-level-rust"
   }
  ],
  "control_files": {
@@ -295323,7 +295337,8 @@
   "0414-lib-parser-genuine-rust.patch",
   "0415-lib-crypto-simd-genuine-rust.patch",
   "0416-lib-irq-regs-genuine-rust.patch",
-  "0417-lib-packing-genuine-rust.patch"
+  "0417-lib-packing-genuine-rust.patch",
+  "0418-lib-ratelimit-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",

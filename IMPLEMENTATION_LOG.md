@@ -10470,3 +10470,7 @@ Replaced the object transcription with a source-level per-CPU pointer definition
 ## 2027-01-02 — lib/packing.c converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/lib/packing.c.rs`, patch `0417-lib-packing-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined parity; zero panic/unwrap relocations. Evidence: `evidence/lib-packing-genuine-20270102/`.
+
+## 2027-01-02 — lib/ratelimit.c converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation (`kernel-rust/lib/ratelimit.c.rs`, patch `0418-lib-ratelimit-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined parity; zero panic/unwrap relocations. Evidence: `evidence/lib-ratelimit-genuine-20270102/`.
