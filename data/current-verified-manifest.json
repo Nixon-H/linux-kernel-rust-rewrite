@@ -757,10 +757,13 @@
    "artifact_path": "kernel-rust/lib/debug_locks.c.rs",
    "integrated_path": "lib/debug_locks_rust.rs",
    "kind": "bulk-transcription",
-   "paradigm": "object-level-transcription",
-   "sha256": "621a9ebe516384bd17110c7ab3571c3c02f46ccb6e7370690aa665b1538f44c7",
+   "paradigm": "source-level-rust",
+   "sha256": "c4a1aadf1626e09fce9ceb70cae0d703be8053a53099dbde29983b2378c4fda2",
    "source_path": "lib/debug_locks.c",
-   "validation_level": "byte-exact-transcription"
+   "validation_level": "byte-exact-transcription",
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02"
   },
   {
    "artifact_path": "kernel-rust/lib/dec_and_lock.c.rs",
@@ -1130,7 +1133,7 @@
   },
   {
    "artifact_path": "kernel-rust/lib/math/int_sqrt.c.rs",
-   "integrated_path": "lib/math/int_sqrt_rust.rs",
+   "integrated_path": "int_sqrt_rust.rs",
    "kind": "c_source",
    "paradigm": "source-level-rust",
    "sha256": "7910412dd6fe1769a48d0d1b2d1179be0884c0329e254508bcfebb6eceff5ffd",
@@ -294795,6 +294798,7 @@
   "0364-lib-crypto-mpi-generic_mpih-rshift-genuine-rust.patch",
   "0366-lib-crypto-arc4-genuine-rust.patch",
   "0365-lib-crypto-mpi-mpi-sub-ui-genuine-rust.patch",
+  "0368-lib-debug_locks-genuine-rust.patch",
   "0369-lib-math-int_sqrt-genuine-rust.patch"
  ],
  "patch_touched_missing": [
