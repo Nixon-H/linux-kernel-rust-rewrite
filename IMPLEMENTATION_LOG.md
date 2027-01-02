@@ -10422,3 +10422,7 @@ Replaced the object transcription with a source-level implementation (`kernel-ru
 ## 2027-01-02 — lib/net_utils.c converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/lib/net_utils.c.rs`, patch `0405-lib-net_utils-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined parity; zero panic/unwrap relocations. Evidence: `evidence/lib-net_utils-genuine-20270102/`.
+
+## 2027-01-02 — lib/win_minmax.c converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation (`kernel-rust/lib/win_minmax.c.rs`, patch `0407-lib-win_minmax-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined parity; zero panic/unwrap relocations. Evidence: `evidence/lib-win_minmax-genuine-20270102/`.
