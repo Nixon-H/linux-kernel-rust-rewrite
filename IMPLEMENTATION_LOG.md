@@ -10458,3 +10458,7 @@ Replaced the object transcription with a source-level implementation (`kernel-ru
 ## 2027-01-02 — lib/parser.c converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/lib/parser.c.rs`, patch `0414-lib-parser-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined parity; zero panic/unwrap relocations. Evidence: `evidence/lib-parser-genuine-20270102/`.
+
+## 2027-01-02 — lib/irq_regs.c converted to genuine Rust
+
+Replaced the object transcription with a source-level per-CPU pointer definition (`kernel-rust/lib/irq_regs.c.rs`, patch `0416-lib-irq-regs-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined/export parity. Evidence: `evidence/lib-irq-regs-genuine-20270102/`.
