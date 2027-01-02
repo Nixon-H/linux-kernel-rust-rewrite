@@ -5919,11 +5919,11 @@
    "integrated_path": "drivers/rtc/lib_rust.rs",
    "kind": "c_source",
    "paradigm": "source-level-rust",
-   "sha256": "d70b0354753ad443425954a4dcb359766e9e10bd972605268e15a84f3fc2a472",
+   "sha256": "c66409302c3ad5f64101de9d4f37e4828e01399d83bc4630dc91dc160c8a2e8c",
    "source_path": "drivers/rtc/lib.c",
    "tier": "source-level-genuine",
-   "tier_upgrade_date": "2026-12-28",
-   "verification": "compile_genuine_port CLEAN + oracle_interface_diff MATCH + independent re-verification + integrated-boot KUnit PASS"
+   "tier_upgrade_date": "2027-01-02",
+   "verification": "source-level Rust port; baseline kbuild compile warning-free; oracle undefined and export/addressable metadata parity; matching conversion tables and arithmetic behavior; zero panic/unwrap relocations"
   },
   {
    "artifact_path": "kernel-rust/drivers/char/mem.c.rs",
@@ -295775,6 +295775,7 @@
   "0453-fs-bad-inode-genuine-rust.patch",
   "0454-crypto-cbc-genuine-rust.patch",
   "0455-crypto-crypto-null-genuine-rust.patch",
+  "0457-drivers-rtc-lib-genuine-rust.patch",
   "0456-drivers-tty-tty-baudrate-genuine-rust.patch"
  ],
  "patch_touched_missing": [
