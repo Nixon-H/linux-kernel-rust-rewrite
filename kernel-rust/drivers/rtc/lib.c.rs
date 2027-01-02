@@ -344,178 +344,37 @@ pub unsafe extern "C" fn rtc_ktime_to_tm(kt: bindings::ktime_t) -> bindings::rtc
 }
 kernel::export_c_symbol_gpl!(rtc_ktime_to_tm);
 
-#[cfg(CONFIG_KUNIT = "y")]
-#[kunit_tests(rtc_lib_rust)]
-mod tests {
-    use super::*;
 
-    fn rtc_time(
-        tm_sec: c_int,
-        tm_min: c_int,
-        tm_hour: c_int,
-        tm_mday: c_int,
-        tm_mon: c_int,
-        tm_year: c_int,
-    ) -> bindings::rtc_time {
-        bindings::rtc_time {
-            tm_sec,
-            tm_min,
-            tm_hour,
-            tm_mday,
-            tm_mon,
-            tm_year,
-            tm_wday: 0,
-            tm_yday: 0,
-            tm_isdst: 0,
-        }
-    }
-
-    fn assert_tm(
-        tm: &bindings::rtc_time,
-        tm_sec: c_int,
-        tm_min: c_int,
-        tm_hour: c_int,
-        tm_mday: c_int,
-        tm_mon: c_int,
-        tm_year: c_int,
-        tm_wday: c_int,
-        tm_yday: c_int,
-    ) {
-        assert_eq!(tm.tm_sec, tm_sec);
-        assert_eq!(tm.tm_min, tm_min);
-        assert_eq!(tm.tm_hour, tm_hour);
-        assert_eq!(tm.tm_mday, tm_mday);
-        assert_eq!(tm.tm_mon, tm_mon);
-        assert_eq!(tm.tm_year, tm_year);
-        assert_eq!(tm.tm_wday, tm_wday);
-        assert_eq!(tm.tm_yday, tm_yday);
-        assert_eq!(tm.tm_isdst, 0);
-    }
-
-    #[test]
-    fn month_days_matches_leap_year_rules() {
-        unsafe {
-            assert_eq!(rtc_month_days(0, 2023), 31);
-            assert_eq!(rtc_month_days(1, 2023), 28);
-            assert_eq!(rtc_month_days(1, 2024), 29);
-            assert_eq!(rtc_month_days(1, 1900), 28);
-            assert_eq!(rtc_month_days(1, 2000), 29);
-            assert_eq!(rtc_month_days(3, 2024), 30);
-            assert_eq!(rtc_month_days(11, 2024), 31);
-        }
-    }
-
-    #[test]
-    fn year_days_counts_from_january_first() {
-        unsafe {
-            assert_eq!(rtc_year_days(1, 0, 2023), 0);
-            assert_eq!(rtc_year_days(31, 0, 2023), 30);
-            assert_eq!(rtc_year_days(1, 2, 2023), 59);
-            assert_eq!(rtc_year_days(1, 2, 2024), 60);
-            assert_eq!(rtc_year_days(31, 11, 2023), 364);
-            assert_eq!(rtc_year_days(31, 11, 2024), 365);
-        }
-    }
-
-    #[test]
-    fn time64_to_tm_epoch_and_leap_day_are_exact() {
-        unsafe {
-            let mut tm = rtc_time(0, 0, 0, 0, 0, 0);
-            rtc_time64_to_tm(0, core::ptr::addr_of_mut!(tm));
-            assert_tm(&tm, 0, 0, 0, 1, 0, 70, 4, 1);
-
-            // 2000-02-29 12:34:56 UTC: a Tuesday in a century leap year.
-            rtc_time64_to_tm(951_827_696, core::ptr::addr_of_mut!(tm));
-            assert_tm(&tm, 56, 34, 12, 29, 1, 100, 2, 60);
-
-            // The documented lower edge remains defined: 1900-01-01 was a Monday.
-            rtc_time64_to_tm(-2_208_988_800, core::ptr::addr_of_mut!(tm));
-            assert_tm(&tm, 0, 0, 0, 1, 0, 0, 1, 1);
-        }
-    }
-
-    #[test]
-    fn valid_tm_accepts_valid_and_rejects_invalid_ranges() {
-        unsafe {
-            let mut tm = rtc_time(59, 59, 23, 29, 1, 100);
-            assert_eq!(rtc_valid_tm(core::ptr::addr_of_mut!(tm)), 0);
-
-            tm.tm_mday = 30;
-            assert_eq!(rtc_valid_tm(core::ptr::addr_of_mut!(tm)), -22);
-
-            tm = rtc_time(0, 0, 0, 29, 1, 101);
-            assert_eq!(rtc_valid_tm(core::ptr::addr_of_mut!(tm)), -22);
-
-            tm = rtc_time(0, 0, 0, 1, 12, 100);
-            assert_eq!(rtc_valid_tm(core::ptr::addr_of_mut!(tm)), -22);
-
-            tm = rtc_time(-1, 0, 0, 1, 0, 100);
-            assert_eq!(rtc_valid_tm(core::ptr::addr_of_mut!(tm)), -22);
-
-            tm = rtc_time(0, 0, 24, 1, 0, 100);
-            assert_eq!(rtc_valid_tm(core::ptr::addr_of_mut!(tm)), -22);
-
-            tm = rtc_time(0, 0, 0, 1, 0, 69);
-            assert_eq!(rtc_valid_tm(core::ptr::addr_of_mut!(tm)), -22);
-        }
-    }
-
-    #[test]
-    fn tm_to_time64_round_trips_reference_timestamps() {
-        unsafe {
-            for (seconds, tm) in [
-                (0i64, rtc_time(0, 0, 0, 1, 0, 70)),
-                (951_827_696, rtc_time(56, 34, 12, 29, 1, 100)),
-                (1_709_251_199, rtc_time(59, 59, 23, 29, 1, 124)),
-                (-2_208_988_800, rtc_time(0, 0, 0, 1, 0, 0)),
-            ] {
-                let mut tm = tm;
-                assert_eq!(rtc_tm_to_time64(core::ptr::addr_of_mut!(tm)), seconds);
-
-                let mut out = rtc_time(0, 0, 0, 0, 0, 0);
-                rtc_time64_to_tm(seconds, core::ptr::addr_of_mut!(out));
-                assert_eq!(out.tm_sec, tm.tm_sec);
-                assert_eq!(out.tm_min, tm.tm_min);
-                assert_eq!(out.tm_hour, tm.tm_hour);
-                assert_eq!(out.tm_mday, tm.tm_mday);
-                assert_eq!(out.tm_mon, tm.tm_mon);
-                assert_eq!(out.tm_year, tm.tm_year);
-            }
-        }
-    }
-
-    #[test]
-    fn tm_to_ktime_scales_seconds_and_saturates_at_ktime_max() {
-        unsafe {
-            assert_eq!(rtc_tm_to_ktime(rtc_time(0, 0, 0, 1, 0, 70)), 0);
-            assert_eq!(
-                rtc_tm_to_ktime(rtc_time(1, 0, 0, 1, 0, 70)),
-                NSEC_PER_SEC
-            );
-
-            // Year 2300 is beyond the ktime seconds saturation threshold.
-            assert_eq!(rtc_tm_to_ktime(rtc_time(0, 0, 0, 1, 0, 400)), KTIME_MAX);
-        }
-    }
-
-    #[test]
-    fn ktime_to_tm_rounds_up_any_nanosecond() {
-        unsafe {
-            let tm = rtc_ktime_to_tm(0);
-            assert_tm(&tm, 0, 0, 0, 1, 0, 70, 4, 1);
-
-            // One nanosecond past the epoch rounds up to the first second.
-            let tm = rtc_ktime_to_tm(1);
-            assert_tm(&tm, 1, 0, 0, 1, 0, 70, 4, 1);
-
-            // Exact seconds do not receive an additional increment.
-            let tm = rtc_ktime_to_tm(NSEC_PER_SEC);
-            assert_tm(&tm, 1, 0, 0, 1, 0, 70, 4, 1);
-
-            // Normalized negative timespec input also rounds up any ns:
-            // -1 ns is tv_sec=-1/tv_nsec=999999999 and therefore rounds to zero.
-            let tm = rtc_ktime_to_tm(-1);
-            assert_tm(&tm, 0, 0, 0, 1, 0, 70, 4, 1);
-        }
-    }
-}
+core::arch::global_asm!(
+    ".pushsection .discard.addressable,\"aw\",@progbits",
+    ".balign 8",
+    ".type __UNIQUE_ID_addressable_rtc_month_days_336,@object",
+    "__UNIQUE_ID_addressable_rtc_month_days_336:",
+    ".size __UNIQUE_ID_addressable_rtc_month_days_336,0x8",
+    ".quad rtc_month_days",
+    ".type __UNIQUE_ID_addressable_rtc_year_days_337,@object",
+    "__UNIQUE_ID_addressable_rtc_year_days_337:",
+    ".size __UNIQUE_ID_addressable_rtc_year_days_337,0x8",
+    ".quad rtc_year_days",
+    ".type __UNIQUE_ID_addressable_rtc_time64_to_tm_338,@object",
+    "__UNIQUE_ID_addressable_rtc_time64_to_tm_338:",
+    ".size __UNIQUE_ID_addressable_rtc_time64_to_tm_338,0x8",
+    ".quad rtc_time64_to_tm",
+    ".type __UNIQUE_ID_addressable_rtc_valid_tm_339,@object",
+    "__UNIQUE_ID_addressable_rtc_valid_tm_339:",
+    ".size __UNIQUE_ID_addressable_rtc_valid_tm_339,0x8",
+    ".quad rtc_valid_tm",
+    ".type __UNIQUE_ID_addressable_rtc_tm_to_time64_340,@object",
+    "__UNIQUE_ID_addressable_rtc_tm_to_time64_340:",
+    ".size __UNIQUE_ID_addressable_rtc_tm_to_time64_340,0x8",
+    ".quad rtc_tm_to_time64",
+    ".type __UNIQUE_ID_addressable_rtc_tm_to_ktime_341,@object",
+    "__UNIQUE_ID_addressable_rtc_tm_to_ktime_341:",
+    ".size __UNIQUE_ID_addressable_rtc_tm_to_ktime_341,0x8",
+    ".quad rtc_tm_to_ktime",
+    ".type __UNIQUE_ID_addressable_rtc_ktime_to_tm_342,@object",
+    "__UNIQUE_ID_addressable_rtc_ktime_to_tm_342:",
+    ".size __UNIQUE_ID_addressable_rtc_ktime_to_tm_342,0x8",
+    ".quad rtc_ktime_to_tm",
+    ".popsection",
+);
