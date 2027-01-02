@@ -293540,6 +293540,20 @@
    "tier": "source-level-genuine",
    "tier_upgrade_date": "2027-01-02",
    "paradigm": "source-level-rust"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/parser.c.rs",
+   "integrated_path": "lib/parser_rust.rs",
+   "kind": "bulk-transcription",
+   "reference_obj": "lib/parser.o",
+   "reference_obj_sha256": "333f86ce7fef1bdcf62dc84e9a5238bcfb7ec0127c4404a25ab733b14be96fc4",
+   "sha256": "d28e5a5cab5db369e7f7df65399351eeae80033d85ff0102289755be86901d6b",
+   "source_path": "lib/parser.c",
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations",
+   "wave": "c-lib",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02",
+   "paradigm": "source-level-rust"
   }
  ],
  "control_files": {
@@ -295263,7 +295277,8 @@
   "0410-lib-crc-crc-itu-t-genuine-rust.patch",
   "0411-drivers-usb-gadget-u_f-genuine-rust.patch",
   "0412-lib-oid_registry-genuine-rust.patch",
-  "0413-lib-bitmap-str-genuine-rust.patch"
+  "0413-lib-bitmap-str-genuine-rust.patch",
+  "0414-lib-parser-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
