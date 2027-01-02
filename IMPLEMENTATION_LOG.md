@@ -10366,3 +10366,7 @@ Replaced the object transcription with source-level table definitions (`kernel-r
 ## 2027-01-02 — sound/soc/intel/common/soc-acpi-intel-icl-match.c converted to genuine Rust
 
 Replaced the object transcription with source-level table definitions (`kernel-rust/sound/soc/intel/common/soc-acpi-intel-icl-match.c.rs`, patch `0391-sound-soc-intel-common-soc-acpi-intel-icl-match-genuine-rust.patch`). Warning-free compile; oracle symbol size/undefined parity; zero panic/unwrap relocations. Evidence: `evidence/sound-soc-intel-common-soc-acpi-intel-icl-match-genuine-20270102/`.
+
+## 2027-01-02 — sound/soc/intel/common/soc-acpi-intel-byt-match.c converted to genuine Rust
+
+Replaced the object transcription with source-level table definitions and DMI quirk callbacks (`kernel-rust/sound/soc/intel/common/soc-acpi-intel-byt-match.c.rs`, patch `0392-sound-soc-intel-common-soc-acpi-intel-byt-match-genuine-rust.patch`). Warning-free compile; oracle symbol size/undefined parity; zero panic/unwrap relocations. Evidence: `evidence/sound-soc-intel-common-soc-acpi-intel-byt-match-genuine-20270102/`.
