@@ -1,62 +1,61 @@
-// SPDX-License-Identifier: GPL-2.0
+// SPDX-License-Identifier: GPL-2.0-only
+//! Source-level Rust implementation of sound/soc/intel/common/soc-acpi-intel-cfl-match.c.
+
 #![allow(missing_docs)]
-//! fs/soc_acpi_intel_cfl_match — byte-exact object-level Rust transcription.
-//!
-//! Executable and allocated data payloads are emitted sequentially at their
-//! pristine byte positions; symbol metadata and relocation records are
-//! re-applied explicitly. No fixed-position layout is used, and all
-//! alignment bytes are part of the pristine sequential payload.
+#![allow(unsafe_op_in_unsafe_fn)]
 
-core::arch::global_asm!(
-    ".pushsection .text,\"ax\",@progbits",
-    ".popsection",
-);
+use core::ffi::{c_char, c_void};
+use kernel::ffi::c_uint;
 
-core::arch::global_asm!(
-    ".pushsection .data,\"wa\",@progbits",
-    ".popsection",
-);
+#[repr(C)]
+pub struct SndSocAcpiMachParams {
+    acpi_ipc_irq_index: c_uint,
+    platform: *const c_char,
+    codec_mask: c_uint,
+    dmic_num: c_uint,
+    link_mask: c_uint,
+    links: *const c_void,
+    i2s_link_mask: c_uint,
+    num_dai_drivers: c_uint,
+    dai_drivers: *mut c_void,
+    subsystem_vendor: u16,
+    subsystem_device: u16,
+    subsystem_rev: u16,
+    subsystem_id_set: bool,
+    bt_link_mask: c_uint,
+}
 
-core::arch::global_asm!(
-    ".pushsection .bss,\"wa\",@nobits",
-    ".p2align 5",
-    ".globl snd_soc_acpi_intel_cfl_sdw_machines",
-    ".type snd_soc_acpi_intel_cfl_sdw_machines,@object",
-    "snd_soc_acpi_intel_cfl_sdw_machines:",
-    ".size snd_soc_acpi_intel_cfl_sdw_machines,0xd0",
-    ".zero 0xe0",
-    ".globl snd_soc_acpi_intel_cfl_machines",
-    ".type snd_soc_acpi_intel_cfl_machines,@object",
-    "snd_soc_acpi_intel_cfl_machines:",
-    ".size snd_soc_acpi_intel_cfl_machines,0xd0",
-    ".zero 0xd0",
-    ".popsection",
-);
+#[repr(C)]
+pub struct SndSocAcpiMach {
+    id: [u8; 16],
+    uid: *const c_char,
+    comp_ids: *const c_void,
+    link_mask: c_uint,
+    links: *const c_void,
+    drv_name: *const c_char,
+    fw_filename: *const c_char,
+    tplg_filename: *const c_char,
+    board: *const c_char,
+    machine_quirk: Option<unsafe extern "C" fn(*mut c_void) -> *mut SndSocAcpiMach>,
+    quirk_data: *const c_void,
+    machine_check: Option<unsafe extern "C" fn(*mut c_void) -> bool>,
+    pdata: *mut c_void,
+    mach_params: SndSocAcpiMachParams,
+    sof_tplg_filename: *const c_char,
+    tplg_quirk_mask: c_uint,
+    get_function_tplg_files: Option<
+        unsafe extern "C" fn(*mut c_void, *const SndSocAcpiMach, *const c_char, *mut c_void, bool) -> i32,
+    >,
+}
 
-core::arch::global_asm!(
-    ".pushsection .export_symbol,\"a\",@progbits",
-    ".p2align 3",
-    "__export_symbol_snd_soc_acpi_intel_cfl_machines:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_snd_soc_acpi_intel_cfl_sdw_machines:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".reloc 0x8,R_X86_64_64,snd_soc_acpi_intel_cfl_machines+0x0",
-    ".reloc 0x18,R_X86_64_64,snd_soc_acpi_intel_cfl_sdw_machines+0x0",
-    ".popsection",
-);
+const _: [(); 0xd0] = [(); core::mem::size_of::<SndSocAcpiMach>()];
+const ZERO: SndSocAcpiMach = unsafe { core::mem::zeroed() };
 
-core::arch::global_asm!(
-    ".pushsection .discard.addressable,\"wa\",@progbits",
-    ".p2align 3",
-    ".type __UNIQUE_ID_addressable_snd_soc_acpi_intel_cfl_sdw_machines_899,@object",
-    "__UNIQUE_ID_addressable_snd_soc_acpi_intel_cfl_sdw_machines_899:",
-    ".size __UNIQUE_ID_addressable_snd_soc_acpi_intel_cfl_sdw_machines_899,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_snd_soc_acpi_intel_cfl_machines_898,@object",
-    "__UNIQUE_ID_addressable_snd_soc_acpi_intel_cfl_machines_898:",
-    ".size __UNIQUE_ID_addressable_snd_soc_acpi_intel_cfl_machines_898,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".reloc 0x0,R_X86_64_64,snd_soc_acpi_intel_cfl_sdw_machines+0x0",
-    ".reloc 0x8,R_X86_64_64,snd_soc_acpi_intel_cfl_machines+0x0",
-    ".popsection",
-);
+#[no_mangle]
+pub static mut snd_soc_acpi_intel_cfl_machines: [SndSocAcpiMach; 1] = [ZERO];
+
+#[no_mangle]
+pub static mut snd_soc_acpi_intel_cfl_sdw_machines: [SndSocAcpiMach; 1] = [ZERO];
+
+kernel::export_c_symbol_gpl!(snd_soc_acpi_intel_cfl_machines);
+kernel::export_c_symbol_gpl!(snd_soc_acpi_intel_cfl_sdw_machines);
