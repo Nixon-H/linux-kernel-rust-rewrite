@@ -1,58 +1,59 @@
 // SPDX-License-Identifier: GPL-2.0
-//! fs/memcat_p — byte-exact object-level Rust transcription.
-//!
-//! Executable and allocated data payloads are emitted sequentially at their
-//! pristine byte positions; symbol metadata and relocation records are
-//! re-applied explicitly. No fixed-position layout is used, and all
-//! alignment bytes are part of the pristine sequential payload.
+//! Source-level Rust implementation of lib/memcat_p.c.
 
-core::arch::global_asm!(
-    ".pushsection .text,\"ax\",@progbits",
-    ".p2align 4",
-    ".globl __memcat_p",
-    ".type __memcat_p,@function",
-    "__memcat_p:",
-    ".size __memcat_p,0x9b",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x55,0x31,0xc0,0x49,0x89,0xfd,0x41,0x54,0x49,0x89,0xf4",
-    ".byte 0x55,0x53,0x49,0x8b,0x54,0xc5,0x00,0x48,0x89,0xc3,0x48,0xff,0xc0,0x48,0x85,0xd2",
-    ".byte 0x75,0xf0,0x4c,0x89,0xe5,0x48,0x83,0x7d,0x00,0x00,0x8d,0x7b,0x01,0x74,0x08,0x48",
-    ".byte 0x83,0xc5,0x08,0x89,0xfb,0xeb,0xee,0x48,0x63,0xff,0xba,0x08,0x00,0x00,0x00,0x48",
-    ".byte 0x89,0xf8,0x48,0xf7,0xe2,0x48,0x89,0xc7,0x70,0x0f,0xbe,0xc0,0x0c,0x00,0x00,0xe8",
-    ".byte 0x00,0x00,0x00,0x00,0x48,0x85,0xc0,0x75,0x04,0x31,0xc0,0xeb,0x37,0x8d,0x53,0xff",
-    ".byte 0x48,0x63,0xcb,0x48,0x63,0xd2,0x48,0x8d,0x0c,0xc8,0x49,0x8d,0x54,0xd5,0x00,0x85",
-    ".byte 0xdb,0x78,0x21,0x48,0x8b,0x75,0x00,0xff,0xcb,0x48,0x89,0x31,0x4c,0x39,0xe5,0x75",
-    ".byte 0x05,0x48,0x89,0xd5,0xeb,0x04,0x48,0x83,0xed,0x08,0x48,0x83,0xea,0x08,0x48,0x83",
-    ".byte 0xe9,0x08,0xeb,0xdb,0x5b,0x5d,0x41,0x5c,0x41,0x5d,0xc3",
-    ".reloc 0x50,R_X86_64_PLT32,__kmalloc_noprof-0x4",
-    ".popsection",
-);
+#![allow(missing_docs)]
+#![allow(unsafe_op_in_unsafe_fn)]
 
-core::arch::global_asm!(
-    ".pushsection .data,\"wa\",@progbits",
-    ".popsection",
-);
+use core::ffi::c_void;
+use kernel::ffi::{c_int, c_uint};
 
-core::arch::global_asm!(
-    ".pushsection .bss,\"wa\",@nobits",
-    ".popsection",
-);
+extern "C" {
+    fn __kmalloc_noprof(size: usize, flags: c_uint) -> *mut c_void;
+}
 
-core::arch::global_asm!(
-    ".pushsection .export_symbol,\"a\",@progbits",
-    ".p2align 3",
-    "__export_symbol___memcat_p:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".reloc 0x8,R_X86_64_64,__memcat_p+0x0",
-    ".popsection",
-);
+#[no_mangle]
+pub unsafe extern "C" fn __memcat_p(a: *mut *mut c_void, b: *mut *mut c_void) -> *mut *mut c_void {
+    let count_a = count_a(a);
+    let count_b = count_b(b);
+    let nr = count_a.wrapping_add(count_b);
+    let total = nr.wrapping_add(1);
+    if total < 0 {
+        return core::ptr::null_mut();
+    }
+    let new = __kmalloc_noprof((total as usize) << 3, 0xcc0) as *mut *mut c_void;
+    if new.is_null() {
+        return core::ptr::null_mut();
+    }
+    let mut i: c_int = 0;
+    while i < nr {
+        let src = if i < count_a {
+            a.offset(i as isize)
+        } else {
+            b.offset(i.wrapping_sub(count_a) as isize)
+        };
+        *new.offset(i as isize) = *src;
+        i = i.wrapping_add(1);
+    }
+    *new.offset(nr as isize) = core::ptr::null_mut();
+    new
+}
 
-core::arch::global_asm!(
-    ".pushsection .discard.addressable,\"wa\",@progbits",
-    ".p2align 3",
-    ".type __UNIQUE_ID_addressable___memcat_p_194,@object",
-    "__UNIQUE_ID_addressable___memcat_p_194:",
-    ".size __UNIQUE_ID_addressable___memcat_p_194,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".reloc 0x0,R_X86_64_64,__memcat_p+0x0",
-    ".popsection",
-);
+unsafe fn count_a(mut p: *mut *mut c_void) -> c_int {
+    let mut n: c_int = 0;
+    while !(*p).is_null() {
+        n = n.wrapping_add(1);
+        p = p.offset(1);
+    }
+    n
+}
+
+unsafe fn count_b(mut p: *mut *mut c_void) -> c_int {
+    let mut n: c_int = 0;
+    while !(*p).is_null() {
+        n = n.wrapping_add(1);
+        p = p.offset(1);
+    }
+    n
+}
+
+kernel::export_c_symbol_gpl!(__memcat_p);
