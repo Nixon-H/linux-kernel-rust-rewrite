@@ -10150,3 +10150,7 @@ Replaced the object transcription with a source-level implementation (`kernel-ru
 ## 2027-01-02 — sound/firewire/dice/dice-focusrite.c converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/sound/firewire/dice/dice-focusrite.c.rs`, patch `0338-sound-firewire-dice-dice-focusrite-genuine-rust.patch`). Warning-free compile; oracle parity verified; zero panic/unwrap relocations. Evidence: `evidence/sound-firewire-dice-dice-focusrite-genuine-20270102/`.
+
+## 2027-01-02 — sound/firewire/dice/dice-harman.c converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation (`kernel-rust/sound/firewire/dice/dice-harman.c.rs`, patch `0337-sound-firewire-dice-dice-harman-genuine-rust.patch`). Warning-free compile; oracle parity verified; zero panic/unwrap relocations. Evidence: `evidence/sound-firewire-dice-dice-harman-genuine-20270102/`.

@@ -250809,14 +250809,17 @@
   },
   {
    "artifact_path": "kernel-rust/sound/firewire/dice/dice-harman.c.rs",
-   "integrated_path": null,
+   "integrated_path": "sound/firewire/dice/dice-harman_rust.rs",
    "kind": "bulk-transcription",
    "reference_obj": "sound/firewire/dice/dice-harman.o",
    "reference_obj_sha256": "e39db4c86fdee4bd78f96162f06c14718c704642c29db085ae514051910b2351",
-   "sha256": "e01f27191248bc2b77d6bf9c31b603a03aa1e2013c50ab9f4ebd062b82347cf6",
+   "sha256": "c9216434f47183298b85c05430a8570c77969464ec5eb185b62028852e4362a5",
    "source_path": "sound/firewire/dice/dice-harman.c",
-   "verification": "verify_artifact positional deep gate PASS",
-   "wave": "c-sound-0"
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations",
+   "wave": "c-sound-0",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02",
+   "paradigm": "source-level-rust"
   },
   {
    "artifact_path": "kernel-rust/sound/firewire/dice/dice-hwdep.c.rs",
@@ -294677,6 +294680,7 @@
   "0334-drivers-media-platform-dreamchip-rppx1-rppx1_outregs-genuine-rust.patch",
   "0335-drivers-media-dvb-frontends-cxd2880-common-genuine-rust.patch",
   "0336-drivers-block-drbd-drbd_buildtag-genuine-rust.patch",
+  "0337-sound-firewire-dice-dice-harman-genuine-rust.patch",
   "0338-sound-firewire-dice-dice-focusrite-genuine-rust.patch"
  ],
  "patch_touched_missing": [
