@@ -10306,3 +10306,7 @@ Replaced the object transcription with source-level table definitions (`kernel-r
 ## 2027-01-02 — sound/soc/intel/common/soc-acpi-intel-ehl-match.c converted to genuine Rust
 
 Replaced the object transcription with source-level table definitions. Evidence: `evidence/sound-soc-intel-common-soc-acpi-intel-ehl-match-genuine-20270102/`.
+
+## 2027-01-02 — sound/soc/intel/common/soc-acpi-intel-hda-match.c converted to genuine Rust
+
+Replaced the object transcription with source-level table definitions (`kernel-rust/sound/soc/intel/common/soc-acpi-intel-hda-match.c.rs`, patch `0378-sound-soc-intel-common-soc-acpi-intel-hda-match-genuine-rust.patch`). Warning-free compile; oracle symbol size/undefined parity; zero panic/unwrap relocations. Evidence: `evidence/sound-soc-intel-common-soc-acpi-intel-hda-match-genuine-20270102/`.
