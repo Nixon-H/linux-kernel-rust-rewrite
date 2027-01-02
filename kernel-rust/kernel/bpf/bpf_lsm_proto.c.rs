@@ -1,50 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0
+//! Source-level Rust implementation of kernel/bpf/bpf_lsm_proto.c.
+
 #![allow(missing_docs)]
-//! fs/bpf_lsm_proto — byte-exact object-level Rust transcription.
-//!
-//! Executable and allocated data payloads are emitted sequentially at their
-//! pristine byte positions; symbol metadata and relocation records are
-//! re-applied explicitly. No fixed-position layout is used, and all
-//! alignment bytes are part of the pristine sequential payload.
+#![allow(unsafe_op_in_unsafe_fn)]
 
-core::arch::global_asm!(
-    ".pushsection .text,\"ax\",@progbits",
-    ".p2align 6",
-    ".byte 0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90",
-    ".byte 0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90",
-    ".byte 0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90",
-    ".byte 0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90",
-    ".globl bpf_lsm_mmap_file",
-    ".type bpf_lsm_mmap_file,@function",
-    "bpf_lsm_mmap_file:",
-    ".size bpf_lsm_mmap_file,0x10",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0xe8,0x00,0x00,0x00,0x00,0x31,0xc0,0xe9,0x00,0x00,0x00,0x00",
-    ".reloc 0x45,R_X86_64_PLT32,__fentry__-0x4",
-    ".reloc 0x4c,R_X86_64_PLT32,__x86_return_thunk-0x4",
-    ".popsection",
-);
+use core::ffi::{c_int, c_ulong, c_void};
 
-core::arch::global_asm!(
-    ".pushsection .data,\"wa\",@progbits",
-    ".popsection",
-);
-
-core::arch::global_asm!(
-    ".pushsection .bss,\"wa\",@nobits",
-    ".popsection",
-);
-
-core::arch::global_asm!(
-    ".pushsection __patchable_function_entries,\"wa\",@progbits",
-    ".p2align 3",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".reloc 0x0,R_X86_64_64,.text+0x0",
-    ".popsection",
-);
-
-core::arch::global_asm!(
-    ".pushsection __mcount_loc,\"a\",@progbits",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".reloc 0x0,R_X86_64_64,.text+0x44",
-    ".popsection",
-);
+#[no_mangle]
+pub unsafe extern "C" fn bpf_lsm_mmap_file(
+    _file: *mut c_void,
+    _reqprot: c_ulong,
+    _prot: c_ulong,
+    _flags: c_ulong,
+) -> c_int {
+    0
+}
