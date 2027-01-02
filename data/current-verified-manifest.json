@@ -323,7 +323,7 @@
   },
   {
    "artifact_path": "kernel-rust/lib/crypto-mpi-generic_mpih-mul1.c.rs",
-   "integrated_path": "lib/crypto/mpi/generic_mpih-mul1_rust.rs",
+   "integrated_path": "generic_mpih-mul1_rust.rs",
    "kind": "c_source",
    "paradigm": "source-level-rust",
    "sha256": "7c64b1da5d8d31f6213fec38967fdd1639f20aaf5b4fcc27888b56818b906f91",
@@ -361,8 +361,11 @@
    "integrated_path": "lib/crypto/mpi/generic_mpih-sub1_rust.rs",
    "kind": "c_source",
    "paradigm": "source-level-rust",
-   "sha256": "84ec3a34d91fbbed62265b8a8c9c590715104674cdaa7df223afdb2d2f0e3eb1",
-   "source_path": "lib/crypto/mpi/generic_mpih-sub1.c"
+   "sha256": "15302311de9706c6658d93d5891221c0e6594fc8c4f0df329e303d0c99ba8f6c",
+   "source_path": "lib/crypto/mpi/generic_mpih-sub1.c",
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02"
   },
   {
    "artifact_path": "kernel-rust/lib/crypto-mpi-mpi-cmp.c.rs",
@@ -294761,6 +294764,7 @@
   "0355-lib-math-lcm-genuine-rust.patch",
   "0356-lib-crypto-mpi-mpih-cmp-genuine-rust.patch",
   "0357-lib-crypto-mpi-mpi-cmp-genuine-rust.patch",
+  "0358-lib-crypto-mpi-generic_mpih-sub1-genuine-rust.patch",
   "0360-lib-crypto-mpi-generic_mpih-mul1-genuine-rust.patch"
  ],
  "patch_touched_missing": [
