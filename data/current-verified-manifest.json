@@ -213709,14 +213709,17 @@
   },
   {
    "artifact_path": "kernel-rust/fs/ceph/ceph_frag.c.rs",
-   "integrated_path": null,
+   "integrated_path": "fs/ceph/ceph_frag_rust.rs",
    "kind": "bulk-transcription",
    "reference_obj": "fs/ceph/ceph_frag.o",
    "reference_obj_sha256": "dcaa79da4187afb0519f5c19e9afa1df6d01377a87211e39f3d8760f20827fb3",
-   "sha256": "0371b48a4e538d45cfd1bfbea278aca6ec55424d014f8388c4dcef4f41943212",
+   "sha256": "b8740cde9ccfe4d34a71585f73262181099f6dcf5515c3e556cb2ebb62e07433",
    "source_path": "fs/ceph/ceph_frag.c",
-   "verification": "verify_artifact positional deep gate PASS",
-   "wave": "c-fs-0"
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations",
+   "wave": "c-fs-0",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02",
+   "paradigm": "source-level-rust"
   },
   {
    "artifact_path": "kernel-rust/fs/ceph/crypto.c.rs",
@@ -294531,7 +294534,8 @@
   "0296-drivers-clk-spear-clk-genuine-rust.patch",
   "0298-lib-bcd-genuine-rust.patch",
   "0299-lib-argv_split-genuine-rust.patch",
-  "0300-lib-cmpxchg-emu-genuine-rust.patch"
+  "0300-lib-cmpxchg-emu-genuine-rust.patch",
+  "0301-fs-ceph-ceph_frag-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
