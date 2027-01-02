@@ -293792,6 +293792,20 @@
    "tier": "source-level-genuine",
    "tier_upgrade_date": "2027-01-02",
    "paradigm": "source-level-rust"
+  },
+  {
+   "artifact_path": "kernel-rust/fs/kernfs/symlink.c.rs",
+   "integrated_path": "fs/kernfs/symlink_rust.rs",
+   "kind": "bulk-transcription",
+   "reference_obj": "fs/kernfs/symlink.o",
+   "reference_obj_sha256": "7b1977e722e615e2bf9c003e74a5cf3cf45b424a58de8c479bb8a2b16e059b9b",
+   "sha256": "70c0d5877400ca8fed5873e45849d6848386641aaeec01beac0858a5d554c310",
+   "source_path": "fs/kernfs/symlink.c",
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; exact inode_operations layout; zero panic/unwrap relocations",
+   "wave": "c-fs-kernfs",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02",
+   "paradigm": "source-level-rust"
   }
  ],
  "control_files": {
@@ -295533,7 +295547,8 @@
   "0428-net-ethtool-debug-genuine-rust.patch",
   "0429-net-ethtool-phc-vclocks-genuine-rust.patch",
   "0430-net-ethtool-linkstate-genuine-rust.patch",
-  "0431-drivers-input-misc-amd-sfh-tabletmode-genuine-rust.patch"
+  "0431-drivers-input-misc-amd-sfh-tabletmode-genuine-rust.patch",
+  "0432-fs-kernfs-symlink-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
