@@ -1,46 +1,119 @@
-// SPDX-License-Identifier: GPL-2.0
-//! fs/is_single_threaded — byte-exact object-level Rust transcription.
-//!
-//! Executable and allocated data payloads are emitted sequentially at their
-//! pristine byte positions; symbol metadata and relocation records are
-//! re-applied explicitly. No fixed-position layout is used, and all
-//! alignment bytes are part of the pristine sequential payload.
+// SPDX-License-Identifier: GPL-2.0-or-later
+//! Source-level Rust implementation of lib/is_single_threaded.c.
 
-core::arch::global_asm!(
-    ".pushsection .text,\"ax\",@progbits",
-    ".p2align 4",
-    ".globl current_is_single_threaded",
-    ".type current_is_single_threaded,@function",
-    "current_is_single_threaded:",
-    ".size current_is_single_threaded,0xc5",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x65,0x48,0x8b,0x35,0x00,0x00,0x00,0x00,0x48,0x8b,0x86,0xd0",
-    ".byte 0x05,0x00,0x00,0x8b,0x50,0x04,0x31,0xc0,0xff,0xca,0x0f,0x85,0xa4,0x00,0x00,0x00",
-    ".byte 0x4c,0x8b,0x86,0xc8,0x03,0x00,0x00,0xb0,0x01,0x41,0x8b,0x50,0x70,0xff,0xca,0x0f",
-    ".byte 0x84,0x8f,0x00,0x00,0x00,0x65,0x48,0xff,0x05,0x00,0x00,0x00,0x00,0x48,0xc7,0xc1",
-    ".byte 0x00,0x00,0x00,0x00,0x48,0x8b,0x91,0x78,0x03,0x00,0x00,0x48,0x8d,0x8a,0x88,0xfc",
-    ".byte 0xff,0xff,0x48,0x81,0xfa,0x00,0x00,0x00,0x00,0x74,0x54,0xf6,0x82,0xb6,0xfc,0xff",
-    ".byte 0xff,0x20,0x75,0xe0,0x48,0x39,0x8e,0x80,0x04,0x00,0x00,0x74,0xd7,0x48,0x8b,0x82",
-    ".byte 0x58,0x02,0x00,0x00,0x48,0x8b,0x40,0x10,0x48,0x8b,0xba,0x58,0x02,0x00,0x00,0x48",
-    ".byte 0x2d,0xf0,0x04,0x00,0x00,0x4c,0x8d,0x88,0xf0,0x04,0x00,0x00,0x48,0x83,0xc7,0x10",
-    ".byte 0x49,0x39,0xf9,0x74,0xaf,0x48,0x8b,0xb8,0xc8,0x03,0x00,0x00,0x4c,0x39,0xc7,0x74",
-    ".byte 0x12,0x48,0x85,0xff,0x75,0x9e,0x48,0x8b,0x80,0xf0,0x04,0x00,0x00,0xeb,0xc9,0xb0",
-    ".byte 0x01,0xeb,0x02,0x31,0xc0,0x65,0x48,0xff,0x0d,0x00,0x00,0x00,0x00,0x75,0x05,0xe8",
-    ".byte 0x00,0x00,0x00,0x00,0xc3",
-    ".reloc 0x8,R_X86_64_PC32,const_current_task-0x4",
-    ".reloc 0x39,R_X86_64_PC32,__preempt_count-0x4",
-    ".reloc 0x40,R_X86_64_32S,init_task+0x0",
-    ".reloc 0x55,R_X86_64_32S,init_task+0x378",
-    ".reloc 0xb9,R_X86_64_PC32,__preempt_count-0x4",
-    ".reloc 0xc0,R_X86_64_PLT32,preempt_schedule_thunk-0x4",
-    ".popsection",
-);
+#![allow(missing_docs)]
+#![allow(unsafe_op_in_unsafe_fn)]
 
-core::arch::global_asm!(
-    ".pushsection .data,\"wa\",@progbits",
-    ".popsection",
-);
+use core::arch::asm;
 
-core::arch::global_asm!(
-    ".pushsection .bss,\"wa\",@nobits",
-    ".popsection",
-);
+const TASK_MM: usize = 0x3c8;
+const TASK_SIGNAL: usize = 0x5d0;
+const TASK_FLAGS: usize = 0x2e;
+const TASK_TASKS: usize = 0x378;
+const TASK_GROUP_LEADER: usize = 0x480;
+const TASK_THREAD_NODE: usize = 0x4f0;
+const SIGNAL_LIVE: usize = 0x4;
+const SIGNAL_THREAD_HEAD: usize = 0x10;
+const MM_USERS: usize = 0x70;
+const PF_KTHREAD: u8 = 0x20;
+
+extern "C" {
+    static init_task: [u8; 0];
+    fn preempt_schedule_thunk();
+}
+
+#[inline(always)]
+unsafe fn current_task() -> *mut u8 {
+    let p: *mut u8;
+    asm!(
+        "mov {p}, qword ptr gs:[rip + current_task]",
+        p = out(reg) p,
+        options(nomem, nostack, preserves_flags),
+    );
+    p
+}
+
+#[inline(always)]
+unsafe fn preempt_count_inc() {
+    asm!(
+        "inc qword ptr gs:[rip + __preempt_count]",
+        options(nomem, nostack, preserves_flags),
+    );
+}
+
+#[inline(always)]
+unsafe fn preempt_count_dec() -> bool {
+    let zero: u8;
+    asm!(
+        "dec qword ptr gs:[rip + __preempt_count]",
+        "sete {z}",
+        z = out(reg_byte) zero,
+        options(nomem, nostack, preserves_flags),
+    );
+    zero != 0
+}
+
+#[inline(always)]
+unsafe fn rcu_read_lock() {
+    preempt_count_inc();
+}
+
+#[inline(always)]
+unsafe fn rcu_read_unlock() {
+    if preempt_count_dec() {
+        preempt_schedule_thunk();
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn current_is_single_threaded() -> bool {
+    let task = current_task();
+    let mm = *(task.add(TASK_MM) as *const *mut u8);
+    let signal = *(task.add(TASK_SIGNAL) as *const *mut u8);
+    let live = *(signal.add(SIGNAL_LIVE) as *const i32);
+    if live != 1 {
+        return false;
+    }
+    let mm_users = *(mm.add(MM_USERS) as *const i32);
+    if mm_users == 1 {
+        return true;
+    }
+
+    rcu_read_lock();
+    let init = core::ptr::addr_of!(init_task) as *mut u8;
+    let mut p = (*(init.add(TASK_TASKS) as *const *mut u8)).sub(TASK_TASKS);
+    while p != init {
+        if (*(p.add(TASK_FLAGS)) & PF_KTHREAD) != 0 {
+            p = (*(p.add(TASK_TASKS) as *const *mut u8)).sub(TASK_TASKS);
+            continue;
+        }
+        let group_leader = *(task.add(TASK_GROUP_LEADER) as *const *mut u8);
+        if p == group_leader {
+            p = (*(p.add(TASK_TASKS) as *const *mut u8)).sub(TASK_TASKS);
+            continue;
+        }
+
+        let psignal = *(p.add(TASK_SIGNAL) as *const *mut u8);
+        let head = psignal.add(SIGNAL_THREAD_HEAD);
+        let mut node = *(head as *const *mut u8);
+        loop {
+            if node == head {
+                break;
+            }
+            let t = node.sub(TASK_THREAD_NODE);
+            if *(t.add(TASK_MM) as *const *mut u8) == mm {
+                rcu_read_unlock();
+                return false;
+            }
+            if !(*(t.add(TASK_MM) as *const *mut u8)).is_null() {
+                break;
+            }
+            node = *(node as *const *mut u8);
+        }
+        p = (*(p.add(TASK_TASKS) as *const *mut u8)).sub(TASK_TASKS);
+    }
+    rcu_read_unlock();
+    true
+}
+
+kernel::export_c_symbol!(current_is_single_threaded);
