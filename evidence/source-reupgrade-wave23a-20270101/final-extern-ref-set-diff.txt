@@ -1,0 +1,79 @@
+extern universe: 117 symbols; common functions: 142
+
+### call_rcu
+  rust-only   extern refs: {'__preempt_count': 4, 'context_tracking': 2, 'preempt_schedule_notrace_thunk': 2}
+
+### force_qs_rnp
+  rust-only   extern refs: {'const_current_task': 1}
+
+### invoke_rcu_core
+  rust-only   extern refs: {'this_cpu_off': 1}
+
+### rcu_all_qs
+  rust-only   extern refs: {'context_tracking': 1, 'const_current_task': 1}
+
+### rcu_barrier
+  rust-only   extern refs: {'nr_cpu_ids': 4}
+
+### rcu_core
+  rust-only   extern refs: {'rcu_cpu_stall_timeout': 2}
+
+### rcu_cpu_kthread_should_run
+  rust-only   extern refs: {'this_cpu_off': 1}
+
+### rcu_exp_handler
+  rust-only   extern refs: {'context_tracking': 2, '_raw_spin_lock_irqsave': 1}
+
+### rcu_exp_jiffies_till_stall_check
+  rust-only   extern refs: {'rcu_cpu_stall_timeout': 2}
+
+### rcu_exp_wait_wake
+  oracle-only extern refs: {'__cpu_possible_mask': 4, '__per_cpu_offset': 1, '__cpu_online_mask': 1}
+  rust-only   extern refs: {'rcu_cpu_stall_suppress': 1, 'rcu_cpu_stall_suppress_at_boot': 1, 'rcu_inkernel_boot_has_ended': 1, 'nr_cpu_ids': 2}
+
+### rcu_force_quiescent_state
+  rust-only   extern refs: {'this_cpu_off': 1}
+
+### rcu_fwd_progress_check
+  rust-only   extern refs: {'this_cpu_off': 1, '__per_cpu_offset': 1}
+
+### rcu_gp_cleanup
+  rust-only   extern refs: {'const_current_task': 1}
+
+### rcu_gp_fqs_loop
+  rust-only   extern refs: {'rcu_cpu_stall_timeout': 2}
+
+### rcu_gp_init
+  rust-only   extern refs: {'rcu_cpu_stall_timeout': 2, 'const_current_task': 1}
+
+### rcu_init
+  rust-only   extern refs: {'this_cpu_off': 1}
+
+### rcu_note_context_switch
+  rust-only   extern refs: {'context_tracking': 1}
+
+### rcu_preempt_deferred_qs
+  rust-only   extern refs: {'_raw_spin_lock_irqsave': 1}
+
+### rcu_qs
+  rust-only   extern refs: {'_raw_spin_lock_irqsave': 1}
+
+### rcu_report_qs_rdp
+  rust-only   extern refs: {'cpu_number': 1}
+
+### rcu_sched_clock_irq
+  rust-only   extern refs: {'context_tracking': 8, 'rcu_cpu_stall_suppress_at_boot': 3, 'rcu_inkernel_boot_has_ended': 3, '__per_cpu_offset': 2, 'rcu_cpu_stall_timeout': 6}
+
+### rcu_spawn_gp_kthread
+  rust-only   extern refs: {'nr_cpu_ids': 2}
+
+### rcu_watching_snap_recheck
+  rust-only   extern refs: {'context_tracking': 1}
+
+### sync_rcu_exp_select_node_cpus
+  rust-only   extern refs: {'nr_cpu_ids': 2}
+
+### synchronize_rcu_normal
+  rust-only   extern refs: {'__init_swait_queue_head': 1, 'wait_for_completion': 1}
+
+TOTAL functions with extern-ref diffs: 25

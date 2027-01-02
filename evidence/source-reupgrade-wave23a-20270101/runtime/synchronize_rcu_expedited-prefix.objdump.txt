@@ -1,0 +1,134 @@
+00000000000059f3 <synchronize_rcu_expedited>:
+    59f3:	endbr64
+    59f7:	push   %r15
+    59f9:	push   %r14
+    59fb:	push   %rbx
+    59fc:	sub    $0x30,%rsp
+    5a00:	cmpl   $0x0,0x0(%rip)        # 5a07 <synchronize_rcu_expedited+0x14>
+			5a02: R_X86_64_PC32	rcu_scheduler_active-0x5
+    5a07:	je     5a20 <synchronize_rcu_expedited+0x2d>
+    5a09:	call   5a0e <synchronize_rcu_expedited+0x1b>
+			5a0a: R_X86_64_PLT32	rcu_gp_is_normal-0x4
+    5a0e:	test   %al,%al
+    5a10:	je     5a56 <synchronize_rcu_expedited+0x63>
+    5a12:	add    $0x30,%rsp
+    5a16:	pop    %rbx
+    5a17:	pop    %r14
+    5a19:	pop    %r15
+    5a1b:	jmp    5a20 <synchronize_rcu_expedited+0x2d>
+			5a1c: R_X86_64_PLT32	synchronize_rcu_normal-0x4
+    5a20:	mov    $0x0,%rdi
+			5a23: R_X86_64_32S	rcu_state+0x318
+    5a27:	call   5a2c <synchronize_rcu_expedited+0x39>
+			5a28: R_X86_64_PLT32	rcu_poll_gp_seq_start_unlocked-0x4
+    5a2c:	mov    $0x0,%rdi
+			5a2f: R_X86_64_32S	rcu_state+0x318
+    5a33:	call   5a38 <synchronize_rcu_expedited+0x45>
+			5a34: R_X86_64_PLT32	rcu_poll_gp_seq_end_unlocked-0x4
+    5a38:	pushf
+    5a39:	pop    %rax
+    5a3a:	cli
+    5a3b:	mov    0x0(%rip),%ecx        # 5a41 <synchronize_rcu_expedited+0x4e>
+			5a3d: R_X86_64_PC32	__num_online_cpus-0x4
+    5a41:	addq   $0x4,0x0(%rip)        # 5a49 <synchronize_rcu_expedited+0x56>
+			5a44: R_X86_64_PC32	rcu_state+0x39b
+    5a49:	bt     $0x9,%rax
+    5a4e:	jae    5a51 <synchronize_rcu_expedited+0x5e>
+    5a50:	sti
+    5a51:	jmp    5b80 <synchronize_rcu_expedited+0x18d>
+    5a56:	lock addl $0x0,-0x4(%rsp)
+    5a5c:	mov    0x0(%rip),%r14        # 5a63 <synchronize_rcu_expedited+0x70>
+			5a5f: R_X86_64_PC32	rcu_state+0x39c
+    5a63:	add    $0x7,%r14
+    5a67:	mov    %r14,%rbx
+    5a6a:	and    $0xfffffffffffffffc,%rbx
+    5a6e:	lock addl $0x0,-0x4(%rsp)
+    5a74:	mov    %rbx,%rdi
+    5a77:	call   5a7c <synchronize_rcu_expedited+0x89>
+			5a78: R_X86_64_PLT32	exp_funnel_lock-0x4
+    5a7c:	test   %al,%al
+    5a7e:	jne    5b80 <synchronize_rcu_expedited+0x18d>
+    5a84:	mov    0x0(%rip),%eax        # 5a8a <synchronize_rcu_expedited+0x97>
+			5a86: R_X86_64_PC32	rcu_scheduler_active-0x4
+    5a8a:	cmp    $0x1,%eax
+    5a8d:	je     5ac9 <synchronize_rcu_expedited+0xd6>
+    5a8f:	cmpq   $0x0,0x0(%rip)        # 5a97 <synchronize_rcu_expedited+0xa4>
+			5a92: R_X86_64_PC32	rcu_exp_gp_kworker-0x5
+    5a97:	je     5ac9 <synchronize_rcu_expedited+0xd6>
+    5a99:	lea    0x8(%rsp),%rsi
+    5a9e:	mov    %rbx,-0x8(%rsi)
+    5aa2:	xor    %eax,%eax
+    5aa4:	mov    %rax,0x18(%rsi)
+    5aa8:	mov    %rax,0x20(%rsi)
+    5aac:	mov    %rsi,(%rsi)
+    5aaf:	mov    %rsi,0x8(%rsi)
+    5ab3:	movq   $0x0,0x10(%rsi)
+			5ab7: R_X86_64_32S	wait_rcu_exp_gp
+    5abb:	mov    0x0(%rip),%rdi        # 5ac2 <synchronize_rcu_expedited+0xcf>
+			5abe: R_X86_64_PC32	rcu_exp_gp_kworker-0x4
+    5ac2:	call   5ac7 <synchronize_rcu_expedited+0xd4>
+			5ac3: R_X86_64_PLT32	kthread_queue_work-0x4
+    5ac7:	jmp    5ad6 <synchronize_rcu_expedited+0xe3>
+    5ac9:	call   5ace <synchronize_rcu_expedited+0xdb>
+			5aca: R_X86_64_PLT32	sync_rcu_exp_select_cpus-0x4
+    5ace:	mov    %rbx,%rdi
+    5ad1:	call   5ad6 <synchronize_rcu_expedited+0xe3>
+			5ad2: R_X86_64_PLT32	rcu_exp_wait_wake-0x4
+    5ad6:	mov    0x0(%rip),%rax        # 5add <synchronize_rcu_expedited+0xea>
+			5ad9: R_X86_64_PC32	rcu_state+0x39c
+    5add:	cmp    %rbx,%rax
+    5ae0:	js     5aed <synchronize_rcu_expedited+0xfa>
+    5ae2:	lock addl $0x0,-0x4(%rsp)
+    5ae8:	jmp    5b74 <synchronize_rcu_expedited+0x181>
+    5aed:	shr    $0x2,%r14d
+    5af1:	and    $0x3,%r14d
+    5af5:	lea    (%r14,%r14,2),%rax
+    5af9:	lea    0x0(,%rax,8),%r14
+			5afd: R_X86_64_32S	rcu_state+0x190
+    5b01:	xor    %eax,%eax
+    5b03:	mov    %rsp,%r15
+    5b06:	mov    %rax,0x20(%r15)
+    5b0a:	mov    %rax,0x18(%r15)
+    5b0e:	mov    %rax,0x10(%r15)
+    5b12:	mov    %rax,0x8(%r15)
+    5b16:	mov    %rax,(%r15)
+    5b19:	mov    %r15,%rdi
+    5b1c:	xor    %esi,%esi
+    5b1e:	call   5b23 <synchronize_rcu_expedited+0x130>
+			5b1f: R_X86_64_PLT32	init_wait_entry-0x4
+    5b23:	mov    %r14,%rdi
+    5b26:	mov    %r15,%rsi
+    5b29:	mov    $0x2,%edx
+    5b2e:	call   5b33 <synchronize_rcu_expedited+0x140>
+			5b2f: R_X86_64_PLT32	prepare_to_wait_event-0x4
+    5b33:	mov    0x0(%rip),%rax        # 5b3a <synchronize_rcu_expedited+0x147>
+			5b36: R_X86_64_PC32	rcu_state+0x39c
+    5b3a:	cmp    %rbx,%rax
+    5b3d:	jns    5b63 <synchronize_rcu_expedited+0x170>
+    5b3f:	mov    %rsp,%r15
+    5b42:	call   5b47 <synchronize_rcu_expedited+0x154>
+			5b43: R_X86_64_PLT32	schedule-0x4
+    5b47:	mov    %r14,%rdi
+    5b4a:	mov    %r15,%rsi
+    5b4d:	mov    $0x2,%edx
+    5b52:	call   5b57 <synchronize_rcu_expedited+0x164>
+			5b53: R_X86_64_PLT32	prepare_to_wait_event-0x4
+    5b57:	mov    0x0(%rip),%rax        # 5b5e <synchronize_rcu_expedited+0x16b>
+			5b5a: R_X86_64_PC32	rcu_state+0x39c
+    5b5e:	cmp    %rbx,%rax
+    5b61:	js     5b42 <synchronize_rcu_expedited+0x14f>
+    5b63:	lock addl $0x0,-0x4(%rsp)
+    5b69:	mov    %rsp,%rsi
+    5b6c:	mov    %r14,%rdi
+    5b6f:	call   5b74 <synchronize_rcu_expedited+0x181>
+			5b70: R_X86_64_PLT32	finish_wait-0x4
+    5b74:	mov    $0x0,%rdi
+			5b77: R_X86_64_32S	rcu_state+0x370
+    5b7b:	call   5b80 <synchronize_rcu_expedited+0x18d>
+			5b7c: R_X86_64_PLT32	mutex_unlock-0x4
+    5b80:	add    $0x30,%rsp
+    5b84:	pop    %rbx
+    5b85:	pop    %r14
+    5b87:	pop    %r15
+    5b89:	ret
+

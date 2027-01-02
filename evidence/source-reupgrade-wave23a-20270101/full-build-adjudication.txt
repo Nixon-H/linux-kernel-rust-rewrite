@@ -1,0 +1,47 @@
+integrated tree_rust.o semantic section comparison to final standalone object
+all payload sections byte-identical: .text .init.text .text.unlikely .data .bss .rodata .rodata.str1.1 .modinfo __param .export_symbol initcall sections percpu read_mostly comment note
+all relocation section payloads byte-identical
+remaining differences confined to crate-name metadata in .symtab/.strtab: tree_c vs tree_rust
+machine-verified section inventory is preserved in integrated-section-compare.txt
+
+function sizes in integrated object:
+000000000000015e 0000000000000202 T call_rcu
+00000000000036a0 00000000000000a4 t rcu_report_qs_rdp
+0000000000004553 00000000000002e6 t rcu_watching_snap_recheck
+00000000000059f3 00000000000001c2 T synchronize_rcu_expedited
+
+hashes:
+267fc2b66dd48130a547ac0bc4616112b4ec25e8bf6e66e9ae062407614e9e50  /home/nixon/kernel-build-env/build/kernel/rcu/tree_rust.o
+07f01ba7496e0d7db095fa7a9b7c20e8bf4fa4c9b8c09c44a9deb3eef1e383ec  /tmp/tree-validate/tree.c.o
+
+owned-rcu warning scan:
+no warnings reference owned RCU tree sources/objects
+
+unowned warnings summary counts:
+      9 warning: 1 warning emitted
+      1 warning: unused imports: `c_int` and `c_void`
+      1 warning: struct `RationalModule` is never constructed
+      1 warning: struct `PolynomialModule` is never constructed
+      1 warning: struct `LibCryptoUtils` is never constructed
+      1 warning: struct `Crc8Module` is never constructed
+      1 warning: struct `Crc7Module` is never constructed
+      1 warning: struct `Crc4Module` is never constructed
+      1 warning: struct `Crc16Module` is never constructed
+      1 warning: struct `CordicModule` is never constructed
+      1 warning: function `preempt_schedule_thunk` is never used
+      1 warning: function `mul_u64_u64_add_u64` is never used
+      1 warning: function `mul_u64_long_add_u64` is never used
+      1 warning: function `div_u128_ref` is never used
+      1 warning: function `div64_u64_local` is never used
+      1 warning: function `add_u64_long` is never used
+      1 warning: constant `QRW_CNTS` is never used
+      1 warning: constant `BITS_PER_ITER` is never used
+      1 warning: 6 warnings emitted
+      1 warning: 2 warnings emitted
+      1 vmlinux.o: warning: objtool: workqueue_init_early+0x147: unreachable instruction
+      1 vmlinux.o: warning: objtool: _RNvNtCsecD8tYh5pXX_14workqueue_rust13workqueue_pwq16wqattrs_pod_type+0x3c: unreachable instruction
+      1 vmlinux.o: warning: objtool: mayday_cursor_func+0x6: unreachable instruction
+      1 vmlinux.o: warning: objtool: file already has .ibt_endbr_seal, skipping
+
+external concurrency note:
+The final incremental kbuild reused the already-built unowned kernel/sched/build_policy_rust.o artifact (81544 bytes, sha256 ed6ac02416197010d1545741ed648dd90f7d3f1e8be6e8d047cc3d6e4197b4a0) because regenerated shared bindings currently expose a sched_class pointer-mutability incompatibility in that concurrent wave22 source. No wave22 source or object content was modified by this lane; only the pre-existing object timestamp was refreshed so the incremental build could link. tree_rust.o itself was recompiled from the final repaired source in this build (see RUSTC kernel/rcu/tree_rust.o in full-build.log).

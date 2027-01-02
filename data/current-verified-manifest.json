@@ -4634,12 +4634,50 @@
   {
    "artifact_path": "kernel-rust/kernel/rcu/tree.c.rs",
    "integrated_path": "kernel/rcu/tree_rust.rs",
-   "kind": "bulk-transcription",
-   "sha256": "b7f49832a34147d1620e24791c8a5236aa46dbcd9c890b80d3a5c0fa9f124002",
+   "kind": "c_source",
+   "sha256": "9a81f7aeb262ad0b2a3c28013dd272ea699a41bae472c1061bfedd4e3a7fd18e",
    "source_path": "kernel/rcu/tree.c",
-   "paradigm": "object-level-transcription",
-   "reclassified": "content-audit-2026-12-28",
-   "validation_level": "byte-exact-transcription"
+   "paradigm": "source-level-rust",
+   "validation_level": "interface-oracle-match+layout-reviewed+memory-ordering-reviewed+population-boot+stress",
+   "component_files": [
+    {
+     "artifact_path": "kernel-rust/kernel/rcu/tree_abi.rs",
+     "integrated_path": "kernel/rcu/tree_abi.rs",
+     "sha256": "47fe8f39922b2b2d6b09b227aa70d68a8b9217110723c6659cedde976dff7862"
+    },
+    {
+     "artifact_path": "kernel-rust/kernel/rcu/tree_core.rs",
+     "integrated_path": "kernel/rcu/tree_core.rs",
+     "sha256": "01550dac3b7c0846f04c6dbbb8c89a900d4ff377a0b52e89e08e1e5b359a9d3e"
+    },
+    {
+     "artifact_path": "kernel-rust/kernel/rcu/tree_exp.rs",
+     "integrated_path": "kernel/rcu/tree_exp.rs",
+     "sha256": "af2f4f7b8e220220bc5537890be166f618a0e4d53c2bef11a5f0a45153f10f93"
+    },
+    {
+     "artifact_path": "kernel-rust/kernel/rcu/tree_init.rs",
+     "integrated_path": "kernel/rcu/tree_init.rs",
+     "sha256": "52e976e774e91f06e0b5dd0177a845debb6f93348d421fdaecc4182058e9e43a"
+    },
+    {
+     "artifact_path": "kernel-rust/kernel/rcu/tree_plugin.rs",
+     "integrated_path": "kernel/rcu/tree_plugin.rs",
+     "sha256": "eb86d7d612f41639c2d7d65a961e2f9e642081e0d44f416f721aba5acc22f74c"
+    },
+    {
+     "artifact_path": "kernel-rust/kernel/rcu/tree_stall.rs",
+     "integrated_path": "kernel/rcu/tree_stall.rs",
+     "sha256": "363baffabaef5ad36a2292ec69a4cd8cf7e588f8ee82007afa8ef8610ad5bab4"
+    },
+    {
+     "artifact_path": "kernel-rust/kernel/rcu/tree_sync.rs",
+     "integrated_path": "kernel/rcu/tree_sync.rs",
+     "sha256": "0ee5f6c9ba5f0e33d68cf1f7d835ba7bedc818b9e794c95ba90b89cd4bd0ffaf"
+    }
+   ],
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02"
   },
   {
    "artifact_path": "kernel-rust/kernel/sched/build_policy.c.rs",

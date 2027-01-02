@@ -115,7 +115,10 @@ def compare(pristine, rust):
     # core undefined = undefined minus noise
     p_core = {s for s in p_und if not is_noise(s)}
     r_core = {s for s in r_und if not is_noise(s)}
-    missing_defs = sorted(p_def - r_def - {s for s in p_def if is_noise(s)})
+    missing_defs = sorted(
+        s for s in (p_def - r_def)
+        if not is_noise(s) and s not in accepted
+    )
     extra_defs = sorted(s for s in (r_def - p_def) if not is_noise(s))
     missing_undefs = sorted(s for s in (p_core - r_core) if s not in accepted)
     extra_undefs = sorted(r_core - p_core)

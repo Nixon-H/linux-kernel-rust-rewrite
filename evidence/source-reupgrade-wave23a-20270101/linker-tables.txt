@@ -1,0 +1,105 @@
+oracle /home/nixon/kernel-build-env/build/kernel/rcu/tree.o
+sha256 83bf22767a3bdcad924b87b693dc8cf16c12c50fb6a63218cfe9a23758a30e1c
+
+export order (all GPL license records, fixed 16-byte spacing in this object):
+ 0 rcu_get_gpwrap_count
+ 1 rcu_scheduler_active
+ 2 rcu_get_gp_kthreads_prio
+ 3 rcu_momentary_eqs
+ 4 rcu_get_gp_seq
+ 5 rcu_exp_batches_completed
+ 6 rcutorture_get_gp_data
+ 7 rcutorture_gather_gp_seqs
+ 8 rcutorture_format_gp_seqs
+ 9 rcu_is_watching
+10 rcu_set_gpwrap_lag
+11 rcu_gp_slow_register
+12 rcu_gp_slow_unregister
+13 rcu_gp_set_torture_wait
+14 rcu_force_quiescent_state
+15 call_rcu
+16 synchronize_rcu
+17 get_completed_synchronize_rcu_full
+18 get_state_synchronize_rcu
+19 get_state_synchronize_rcu_full
+20 start_poll_synchronize_rcu
+21 start_poll_synchronize_rcu_full
+22 poll_state_synchronize_rcu
+23 poll_state_synchronize_rcu_full
+24 cond_synchronize_rcu
+25 cond_synchronize_rcu_full
+26 rcu_barrier
+27 rcu_exp_jiffies_till_stall_check
+28 rcu_jiffies_till_stall_check
+29 rcu_check_boost_fail
+30 show_rcu_gp_kthreads
+31 rcu_fwd_progress_check
+32 synchronize_rcu_expedited
+33 start_poll_synchronize_rcu_expedited
+34 start_poll_synchronize_rcu_expedited_full
+35 cond_synchronize_rcu_expedited
+36 cond_synchronize_rcu_expedited_full
+37 rcu_read_unlock_strict
+38 rcu_all_qs
+39 rcu_note_context_switch
+
+param records: stride=0x28 count=24; perm at +0x18, level -1 at +0x1a, flags zero
+ 0 rcutree.sysrq_rcu perm 0444
+ 1 rcutree.csd_lock_suppress_rcu_stall perm 0644
+ 2 rcutree.do_rcu_barrier perm 0644
+ 3 rcutree.rcu_normal_wake_from_gp perm 0644
+ 4 rcutree.rcu_kick_kthreads perm 0644
+ 5 rcutree.jiffies_till_next_fqs perm 0644
+ 6 rcutree.jiffies_till_first_fqs perm 0644
+ 7 rcutree.jiffies_to_sched_qs perm 0444
+ 8 rcutree.jiffies_till_sched_qs perm 0444
+ 9 rcutree.rcu_resched_ns perm 0644
+10 rcutree.rcu_divisor perm 0644
+11 rcutree.qovld perm 0444
+12 rcutree.qlowmark perm 0444
+13 rcutree.qhimark perm 0444
+14 rcutree.blimit perm 0444
+15 rcutree.nohz_full_patience_delay perm 0444
+16 rcutree.gp_cleanup_delay perm 0444
+17 rcutree.gp_init_delay perm 0444
+18 rcutree.gp_preinit_delay perm 0444
+19 rcutree.kthread_prio perm 0444
+20 rcutree.rcu_fanout_leaf perm 0444
+21 rcutree.rcu_fanout_exact perm 0444
+22 rcutree.use_softirq perm 0444
+23 rcutree.dump_tree perm 0444
+
+modinfo strings:
+tree.parmtype=sysrq_rcu:bool
+tree.parmtype=csd_lock_suppress_rcu_stall:bool
+tree.parmtype=rcu_normal_wake_from_gp:int
+tree.parmtype=rcu_kick_kthreads:bool
+tree.parmtype=jiffies_to_sched_qs:ulong
+tree.parmtype=jiffies_till_sched_qs:ulong
+tree.parmtype=rcu_resched_ns:long
+tree.parmtype=rcu_divisor:int
+tree.parmtype=qovld:long
+tree.parmtype=qlowmark:long
+tree.parmtype=qhimark:long
+tree.parmtype=blimit:long
+tree.parmtype=nohz_full_patience_delay:int
+tree.parmtype=gp_cleanup_delay:int
+tree.parmtype=gp_init_delay:int
+tree.parmtype=gp_preinit_delay:int
+tree.parmtype=kthread_prio:int
+tree.parmtype=rcu_fanout_leaf:int
+tree.parmtype=rcu_fanout_exact:bool
+tree.parmtype=use_softirq:bool
+tree.parmtype=dump_tree:bool
+
+initcall records (relocatable PC32 addends into .init.text):
+.rela.initcallearly.init
+  Offset             Info             Type               Symbol's Value  Symbol's Name + Addend
+  0000000000000000  0000004400000002 R_X86_64_PC32          0000000000000000 .init.text + 50
+  0000000000000004  0000004400000002 R_X86_64_PC32          0000000000000000 .init.text + 30
+  0000000000000008  0000004400000002 R_X86_64_PC32          0000000000000000 .init.text + 10
+.rela.initcall4.init
+  Offset             Info             Type               Symbol's Value  Symbol's Name + Addend
+  0000000000000000  0000004400000002 R_X86_64_PC32          0000000000000000 .init.text + 0
+
+section fixed sizes: .export_symbol=0x280 __param=0x3c0 .modinfo=0x2c9 .initcallearly.init=0xc .initcall4.init=4

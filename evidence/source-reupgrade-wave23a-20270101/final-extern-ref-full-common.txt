@@ -1,0 +1,75 @@
+### call_rcu
+ oracle {'this_cpu_off': 1, 'rcu_segcblist_init': 1, '_raw_spin_lock': 1, '_raw_spin_unlock': 1, 'rcu_segcblist_enqueue': 1, 'cpu_number': 1, '__cpu_online_mask': 1, 'rcu_segcblist_first_pend_cb': 1}
+ rust   {'this_cpu_off': 3, '__preempt_count': 4, 'context_tracking': 2, 'preempt_schedule_notrace_thunk': 2, 'rcu_segcblist_init': 1, '_raw_spin_lock': 1, '_raw_spin_unlock': 1, 'rcu_segcblist_enqueue': 1, 'cpu_number': 1, '__cpu_online_mask': 1, 'rcu_segcblist_first_pend_cb': 1}
+### force_qs_rnp
+ oracle {'_raw_spin_lock_irqsave': 1, '_raw_spin_unlock_irqrestore': 2, '__per_cpu_offset': 1, 'resched_cpu': 1}
+ rust   {'const_current_task': 1, '_raw_spin_lock_irqsave': 1, '_raw_spin_unlock_irqrestore': 2, '__per_cpu_offset': 1, 'resched_cpu': 1}
+### invoke_rcu_core
+ oracle {'cpu_number': 1, '__cpu_online_mask': 1, 'raise_softirq': 1, 'const_current_task': 1, 'wake_up_process': 1}
+ rust   {'cpu_number': 1, '__cpu_online_mask': 1, 'raise_softirq': 1, 'this_cpu_off': 1, 'const_current_task': 2, 'wake_up_process': 1}
+### rcu_all_qs
+ oracle {'this_cpu_off': 4, '__preempt_count': 2, 'preempt_schedule_thunk': 1}
+ rust   {'this_cpu_off': 4, '__preempt_count': 3, 'context_tracking': 1, 'const_current_task': 1, 'preempt_schedule_thunk': 2}
+### rcu_barrier
+ oracle {'mutex_lock': 1, '_raw_spin_lock_irqsave': 2, '__init_swait_queue_head': 1, '_raw_spin_unlock_irqrestore': 3, '__cpu_possible_mask': 2, 'complete': 1, '__per_cpu_offset': 2, 'smp_call_function_single': 1, 'schedule_timeout_uninterruptible': 1, 'wait_for_completion': 1, 'mutex_unlock': 1}
+ rust   {'mutex_lock': 1, 'mutex_unlock': 1, '_raw_spin_lock_irqsave': 2, '__init_swait_queue_head': 1, '_raw_spin_unlock_irqrestore': 3, '__cpu_possible_mask': 2, 'nr_cpu_ids': 4, '__per_cpu_offset': 2, 'smp_call_function_single': 1, 'schedule_timeout_uninterruptible': 1, 'complete': 1, 'wait_for_completion': 1}
+### rcu_core
+ oracle {'this_cpu_off': 1, 'cpu_number': 2, '__cpu_online_mask': 2, '__preempt_count': 4, 'const_current_task': 4, 'rcu_segcblist_nextgp': 1, '_raw_spin_trylock': 1, '_raw_spin_unlock': 1, 'rcu_segcblist_ready_cbs': 3, 'rcu_segcblist_get_seglen': 1, 'local_clock': 3, 'jiffies': 1, 'rcu_segcblist_extract_done_cbs': 1, 'rcu_cblist_dequeue': 2, 'kmem_dump_obj': 1, '__local_bh_enable_ip': 1, 'rcu_segcblist_insert_done_cbs': 1, 'rcu_segcblist_add_len': 1, 'rcu_segcblist_n_segment_cbs': 2}
+ rust   {'this_cpu_off': 1, 'cpu_number': 2, '__cpu_online_mask': 2, '__preempt_count': 4, 'const_current_task': 4, 'rcu_segcblist_nextgp': 1, '_raw_spin_trylock': 1, '_raw_spin_unlock': 1, 'rcu_cpu_stall_timeout': 2, 'rcu_segcblist_ready_cbs': 3, 'rcu_segcblist_get_seglen': 1, 'local_clock': 3, 'jiffies': 1, 'rcu_segcblist_extract_done_cbs': 1, 'rcu_cblist_dequeue': 2, 'kmem_dump_obj': 1, '__local_bh_enable_ip': 1, 'rcu_segcblist_insert_done_cbs': 1, 'rcu_segcblist_add_len': 1, 'rcu_segcblist_n_segment_cbs': 2}
+### rcu_cpu_kthread_should_run
+ oracle {}
+ rust   {'this_cpu_off': 1}
+### rcu_exp_handler
+ oracle {'this_cpu_off': 2, '__preempt_count': 2, 'const_current_task': 1}
+ rust   {'this_cpu_off': 4, '__preempt_count': 2, 'context_tracking': 2, '_raw_spin_lock_irqsave': 1, 'const_current_task': 1}
+### rcu_exp_jiffies_till_stall_check
+ oracle {'rcu_exp_cpu_stall_timeout': 2, '__msecs_to_jiffies': 1}
+ rust   {'rcu_exp_cpu_stall_timeout': 2, 'rcu_cpu_stall_timeout': 2, '__msecs_to_jiffies': 1}
+### rcu_exp_wait_wake
+ oracle {'jiffies': 2, 'prepare_to_swait_event': 1, 'schedule_timeout': 1, 'finish_swait': 1, 'nbcon_cpu_emergency_enter': 1, '_printk': 6, '__cpu_possible_mask': 4, '__per_cpu_offset': 1, '__cpu_online_mask': 1, 'dump_cpu_task': 1, 'nbcon_cpu_emergency_exit': 1, 'mutex_lock': 1, '_raw_spin_lock': 1, '_raw_spin_unlock': 1, '__wake_up': 1, 'mutex_unlock': 1}
+ rust   {'jiffies': 2, 'prepare_to_swait_event': 2, 'schedule_timeout': 1, 'finish_swait': 3, 'rcu_cpu_stall_suppress': 1, 'rcu_cpu_stall_suppress_at_boot': 1, 'rcu_inkernel_boot_has_ended': 1, 'nbcon_cpu_emergency_enter': 1, '_printk': 4, 'nr_cpu_ids': 2, 'dump_cpu_task': 1, 'nbcon_cpu_emergency_exit': 1, 'mutex_lock': 1, '_raw_spin_lock': 1, '_raw_spin_unlock': 1, '__wake_up': 1, 'mutex_unlock': 1}
+### rcu_force_quiescent_state
+ oracle {'_raw_spin_trylock': 1, '_raw_spin_unlock': 2, '_raw_spin_lock_irqsave': 1, '_raw_spin_unlock_irqrestore': 2}
+ rust   {'this_cpu_off': 1, '_raw_spin_trylock': 1, '_raw_spin_unlock': 3, '_raw_spin_lock_irqsave': 1, '_raw_spin_unlock_irqrestore': 2}
+### rcu_fwd_progress_check
+ oracle {'jiffies': 1, '_printk': 5, '__preempt_count': 2, 'preempt_schedule_thunk': 1, '__cpu_possible_mask': 1}
+ rust   {'jiffies': 1, '_printk': 5, '__preempt_count': 2, 'this_cpu_off': 1, 'preempt_schedule_thunk': 1, '__per_cpu_offset': 1, '__cpu_possible_mask': 1}
+### rcu_gp_cleanup
+ oracle {'jiffies': 4, '_raw_spin_lock_irq': 3, '_raw_spin_unlock_irq': 3, 'this_cpu_off': 2, '__per_cpu_offset': 1, 'complete': 1, 'queue_work_on': 1}
+ rust   {'jiffies': 4, '_raw_spin_lock_irq': 3, '_raw_spin_unlock_irq': 3, 'this_cpu_off': 2, '__per_cpu_offset': 1, 'const_current_task': 1, 'complete': 1, 'queue_work_on': 1}
+### rcu_gp_fqs_loop
+ oracle {'jiffies': 10, 'prepare_to_swait_event': 1, 'schedule_timeout': 1, 'finish_swait': 1, '_raw_spin_lock_irq': 1, '_raw_spin_unlock_irq': 1, 'const_current_task': 1}
+ rust   {'jiffies': 9, 'prepare_to_swait_event': 1, 'schedule_timeout': 1, 'finish_swait': 1, 'const_current_task': 3, 'rcu_cpu_stall_timeout': 2, '_raw_spin_lock_irq': 1, '_raw_spin_unlock_irq': 1}
+### rcu_gp_init
+ oracle {'jiffies': 3, '_raw_spin_lock_irq': 1, '_raw_spin_unlock_irq': 3, 'queued_spin_lock_slowpath': 1, '_raw_spin_lock': 2, '_raw_spin_unlock': 2, '_raw_spin_lock_irqsave': 1, 'this_cpu_off': 2, '__preempt_count': 2, 'preempt_schedule_thunk': 1}
+ rust   {'jiffies': 3, '_raw_spin_lock_irq': 1, '_raw_spin_unlock_irq': 3, 'rcu_cpu_stall_timeout': 2, 'queued_spin_lock_slowpath': 1, '_raw_spin_lock': 2, '_raw_spin_unlock': 3, '_raw_spin_lock_irqsave': 1, 'this_cpu_off': 2, 'const_current_task': 1, '__preempt_count': 2, 'preempt_schedule_thunk': 1}
+### rcu_init
+ oracle {'cpu_number': 1, 'rcu_early_boot_tests': 1, '_printk': 26, 'nr_cpu_ids': 3, '__msecs_to_jiffies': 1, 'rcupdate_announce_bootup_oddness': 1, 'panic': 1, '__init_waitqueue_head': 4, 'mutex_init_generic': 1, '__init_swait_queue_head': 2, '__cpu_possible_mask': 1, '__per_cpu_offset': 4, 'context_tracking': 1, 'jiffies': 1, 'open_softirq': 1, '__num_online_cpus': 1, 'alloc_workqueue_noprof': 2, 'rcu_test_sync_prims': 1, 'tasks_cblist_init_generic': 1}
+ rust   {'cpu_number': 1, 'rcu_early_boot_tests': 1, '_printk': 26, 'nr_cpu_ids': 7, '__msecs_to_jiffies': 1, 'rcupdate_announce_bootup_oddness': 1, '__init_waitqueue_head': 4, 'mutex_init_generic': 1, '__init_swait_queue_head': 2, '__cpu_possible_mask': 1, '__per_cpu_offset': 1, 'this_cpu_off': 1, 'context_tracking': 2, 'jiffies': 1, 'open_softirq': 1, '__num_online_cpus': 1, 'alloc_workqueue_noprof': 2, 'rcu_test_sync_prims': 1, 'tasks_cblist_init_generic': 1, 'panic': 1}
+### rcu_note_context_switch
+ oracle {'this_cpu_off': 3, 'const_current_task': 1}
+ rust   {'this_cpu_off': 3, 'context_tracking': 1, 'const_current_task': 2}
+### rcu_preempt_deferred_qs
+ oracle {'this_cpu_off': 1}
+ rust   {'this_cpu_off': 1, '_raw_spin_lock_irqsave': 1}
+### rcu_qs
+ oracle {'this_cpu_off': 1}
+ rust   {'this_cpu_off': 1, '_raw_spin_lock_irqsave': 1}
+### rcu_report_qs_rdp
+ oracle {'_raw_spin_lock_irqsave': 1, '_raw_spin_unlock_irqrestore': 1}
+ rust   {'cpu_number': 1, '_raw_spin_lock_irqsave': 1, '_raw_spin_unlock_irqrestore': 1}
+### rcu_sched_clock_irq
+ oracle {'this_cpu_off': 3, 'const_current_task': 3, '__preempt_count': 3, 'jiffies': 11, 'nbcon_cpu_emergency_enter': 2, '_printk': 6, '_raw_spin_lock_irqsave': 3, 'cpu_number': 3, '_raw_spin_unlock_irqrestore': 3, '__cpu_possible_mask': 3, 'nbcon_cpu_emergency_exit': 2, 'rcu_cpu_stall_ftrace_dump': 1, 'rcu_cpu_stall_suppress': 2, 'rcu_segcblist_ready_cbs': 1, 'rcu_segcblist_nextgp': 1}
+ rust   {'this_cpu_off': 11, 'context_tracking': 8, 'const_current_task': 3, '__preempt_count': 3, 'rcu_cpu_stall_suppress': 7, 'rcu_cpu_stall_suppress_at_boot': 3, 'rcu_inkernel_boot_has_ended': 3, 'jiffies': 10, 'nbcon_cpu_emergency_enter': 2, '_printk': 6, '_raw_spin_lock_irqsave': 3, 'cpu_number': 3, '_raw_spin_unlock_irqrestore': 3, '__cpu_possible_mask': 4, '__per_cpu_offset': 2, 'rcu_cpu_stall_timeout': 6, 'nbcon_cpu_emergency_exit': 2, 'rcu_cpu_stall_ftrace_dump': 1, 'rcu_segcblist_ready_cbs': 1, 'rcu_segcblist_nextgp': 1}
+### rcu_spawn_gp_kthread
+ oracle {'this_cpu_off': 1, 'kthread_create_on_node': 1, 'sched_setscheduler_nocheck': 1, '_raw_spin_lock_irqsave': 1, 'jiffies': 2, '_raw_spin_unlock_irqrestore': 1, 'wake_up_process': 2, '__num_online_cpus': 1, '__cpu_possible_mask': 1, 'smpboot_register_percpu_thread': 1, '__per_cpu_offset': 1, 'kthread_create_worker_on_node': 1, '_printk': 1}
+ rust   {'this_cpu_off': 1, 'kthread_create_on_node': 1, 'sched_setscheduler_nocheck': 1, '_raw_spin_lock_irqsave': 1, 'jiffies': 2, '_raw_spin_unlock_irqrestore': 1, 'wake_up_process': 2, '__num_online_cpus': 1, '__cpu_possible_mask': 1, 'nr_cpu_ids': 2, '__per_cpu_offset': 1, 'smpboot_register_percpu_thread': 1, 'kthread_create_worker_on_node': 1, '_printk': 1}
+### rcu_watching_snap_recheck
+ oracle {'_printk': 3, 'jiffies': 7, 'irq_work_queue_on': 1, 'rcu_cpu_stall_cputime': 1, 'kernel_cpustat': 1, '__per_cpu_offset': 5, 'kstat': 1, 'nr_context_switches_cpu': 1}
+ rust   {'__per_cpu_offset': 6, 'context_tracking': 1, 'jiffies': 7, '_printk': 3, 'irq_work_queue_on': 1, 'rcu_cpu_stall_cputime': 1, 'kernel_cpustat': 3, 'kstat': 2, 'nr_context_switches_cpu': 1}
+### sync_rcu_exp_select_node_cpus
+ oracle {'_raw_spin_lock_irqsave': 3, 'context_tracking': 1, 'cpu_number': 2, '__per_cpu_offset': 2, '_raw_spin_unlock_irqrestore': 3, '__preempt_count': 3, 'preempt_schedule_thunk': 2, 'smp_call_function_single': 1, 'schedule_timeout_idle': 1}
+ rust   {'_raw_spin_lock_irqsave': 3, 'nr_cpu_ids': 2, '__per_cpu_offset': 3, 'cpu_number': 2, 'context_tracking': 2, '_raw_spin_unlock_irqrestore': 3, '__preempt_count': 3, 'smp_call_function_single': 1, 'preempt_schedule_thunk': 2, 'schedule_timeout_idle': 1}
+### synchronize_rcu_normal
+ oracle {'__wait_rcu_gp': 1}
+ rust   {'__wait_rcu_gp': 1, '__init_swait_queue_head': 1, 'wait_for_completion': 1}

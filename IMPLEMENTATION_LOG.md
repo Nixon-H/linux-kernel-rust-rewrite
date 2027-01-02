@@ -9831,3 +9831,48 @@ the shared tree boots clean; the tree already carries the genuine port so
 any combined validation exercises it.  `.data` element order and a
 4-byte `.bss` ordering-alignment difference remain open object-layout items
 (no semantic impact — same sizes/contents); the ud2 doubling is cosmetic.
+
+---
+
+## 2027-01-02 — kernel/rcu/tree.c source-level regrade: audit, expedited lifetime repair, boot+soak validation
+
+`kernel/rcu/tree.c` completed the source-level regrade pipeline: the modular handwritten Rust port replaced the earlier byte-exact object transcription in the integrated kernel, the strict oracle-interface gate passed standalone and integrated, and the final kernel passed both the canonical quick SMP2 population boot and the unshortened 240-second SMP2 soak.
+
+### Artifact shape
+
+- crate root `kernel-rust/kernel/rcu/tree.c.rs` plus seven implementation modules (`tree_abi` 2,245 lines, `tree_core` 2,767, `tree_exp` 717, `tree_init` 589, `tree_plugin` 448, `tree_stall` 1,364, `tree_sync` 513), integrated as `kernel/rcu/tree_rust.rs` + sibling module files; final sha256 set recorded in `evidence/source-reupgrade-wave23a-20270101/final-source-hashes.txt`;
+- no C fallback, no C export shim, and no `rust_helper_*` contamination;
+- final standalone localized object 102,768 bytes vs oracle 99,752; final integrated object 102,784 bytes. Semantic payload sections and relocation payloads are byte-identical between standalone and integrated objects; only crate-name metadata differs;
+- 123 oracle-local symbols localized through the generated `tree_rust` localization list. Seventeen remaining oracle-local/compiler-record noise names are explicitly documented in `data/oracle-accepted/kernel_rcu_tree.accepted`; `tools/oracle_interface_diff.py` was corrected so accepted oracle-local definitions are suppressed consistently with the other accepted-divergence classes.
+
+### Static and memory-model evidence
+
+- warning-free standalone compile under the replicated kbuild rustc invocation; no warnings reference owned RCU files in the final integrated build;
+- oracle-interface MATCH standalone and integrated: no shim contamination, no missing/extra undefined-symbol divergence, no binding mismatch, and 286 Rust-defined symbols against the oracle's 366 pre-localization definitions;
+- extern-reference scan over 142 common functions: 25 functions carried representation-level presence differences, all adjudicated function-by-function to inlining movement, constant-width/dead-config folding, direct-percpu composition, cold outlining, loop rotation, compiled-out WARN condition evaluation, or GCC/LLVM scheduling differences. Zero unresolved semantic divergence remained;
+- layout/export/init metadata match: key structures and union offsets exact, percpu image size/content exact, export records byte-identical, module parameters and modinfo equivalent, initcall slots/target order exact, and semantic `.data`/`.bss` inventories exact after alignment/padding adjudication;
+- memory-ordering review confirmed the critical x86 compositions: RCU sequence publication/completion barriers, callback list publication, expedited funnel locking and mutex ordering, wake/complete release-acquire pairings, atomics with nonlinearizable fetch-or-plus-one gap-filling semantics, preempt-count composition, and percpu access ordering;
+- two audit-driven static fidelity defects were fixed before integration: `rcu_rdp_is_offloaded()` now preserves the upstream `IS_ENABLED(CONFIG_RCU_NOCB_CPU)` conjunct, and `rcu_watching_snap_recheck()` preserves independent volatile `jiffies` samples.
+
+### Runtime-driven expedited-work lifetime repair
+
+The first quick SMP2 boot of the otherwise final kernel crashed deterministically in PID 16 `rcu_exp_gp_kthr` after 77 KUnit suites / 603 passes. The crash was not an upstream algorithmic divergence: LLVM reused the stack bytes of the queued `struct rcu_exp_work` for the later wait-queue entry in `synchronize_rcu_expedited()`, so `kthread_worker_fn` dereferenced a corrupted work-item function pointer and jumped into `.data`.
+
+`tree_exp.rs` now preserves the upstream C function-scope storage lifetime explicitly with a semantically inert volatile completion-time read of `rew.rew_s` after the wait and `exp_mutex` unlock. The repaired disassembly has disjoint storage for `rew` and the wait-queue entry plus the final post-unlock volatile load. Sequence reasoning excludes the theoretical early-completion lifetime escape: in the queued path only the queued worker can drive the just-started expedited GP to the completed sequence state. Full before/after evidence is in `runtime/RUNTIME_CRASH_ROOT_CAUSE.md`.
+
+This diagnosis also resolves the deterministic crash independently observed by the concurrent scheduler wave; the post-repair quick and soak runs below therefore provide combined runtime exercise for the already-integrated genuine scheduler policy port as well.
+
+### Integrated build and runtime validation
+
+- final full-kernel build `BUILD_RC=0`; `tree_rust.o` sha256 `267fc2b66dd48130a547ac0bc4616112b4ec25e8bf6e66e9ae062407614e9e50`, `vmlinux` sha256 `803f3f3d95e6ee96e8e8ff2863016153b2d5aecc7fb5e8c20e1d795695eb60ab`, `bzImage` sha256 `4ad7e2eba82f72f32342cb412c3bd483cd55578979bba21fa1a780df53f63d7f`;
+- quick SMP2 stress boot PASS: 88 KUnit top-level suites, 651 pass / 0 fail / 7 skip / 658 total, 10 unique stress passes, zero failures, zero audited kernel anomalies, zero RCU stalls, clean shutdown;
+- mandatory unshortened 240-second SMP2 soak PASS with the same 88/651/0/7/658 population, zero audited kernel anomalies, zero RCU stalls, clean shutdown;
+- final mixedsoak machine line: `duration_s=240 mmap_ops=6851670 file_ops=792250 syscall_ops=3839424 sched_ops=1939906315 forks=57321 pipes=2866 elapsed_ms=240006` — approximately 6.85 million mmap-oriented operations and 57 thousand forks on two CPUs with zero failures.
+
+The final incremental build reused the already-built unowned wave22 `build_policy_rust.o` artifact because regenerated shared bindings currently expose a sched-class pointer-mutability incompatibility in that concurrent source. No wave22 source/object content was modified by this lane; `tree_rust.o` was itself recompiled from the final repaired source. This external clean-build issue remains owned by the scheduler/bindings lane and is disclosed in `full-build-adjudication.txt`.
+
+### Scope limits
+
+Evidence is scoped to the fixed x86-64 migration configuration (`CONFIG_TREE_RCU=y`, non-preemptible tree RCU configuration, `CONFIG_NR_CPUS=2`, one-level/one-node geometry, no NOCB, no lazy RCU, no boost, no NO_HZ_FULL, no DEBUG_OBJECTS, no PROVE_RCU, no BUG). Not claimed: generic large-NR_CPUS or multi-level RCU-node geometry performance/correctness, CPU-hotplug transition testing beyond the configuration's boot-time topology, CONFIG variant coverage, expedited-stall pretty-print completeness, performance parity, or formal race freedom. Expedited-stall diagnostics remain functionally complete but less detailed in nonsemantic formatting.
+
+Full compact evidence is in `evidence/source-reupgrade-wave23a-20270101/`.

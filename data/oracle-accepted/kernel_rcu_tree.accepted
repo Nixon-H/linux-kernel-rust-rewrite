@@ -1,0 +1,21 @@
+# kernel/rcu/tree.c genuine-port accepted oracle-interface divergences.
+# These are compiler-representation local symbols only; the semantic bytes,
+# initcall records, and exported/undefined interface were verified against
+# oracle-tree.o in evidence/source-reupgrade-wave23a-20270101/.
+__func__.0	compiler-local __func__ string noise: content "rcu_fwd_progress_check" is present NUL-terminated in the Rust object's mergeable string rodata; oracle merely assigns a named local in .rodata
+__func__.1	compiler-local __func__ string noise: content "sync_rcu_do_polled_gp" is embedded byte-exactly in the Rust diagnostic format string (constant-folded %s argument); printed output identical
+__func__.9	compiler-local __func__ string noise: content "sanitize_kthread_prio" is embedded byte-exactly in the Rust diagnostic format string (constant-folded %s argument); printed output identical
+__func__.12	compiler-local __func__ string noise: content "rcu_watching_snap_recheck" is present NUL-terminated in the Rust object's mergeable string rodata; oracle merely assigns a named local in .rodata
+__key.2	lockdep-key local-symbol noise: CONFIG_LOCKDEP is off, upstream lock_class_key is zero-sized; Rust's crate-local zero-sized keys are representation-only and unobservable
+__key.3	lockdep-key local-symbol noise: CONFIG_LOCKDEP is off, upstream lock_class_key is zero-sized; Rust's crate-local zero-sized keys are representation-only and unobservable
+__key.5	lockdep-key local-symbol noise: CONFIG_LOCKDEP is off, upstream lock_class_key is zero-sized; Rust's crate-local zero-sized keys are representation-only and unobservable
+__key.6	lockdep-key local-symbol noise: CONFIG_LOCKDEP is off, upstream lock_class_key is zero-sized; Rust's crate-local zero-sized keys are representation-only and unobservable
+__key.7	lockdep-key local-symbol noise: CONFIG_LOCKDEP is off, upstream lock_class_key is zero-sized; Rust's crate-local zero-sized keys are representation-only and unobservable
+__key.8	lockdep-key local-symbol noise: CONFIG_LOCKDEP is off, upstream lock_class_key is zero-sized; Rust's crate-local zero-sized keys are representation-only and unobservable
+__key.13	lockdep-key local-symbol noise: CONFIG_LOCKDEP is off, upstream lock_class_key is zero-sized; Rust's crate-local zero-sized keys are representation-only and unobservable
+__initcall__kmod_tree__727_4691_rcu_spawn_gp_kthreadearly	compiler-generated initcall record label noise: Rust emits the same .initcallearly.init PC32 record to rcu_spawn_gp_kthread in the same first slot; only the local label name is absent
+__initcall__kmod_tree__732_50_init_rcu_stall_sysctl4	compiler-generated initcall record label noise: Rust emits the same .initcall4.init PC32 record to init_rcu_stall_sysctl; only the local label name is absent
+__initcall__kmod_tree__746_159_check_cpu_stall_initearly	compiler-generated initcall record label noise: Rust emits the same .initcallearly.init PC32 record to check_cpu_stall_init in the same second slot; only the local label name is absent
+__initcall__kmod_tree__843_1135_rcu_sysrq_initearly	compiler-generated initcall record label noise: Rust emits the same .initcallearly.init PC32 record to rcu_sysrq_init in the same third slot; only the local label name is absent
+gp_state_names	compiler-local pointer-table label noise: Rust emits the equivalent nine-entry .rodata pointer table with relocations to the same nine RCU_GP_* strings in the same order; only the oracle's local label is absent
+state_char.17	compiler-local string label noise: exact bytes "RSDTtXZPI\0" are present in the Rust object's mergeable string rodata and indexed identically; only the oracle's local label is absent

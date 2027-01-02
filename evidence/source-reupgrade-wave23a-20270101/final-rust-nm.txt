@@ -1,0 +1,403 @@
+0000000000000101 000000000000005d t adjust_jiffies_till_sched_qs
+                 U alloc_workqueue_noprof
+                 U atomic_notifier_chain_register
+0000000000000000 0000000000000008 d blimit
+000000000000015e 0000000000000202 T call_rcu
+0000000000000360 0000000000000009 t call_rcu_hurry
+0000000000000369 0000000000000037 t check_cb_ovld_locked
+0000000000000000 000000000000001c t check_cpu_stall_init
+                 U complete
+00000000000003a0 000000000000001d t cond_resched_tasks_rcu_qs
+00000000000003bd 0000000000000029 T cond_synchronize_rcu
+00000000000003e6 0000000000000029 T cond_synchronize_rcu_expedited
+000000000000040f 0000000000000022 T cond_synchronize_rcu_expedited_full
+0000000000000431 0000000000000022 T cond_synchronize_rcu_full
+                 U const_current_task
+                 U __const_udelay
+                 U context_tracking
+                 U cpu_number
+                 U __cpu_online_mask
+                 U __cpu_possible_mask
+000000000000000c 0000000000000004 b cpu_stall.16
+0000000000000010 0000000000000001 b csd_lock_suppress_rcu_stall
+0000000000000014 0000000000000004 b do_rcu_barrier
+0000000000000000 0000000000000020 r do_rcu_barrier_ops
+                 U dump_cpu_task
+0000000000000018 0000000000000001 b dump_tree
+0000000000000453 0000000000000005 T exit_rcu
+0000000000000458 00000000000001b2 t exp_funnel_lock
+00000000000000f0 r __export_symbol_call_rcu
+0000000000000180 r __export_symbol_cond_synchronize_rcu
+0000000000000230 r __export_symbol_cond_synchronize_rcu_expedited
+0000000000000240 r __export_symbol_cond_synchronize_rcu_expedited_full
+0000000000000190 r __export_symbol_cond_synchronize_rcu_full
+0000000000000110 r __export_symbol_get_completed_synchronize_rcu_full
+0000000000000120 r __export_symbol_get_state_synchronize_rcu
+0000000000000130 r __export_symbol_get_state_synchronize_rcu_full
+0000000000000160 r __export_symbol_poll_state_synchronize_rcu
+0000000000000170 r __export_symbol_poll_state_synchronize_rcu_full
+0000000000000260 r __export_symbol_rcu_all_qs
+00000000000001a0 r __export_symbol_rcu_barrier
+00000000000001d0 r __export_symbol_rcu_check_boost_fail
+0000000000000050 r __export_symbol_rcu_exp_batches_completed
+00000000000001b0 r __export_symbol_rcu_exp_jiffies_till_stall_check
+00000000000000e0 r __export_symbol_rcu_force_quiescent_state
+00000000000001f0 r __export_symbol_rcu_fwd_progress_check
+0000000000000020 r __export_symbol_rcu_get_gp_kthreads_prio
+0000000000000040 r __export_symbol_rcu_get_gp_seq
+0000000000000000 r __export_symbol_rcu_get_gpwrap_count
+00000000000000d0 r __export_symbol_rcu_gp_set_torture_wait
+00000000000000b0 r __export_symbol_rcu_gp_slow_register
+00000000000000c0 r __export_symbol_rcu_gp_slow_unregister
+0000000000000090 r __export_symbol_rcu_is_watching
+00000000000001c0 r __export_symbol_rcu_jiffies_till_stall_check
+0000000000000030 r __export_symbol_rcu_momentary_eqs
+0000000000000270 r __export_symbol_rcu_note_context_switch
+0000000000000250 r __export_symbol_rcu_read_unlock_strict
+0000000000000010 r __export_symbol_rcu_scheduler_active
+00000000000000a0 r __export_symbol_rcu_set_gpwrap_lag
+0000000000000080 r __export_symbol_rcutorture_format_gp_seqs
+0000000000000070 r __export_symbol_rcutorture_gather_gp_seqs
+0000000000000060 r __export_symbol_rcutorture_get_gp_data
+00000000000001e0 r __export_symbol_show_rcu_gp_kthreads
+0000000000000140 r __export_symbol_start_poll_synchronize_rcu
+0000000000000210 r __export_symbol_start_poll_synchronize_rcu_expedited
+0000000000000220 r __export_symbol_start_poll_synchronize_rcu_expedited_full
+0000000000000150 r __export_symbol_start_poll_synchronize_rcu_full
+0000000000000100 r __export_symbol_synchronize_rcu
+0000000000000200 r __export_symbol_synchronize_rcu_expedited
+                 U finish_swait
+                 U finish_wait
+0000000000000040 0000000000000020 r first_fqs_jiffies_ops
+000000000000060a 000000000000022a t force_qs_rnp
+0000000000000834 0000000000000011 T get_completed_synchronize_rcu_full
+0000000000000845 0000000000000022 T get_state_synchronize_rcu
+0000000000000867 000000000000003e T get_state_synchronize_rcu_full
+000000000000001c 0000000000000004 b gp_cleanup_delay
+0000000000000020 0000000000000004 b gp_init_delay
+0000000000000024 0000000000000004 b gp_preinit_delay
+                 U idle_cpu
+0000000000000028 0000000000000001 b initialized.11
+000000000000001c 0000000000000007 t init_rcu_stall_sysctl
+                 U __init_swait_queue_head
+                 U init_wait_entry
+                 U __init_waitqueue_head
+00000000000008a5 0000000000000089 t invoke_rcu_core
+                 U irq_work_queue_on
+                 U jiffies
+0000000000000008 0000000000000008 d jiffies_till_first_fqs
+0000000000000010 0000000000000008 d jiffies_till_next_fqs
+0000000000000018 0000000000000008 d jiffies_till_sched_qs
+0000000000000030 0000000000000008 b jiffies_to_sched_qs
+                 U kernel_cpustat
+                 U kmem_dump_obj
+                 U kstat
+                 U kstrtobool
+                 U kstrtoull
+                 U kthread_affine_preferred
+                 U kthread_create_on_node
+                 U kthread_create_worker_on_node
+                 U kthread_flush_work
+0000000000000038 0000000000000004 b kthread_prio
+                 U kthread_queue_work
+                 U __local_bh_enable_ip
+                 U local_clock
+                 U __msecs_to_jiffies
+                 U mutex_init_generic
+                 U mutex_lock
+                 U mutex_trylock
+                 U mutex_unlock
+                 U nbcon_cpu_emergency_enter
+                 U nbcon_cpu_emergency_exit
+0000000000000020 0000000000000020 r next_fqs_jiffies_ops
+000000000000003c 0000000000000004 b nohz_full_patience_delay
+0000000000000000 0000000000000101 t __note_gp_changes
+000000000000092e 0000000000000071 t note_gp_changes
+                 U nr_context_switches
+                 U nr_context_switches_cpu
+                 U nr_cpu_ids
+                 U __num_online_cpus
+0000000000000020 0000000000000004 D num_rcu_lvl
+                 U open_softirq
+                 U panic
+                 U panic_notifier_list
+000000000000099f 0000000000000031 t panic_on_rcu_stall.isra.0
+0000000000000230 r __param_blimit
+0000000000000028 r __param_csd_lock_suppress_rcu_stall
+0000000000000050 r __param_do_rcu_barrier
+0000000000000398 r __param_dump_tree
+00000000000009d0 0000000000000018 t param_get_do_rcu_barrier
+                 U param_get_ulong
+0000000000000280 r __param_gp_cleanup_delay
+00000000000002a8 r __param_gp_init_delay
+00000000000002d0 r __param_gp_preinit_delay
+00000000000000f0 r __param_jiffies_till_first_fqs
+00000000000000c8 r __param_jiffies_till_next_fqs
+0000000000000140 r __param_jiffies_till_sched_qs
+0000000000000118 r __param_jiffies_to_sched_qs
+00000000000002f8 r __param_kthread_prio
+0000000000000258 r __param_nohz_full_patience_delay
+                 U param_ops_bool
+                 U param_ops_int
+                 U param_ops_long
+                 U param_ops_ulong
+0000000000000208 r __param_qhimark
+00000000000001e0 r __param_qlowmark
+00000000000001b8 r __param_qovld
+0000000000000190 r __param_rcu_divisor
+0000000000000348 r __param_rcu_fanout_exact
+0000000000000320 r __param_rcu_fanout_leaf
+00000000000000a0 r __param_rcu_kick_kthreads
+0000000000000078 r __param_rcu_normal_wake_from_gp
+0000000000000168 r __param_rcu_resched_ns
+00000000000009e8 00000000000000df t param_set_do_rcu_barrier
+0000000000000ac7 0000000000000048 t param_set_first_fqs_jiffies
+0000000000000b0f 0000000000000050 t param_set_next_fqs_jiffies
+00000000000001b8 r __param_str_blimit
+0000000000000072 r __param_str_csd_lock_suppress_rcu_stall
+0000000000000096 r __param_str_do_rcu_barrier
+000000000000028a r __param_str_dump_tree
+00000000000001e8 r __param_str_gp_cleanup_delay
+0000000000000201 r __param_str_gp_init_delay
+0000000000000217 r __param_str_gp_preinit_delay
+0000000000000105 r __param_str_jiffies_till_first_fqs
+00000000000000e7 r __param_str_jiffies_till_next_fqs
+0000000000000140 r __param_str_jiffies_till_sched_qs
+0000000000000124 r __param_str_jiffies_to_sched_qs
+0000000000000230 r __param_str_kthread_prio
+00000000000001c7 r __param_str_nohz_full_patience_delay
+00000000000001a8 r __param_str_qhimark
+0000000000000197 r __param_str_qlowmark
+0000000000000189 r __param_str_qovld
+0000000000000175 r __param_str_rcu_divisor
+000000000000025d r __param_str_rcu_fanout_exact
+0000000000000245 r __param_str_rcu_fanout_leaf
+00000000000000cd r __param_str_rcu_kick_kthreads
+00000000000000ad r __param_str_rcu_normal_wake_from_gp
+000000000000015e r __param_str_rcu_resched_ns
+0000000000000060 r __param_str_sysrq_rcu
+0000000000000276 r __param_str_use_softirq
+0000000000000000 r __param_sysrq_rcu
+0000000000000370 r __param_use_softirq
+                 U __per_cpu_offset
+0000000000000b5f 000000000000002b T poll_state_synchronize_rcu
+0000000000000b8a 000000000000001c T poll_state_synchronize_rcu_full
+0000000000000ba6 000000000000004f t poll_state_synchronize_rcu_full_unordered
+                 U __preempt_count
+                 U preempt_schedule_notrace_thunk
+                 U preempt_schedule_thunk
+                 U prepare_to_swait_event
+                 U prepare_to_wait_event
+0000000000000bf5 000000000000032d t print_cpu_stall_info
+                 U _printk
+                 U __printk_deferred_enter
+                 U __printk_deferred_exit
+0000000000000028 0000000000000008 d qhimark
+0000000000000030 0000000000000008 d qlowmark
+0000000000000038 0000000000000008 d qovld
+0000000000000040 0000000000000008 d qovld_calc
+                 U queued_spin_lock_slowpath
+                 U queue_work_on
+                 U raise_softirq
+                 U _raw_spin_lock
+                 U _raw_spin_lock_irq
+                 U _raw_spin_lock_irqsave
+                 U _raw_spin_trylock
+                 U _raw_spin_unlock
+                 U _raw_spin_unlock_irq
+                 U _raw_spin_unlock_irqrestore
+0000000000000f22 0000000000000089 t rcu_accelerate_cbs
+0000000000000fab 00000000000000a4 t rcu_accelerate_cbs_unlocked
+000000000000104f 0000000000000042 t rcu_advance_cbs
+0000000000001091 00000000000000b3 T rcu_all_qs
+0000000000001144 0000000000000247 T rcu_barrier
+000000000000138b 0000000000000029 t rcu_barrier_callback
+00000000000013b4 0000000000000070 t rcu_barrier_entrain
+0000000000001424 0000000000000038 t rcu_barrier_handler
+0000000000000040 0000000000000008 b rcu_barrier_last_throttle
+                 U rcu_cblist_dequeue
+000000000000145c 00000000000001f6 T rcu_check_boost_fail
+0000000000000000 00000000000000f7 t rcu_check_gp_kthread_expired_fqs_timer
+00000000000000f7 000000000000017d t rcu_check_gp_kthread_starvation
+0000000000001652 0000000000000059 t rcu_cleanup_dead_rnp
+00000000000016ab 000000000000045e t rcu_core
+0000000000001b09 0000000000000009 t rcu_core_si
+0000000000001b12 0000000000000016 T rcu_cpu_beenfullyonline
+0000000000001b28 00000000000000a8 t rcu_cpu_kthread
+0000000000001bd0 000000000000001a t rcu_cpu_kthread_park
+0000000000001bea 000000000000001e t rcu_cpu_kthread_setup
+0000000000001c08 0000000000000014 t rcu_cpu_kthread_should_run
+0000000000001c1c 0000000000000025 T rcu_cpu_online
+                 U rcu_cpu_stall_cputime
+                 U rcu_cpu_stall_ftrace_dump
+0000000000001c41 000000000000001a T rcu_cpu_stall_reset
+                 U rcu_cpu_stall_suppress
+                 U rcu_cpu_stall_suppress_at_boot
+                 U rcu_cpu_stall_timeout
+0000000000000048 0000000000000060 d rcu_cpu_thread_spec
+0000000000000000 0000000000000230 d rcu_data
+00000000000000a8 0000000000000004 d rcu_divisor
+0000000000000274 0000000000000171 t rcu_dump_cpu_stacks
+                 U rcu_early_boot_tests
+0000000000001c5b 000000000000000c T rcu_exp_batches_completed
+                 U rcu_exp_cpu_stall_timeout
+0000000000000048 0000000000000008 B rcu_exp_gp_kworker
+0000000000001c67 00000000000000f1 t rcu_exp_handler
+0000000000001d58 000000000000006f T rcu_exp_jiffies_till_stall_check
+0000000000000050 0000000000000008 b rcu_exp_stall_cpumask
+0000000000001dc7 00000000000003ee t rcu_exp_wait_wake
+0000000000000058 0000000000000001 b rcu_fanout_exact
+00000000000000ac 0000000000000004 d rcu_fanout_leaf
+00000000000021b5 00000000000000e6 T rcu_force_quiescent_state
+00000000000003e5 0000000000000162 T rcu_fwd_progress_check
+000000000000229b 000000000000000b T rcu_get_gp_kthreads_prio
+00000000000022a6 000000000000000c T rcu_get_gp_seq
+00000000000022b2 0000000000000016 T rcu_get_gpwrap_count
+00000000000022c8 0000000000000023 t rcu_get_n_cbs_cpu
+00000000000022eb 00000000000003d6 t rcu_gp_cleanup
+00000000000026c1 0000000000000327 t rcu_gp_fqs_loop
+00000000000029e8 000000000000041d t rcu_gp_init
+                 U rcu_gp_is_expedited
+                 U rcu_gp_is_normal
+0000000000002e05 00000000000000e4 t rcu_gp_kthread
+0000000000002ee9 000000000000006e t rcu_gp_kthread_wake
+0000000000002fca 0000000000000043 t rcu_gpnum_ovf
+0000000000002f57 0000000000000005 T rcu_gp_set_torture_wait
+0000000000002f5c 0000000000000052 t rcu_gp_slow
+0000000000002fae 000000000000000c T rcu_gp_slow_register
+0000000000000060 0000000000000008 b rcu_gp_slow_suppress
+0000000000002fba 0000000000000010 T rcu_gp_slow_unregister
+0000000000000068 0000000000000008 B rcu_gp_wq
+0000000000000023 0000000000000748 T rcu_init
+000000000000300d 000000000000012e T rcu_init_geometry
+                 U rcu_inkernel_boot_has_ended
+000000000000313b 000000000000003c t rcu_is_cpu_rrupt_from_idle
+0000000000003177 0000000000000039 T rcu_is_watching
+00000000000031b0 000000000000003d t rcu_iw_handler
+00000000000031ed 000000000000002f T rcu_jiffies_till_stall_check
+0000000000000070 0000000000000001 b rcu_kick_kthreads
+000000000000321c 0000000000000038 T rcu_momentary_eqs
+0000000000003254 000000000000001a T rcu_needs_cpu
+00000000000000b0 0000000000000004 d rcu_normal_wake_from_gp
+000000000000326e 0000000000000082 T rcu_note_context_switch
+0000000000000000 0000000000000004 D rcu_num_lvls
+0000000000000004 0000000000000004 D rcu_num_nodes
+00000000000032f0 0000000000000011 t rcu_panic
+00000000000000b8 0000000000000018 d rcu_panic_block
+                 U rcupdate_announce_bootup_oddness
+0000000000003301 000000000000004e t rcu_poll_gp_seq_end
+000000000000334f 00000000000000b9 t rcu_poll_gp_seq_end_unlocked
+0000000000003408 000000000000002e t rcu_poll_gp_seq_start
+0000000000003436 0000000000000077 t rcu_poll_gp_seq_start_unlocked
+00000000000034ad 0000000000000057 T rcu_preempt_deferred_qs
+0000000000003504 000000000000006a t rcu_qs
+000000000000356e 0000000000000045 T rcu_read_unlock_strict
+00000000000035b3 00000000000000b7 t rcu_report_exp_cpu_mult
+000000000000366a 0000000000000036 t rcu_report_exp_rdp
+00000000000036a0 00000000000000a4 t rcu_report_qs_rdp
+0000000000003744 00000000000000c4 t rcu_report_qs_rnp
+0000000000003808 0000000000000023 T rcu_request_urgent_qs_task
+00000000000000d0 0000000000000008 d rcu_resched_ns
+000000000000382b 000000000000085e T rcu_sched_clock_irq
+0000000000000008 0000000000000004 D rcu_scheduler_active
+000000000000000c 0000000000000004 d rcu_scheduler_fully_active
+0000000000004089 000000000000005d T rcu_scheduler_starting
+                 U rcu_segcblist_accelerate
+                 U rcu_segcblist_add_len
+                 U rcu_segcblist_advance
+                 U rcu_segcblist_disable
+                 U rcu_segcblist_enqueue
+                 U rcu_segcblist_entrain
+                 U rcu_segcblist_extract_done_cbs
+                 U rcu_segcblist_first_pend_cb
+                 U rcu_segcblist_get_seglen
+                 U rcu_segcblist_init
+                 U rcu_segcblist_insert_done_cbs
+                 U rcu_segcblist_merge
+                 U rcu_segcblist_nextgp
+                 U rcu_segcblist_n_segment_cbs
+                 U rcu_segcblist_pend_cbs
+                 U rcu_segcblist_ready_cbs
+00000000000040e6 000000000000001a t rcu_seq_end
+0000000000004100 0000000000000025 T rcu_set_gpwrap_lag
+0000000000004125 0000000000000031 T rcu_softirq_qs
+000000000000076b 000000000000018c t rcu_spawn_gp_kthread
+0000000000004156 0000000000000148 t rcu_spawn_rnp_kthreads
+0000000000000078 0000000000000008 b rcu_sr_normal_count
+000000000000429e 00000000000000a6 t rcu_sr_normal_gp_cleanup_work
+0000000000000080 0000000000000004 b rcu_sr_normal_latched
+0000000000000088 0000000000000008 b rcu_stall_cpumask
+0000000000004344 0000000000000029 t rcu_stall_is_suppressed
+000000000000436d 00000000000000a3 t rcu_stall_kick_kthreads
+0000000000004410 0000000000000110 t rcu_start_this_gp
+0000000000000100 0000000000000500 d rcu_state
+0000000000004520 000000000000001a T rcu_sysrq_end
+00000000000008f7 0000000000000016 t rcu_sysrq_init
+000000000000453a 0000000000000019 T rcu_sysrq_start
+                 U rcu_test_sync_prims
+00000000000048dc 0000000000000039 T rcutorture_format_gp_seqs
+0000000000004915 0000000000000034 T rcutorture_gather_gp_seqs
+0000000000004949 0000000000000018 T rcutorture_get_gp_data
+0000000000004961 000000000000000d T rcutree_dead_cpu
+000000000000496e 0000000000000024 T rcutree_dying_cpu
+0000000000004992 00000000000001c3 T rcutree_migrate_callbacks
+0000000000004b55 000000000000004c T rcutree_offline_cpu
+0000000000004ba1 000000000000004c T rcutree_online_cpu
+0000000000004bed 000000000000010c T rcutree_prepare_cpu
+0000000000004cf9 00000000000000c7 T rcutree_report_cpu_dead
+0000000000004dc0 000000000000012f T rcutree_report_cpu_starting
+0000000000004553 00000000000002e6 t rcu_watching_snap_recheck
+0000000000004839 0000000000000042 t rcu_watching_snap_save
+000000000000487b 000000000000002a t rcu_watching_snap_stopped_since
+00000000000048a5 0000000000000037 T rcu_watching_zero_in_eqs
+                 U resched_cpu
+0000000000000004 0000000000000004 b ___rfd_beenhere.18
+0000000000000008 0000000000000004 b ___rfd_beenhere.19
+0000000000000000 0000000000000001 b _RNvNvNtCs7CAA7CO5R7L_6tree_c8tree_abi15init_completion19COMPLETION_WAIT_KEY
+0000000000000001 0000000000000001 b _RNvNvNtCs7CAA7CO5R7L_6tree_c9tree_init25init_waitqueue_head_named8WAIT_KEY
+0000000000000002 0000000000000001 b _RNvNvNtCs7CAA7CO5R7L_6tree_c9tree_init27init_swait_queue_head_named9SWAIT_KEY
+                 U sched_setscheduler_nocheck
+                 U sched_show_task
+                 U schedule
+                 U schedule_timeout
+                 U schedule_timeout_idle
+                 U schedule_timeout_uninterruptible
+0000000000000600 0000000000000008 d seq_gpwrap_lag
+0000000000004eef 000000000000019e T show_rcu_gp_kthreads
+0000000000000547 0000000000000093 t show_rcu_node
+000000000000508d 000000000000011c t show_rcu_state
+                 U show_rcu_tasks_gp_kthreads
+00000000000051a9 000000000000001d t signal_pending.isra.0
+                 U smpboot_register_percpu_thread
+                 U smp_call_function_single
+                 U snprintf
+                 U sprintf
+00000000000051c6 000000000000002a T start_poll_synchronize_rcu
+00000000000051f0 0000000000000071 t start_poll_synchronize_rcu_common
+0000000000005261 00000000000000c6 T start_poll_synchronize_rcu_expedited
+0000000000005327 0000000000000042 T start_poll_synchronize_rcu_expedited_full
+0000000000005369 0000000000000042 T start_poll_synchronize_rcu_full
+00000000000053ab 0000000000000020 t strict_work_handler
+                 U swake_up_one
+00000000000053cb 0000000000000022 t sync_exp_work_done
+000000000000596e 0000000000000085 T synchronize_rcu
+00000000000059f3 00000000000001c2 T synchronize_rcu_expedited
+0000000000005bb5 000000000000012e t synchronize_rcu_normal
+00000000000053ed 00000000000000da t sync_rcu_do_polled_gp
+00000000000054c7 000000000000003a t sync_rcu_exp_done_unlocked
+0000000000005501 00000000000001fd t sync_rcu_exp_select_cpus
+00000000000056fe 0000000000000270 t sync_rcu_exp_select_node_cpus
+0000000000000090 0000000000000008 b sync_wq
+0000000000000010 0000000000000004 d sysctl_max_rcu_stall_to_panic
+0000000000000014 0000000000000004 d sysctl_panic_on_rcu_stall
+0000000000000098 0000000000000001 b sysrq_rcu
+                 U task_curr
+                 U tasks_cblist_init_generic
+0000000000005ce3 0000000000000046 t task_state_to_char
+                 U this_cpu_off
+0000000000000608 0000000000000001 d use_softirq
+                 U wait_for_completion
+0000000000005d29 0000000000000017 t wait_rcu_exp_gp
+                 U __wait_rcu_gp
+                 U __wake_up
+                 U wake_up_process
