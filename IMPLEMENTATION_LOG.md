@@ -10622,3 +10622,7 @@ Enabled CONFIG_CRYPTO and the CBC/ECB/NULL/CTR/CTS/XTS algorithms in both build 
 ## 2027-01-02 — crypto/crypto_null.c converted to genuine Rust (extended CONFIG_CRYPTO_NULL oracle)
 
 Added the hash and scatterwalk crypto headers to the Rust bindings helper, compiled the pristine `crypto/crypto_null.o` oracle under the extended config, and replaced the transcription with a source-level implementation (`kernel-rust/crypto/crypto_null.c.rs`, patch `0455-crypto-crypto-null-genuine-rust.patch`). Warning-free compile; oracle undefined/metadata parity; zero panic/unwrap relocations. Evidence: `evidence/crypto-crypto-null-genuine-20270102/`.
+
+## 2027-01-02 — drivers/tty/vt/ucs.c converted to genuine Rust
+
+Built the pristine `drivers/tty/vt/ucs.o` oracle on demand and replaced the transcription with a source-level implementation (`kernel-rust/drivers/tty/vt/ucs.c.rs`, patch `0458-drivers-tty-vt-ucs-genuine-rust.patch`). Warning-free compile; oracle undefined-symbol and lookup-table parity; zero panic/unwrap relocations. Evidence: `evidence/drivers-tty-vt-ucs-genuine-20270102/`.

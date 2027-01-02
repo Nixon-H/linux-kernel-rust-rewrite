@@ -5950,11 +5950,11 @@
    "integrated_path": "drivers/tty/vt/ucs_rust.rs",
    "kind": "c_source",
    "paradigm": "source-level-rust",
-   "sha256": "07c5c117af6a194a55002a63bb740d179b6c4011408bab1326bf0d597f17dd6c",
+   "sha256": "557a5527f49fc9f52882f720d019ee54b3e25332e9332921908ec00c58d6c8b2",
    "source_path": "drivers/tty/vt/ucs.c",
    "tier": "source-level-genuine",
-   "tier_upgrade_date": "2026-12-28",
-   "verification": "compile_genuine_port CLEAN + oracle_interface_diff MATCH + independent re-verification + integrated-boot KUnit PASS"
+   "tier_upgrade_date": "2027-01-02",
+   "verification": "source-level Rust port; baseline kbuild compile warning-free; oracle undefined symbol parity and matching lookup-table/return behavior; zero panic/unwrap relocations"
   },
   {
    "artifact_path": "kernel-rust/drivers/base/driver.c.rs",
@@ -295774,7 +295774,8 @@
   "0452-fs-binfmt-script-genuine-rust.patch",
   "0453-fs-bad-inode-genuine-rust.patch",
   "0454-crypto-cbc-genuine-rust.patch",
-  "0455-crypto-crypto-null-genuine-rust.patch"
+  "0455-crypto-crypto-null-genuine-rust.patch",
+  "0458-drivers-tty-vt-ucs-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",

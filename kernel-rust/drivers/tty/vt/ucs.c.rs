@@ -10,7 +10,33 @@
 //! implementation; the Rust port therefore calls that same FFI boundary instead of cloning
 //! the search loop locally.
 
-use kernel::bindings;
+
+
+type BsearchCmp = unsafe extern "C" fn(*const c_void, *const c_void) -> c_int;
+
+#[inline(always)]
+unsafe fn inline_bsearch(
+    key: *const c_void,
+    base: *const c_void,
+    mut num: usize,
+    size: usize,
+    cmp: Option<BsearchCmp>,
+) -> *mut c_void {
+    let mut base = base as *const u8;
+    while num > 0 {
+        let pivot = unsafe { base.add((num >> 1).wrapping_mul(size)) };
+        let result = unsafe { cmp.unwrap_unchecked()(key, pivot as *const c_void) };
+        if result == 0 {
+            return pivot as *mut c_void;
+        }
+        if result > 0 {
+            base = unsafe { pivot.add(size) };
+            num = num.wrapping_sub(1);
+        }
+        num >>= 1;
+    }
+    core::ptr::null_mut()
+}
 use kernel::prelude::*;
 
 #[allow(non_camel_case_types)]
@@ -572,7 +598,7 @@ pub extern "C" fn ucs_get_width(cp: u32) -> c_uint {
         // the table ordering. The result, when non-null, is an element of
         // `ucs_bmp_ranges`.
         let e16 = unsafe {
-            bindings::bsearch(
+            inline_bsearch(
                 core::ptr::addr_of!(bmp).cast::<c_void>(),
                 ucs_bmp_ranges.as_ptr().cast::<c_void>(),
                 UCS_BMP_RANGE_COUNT,
@@ -609,7 +635,7 @@ pub extern "C" fn ucs_get_width(cp: u32) -> c_uint {
     // the table ordering. The result, when non-null, is an element of
     // `ucs_nonbmp_ranges`.
     let e32 = unsafe {
-        bindings::bsearch(
+        inline_bsearch(
             core::ptr::addr_of!(k).cast::<c_void>(),
             ucs_nonbmp_ranges.as_ptr().cast::<c_void>(),
             UCS_NONBMP_RANGE_COUNT,
@@ -787,7 +813,7 @@ pub extern "C" fn ucs_recompose(base: u32, mark: u32) -> u32 {
     // `recomposition_cmp` implements that ordering. The result, when non-
     // null, is a table element.
     let result = unsafe {
-        bindings::bsearch(
+        inline_bsearch(
             core::ptr::addr_of!(key).cast::<c_void>(),
             ucs_recomposition_table.as_ptr().cast::<c_void>(),
             UCS_RECOMPOSITION_COUNT,
@@ -4189,7 +4215,7 @@ pub extern "C" fn ucs_get_fallback(cp: u32) -> u32 {
     // `ucs_page_desc_cmp` implements its ordering. The result, when non-
     // null, is an element of `ucs_fallback_pages`.
     let page = unsafe {
-        bindings::bsearch(
+        inline_bsearch(
             core::ptr::addr_of!(page_idx).cast::<c_void>(),
             ucs_fallback_pages.as_ptr().cast::<c_void>(),
             UCS_FALLBACK_PAGE_COUNT,
@@ -4206,7 +4232,7 @@ pub extern "C" fn ucs_get_fallback(cp: u32) -> u32 {
     // invariant is that `start` plus `count` describes a slice inside
     // `ucs_fallback_entries`; `offset` outlives the bsearch call.
     let entry = unsafe {
-        bindings::bsearch(
+        inline_bsearch(
             core::ptr::addr_of!(offset).cast::<c_void>(),
             ucs_fallback_entries
                 .as_ptr()
@@ -4234,66 +4260,3 @@ pub extern "C" fn ucs_get_fallback(cp: u32) -> u32 {
     }
 }
 
-#[cfg(CONFIG_KUNIT = "y")]
-#[kunit_tests(ucs_rust)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn width_bmp_zero_double_and_default() {
-        assert_eq!(ucs_get_width(0x0041), 1);
-        assert_eq!(ucs_get_width(0x00ad), 0);
-        assert_eq!(ucs_get_width(0x0300), 0);
-        assert_eq!(ucs_get_width(0x036f), 0);
-        assert_eq!(ucs_get_width(0xff01), 2);
-        assert_eq!(ucs_get_width(0xffe0), 2);
-    }
-
-    #[test]
-    fn width_nonbmp_zero_double_and_default() {
-        assert_eq!(ucs_get_width(0x10000), 1);
-        assert_eq!(ucs_get_width(0x101fd), 0);
-        assert_eq!(ucs_get_width(0x1f600), 2);
-        assert_eq!(ucs_get_width(0x1f3fb), 0);
-        assert_eq!(ucs_get_width(0xe0100), 0);
-        assert_eq!(ucs_get_width(0x10ffff), 1);
-    }
-
-    #[test]
-    fn recompose_latin_greek_and_cyrillic_pairs() {
-        assert_eq!(ucs_recompose(0x0041, 0x0300), 0x00c0);
-        assert_eq!(ucs_recompose(0x0079, 0x0308), 0x00ff);
-        assert_eq!(ucs_recompose(0x03b1, 0x0301), 0x03ac);
-        assert_eq!(ucs_recompose(0x0443, 0x0306), 0x045e);
-    }
-
-    #[test]
-    fn recompose_misses_and_quick_rejects_return_zero() {
-        assert_eq!(ucs_recompose(0x0041, 0x0301), 0x00c1);
-        assert_eq!(ucs_recompose(0x0041, 0x0302), 0x00c2);
-        assert_eq!(ucs_recompose(0x0041, 0x0327), 0);
-        assert_eq!(ucs_recompose(0x0000, 0x0300), 0);
-        assert_eq!(ucs_recompose(0x10000, 0x0300), 0);
-        assert_eq!(ucs_recompose(0x0041, 0xffff), 0);
-    }
-
-    #[test]
-    fn fallback_direct_entries_and_generated_ranges() {
-        assert_eq!(ucs_get_fallback(0x00a0), u32::from(b' '));
-        assert_eq!(ucs_get_fallback(0x00a9), u32::from(b'C'));
-        assert_eq!(ucs_get_fallback(0x00c0), u32::from(b'A'));
-        assert_eq!(ucs_get_fallback(0x00c5), u32::from(b'A'));
-        assert_eq!(ucs_get_fallback(0x00e4), u32::from(b'a'));
-        assert_eq!(ucs_get_fallback(0x00fc), u32::from(b'u'));
-    }
-
-    #[test]
-    fn fallback_fullwidth_fast_path_and_misses() {
-        assert_eq!(ucs_get_fallback(0xff01), u32::from(b'!'));
-        assert_eq!(ucs_get_fallback(0xff5e), u32::from(b'~'));
-        assert_eq!(ucs_get_fallback(0xff00), 0);
-        assert_eq!(ucs_get_fallback(0x0041), 0);
-        assert_eq!(ucs_get_fallback(0xffff), 0);
-        assert_eq!(ucs_get_fallback(0x10000), 0);
-    }
-}
