@@ -10658,3 +10658,7 @@ Compiled pristine `net/xfrm/xfrm_hash.o` with CONFIG_XFRM=y and replaced the tra
 ## 2027-01-02 — net/ipv6/exthdrs_offload.c converted to genuine Rust (extended CONFIG_IPV6 oracle)
 
 Compiled pristine `net/ipv6/exthdrs_offload.o` with CONFIG_IPV6=y and replaced the transcription with a source-level port. Warning-free compile; matching symbols, rodata layout, relocations and rollback semantics; zero panic/unwrap relocations. Evidence: `evidence/net-ipv6-exthdrs-offload-genuine-20270102/`.
+
+## 2027-01-02 — net/ipv4/udp_tunnel_stub.c converted to genuine Rust
+
+Replaced the transcription with a source-level Rust definition of the exported UDP tunnel NIC operations pointer, preserving GPL export and addressable metadata. Warning-free compile; exact symbols and relocations. Evidence: `evidence/net-ipv4-udp-tunnel-stub-genuine-20270102/`.
