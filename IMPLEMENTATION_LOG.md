@@ -10514,3 +10514,7 @@ Replaced the object transcription with a source-level implementation (`kernel-ru
 ## 2027-01-02 — net/ethtool/debug.c converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/net/ethtool/debug.c.rs`, patch `0428-net-ethtool-debug-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined parity; zero panic/unwrap relocations. Evidence: `evidence/net-ethtool-debug-genuine-20270102/`.
+
+## 2027-01-02 — net/ethtool/linkstate.c converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation (`kernel-rust/net/ethtool/linkstate.c.rs`, patch `0430-net-ethtool-linkstate-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined parity; zero panic/unwrap relocations. Evidence: `evidence/net-ethtool-linkstate-genuine-20270102/`.
