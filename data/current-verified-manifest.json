@@ -598,12 +598,15 @@
   },
   {
    "artifact_path": "kernel-rust/lib/crypto/mpi/mpi-sub-ui.c.rs",
-   "integrated_path": "lib/crypto/mpi/mpi-sub-ui_rust.rs",
+   "integrated_path": "mpi-sub-ui_rust.rs",
    "kind": "bulk-transcription",
-   "paradigm": "object-level-transcription",
-   "sha256": "deda6c059d75d3c7f7860db72efa433a347ac4672425b9e00d8a00b06084e91e",
+   "paradigm": "source-level-rust",
+   "sha256": "2f2dead4e2742264843ebaf97277a5aad84d644c3eef444818450e2f60b94a86",
    "source_path": "lib/crypto/mpi/mpi-sub-ui.c",
-   "validation_level": "byte-exact-transcription"
+   "validation_level": "byte-exact-transcription",
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02"
   },
   {
    "artifact_path": "kernel-rust/lib/crypto/mpi/mpicoder.c.rs",
@@ -294789,7 +294792,8 @@
   "0362-lib-crypto-mpi-generic_mpih-mul3-genuine-rust.patch",
   "0363-lib-crypto-mpi-generic_mpih-lshift-genuine-rust.patch",
   "0364-lib-crypto-mpi-generic_mpih-rshift-genuine-rust.patch",
-  "0366-lib-crypto-arc4-genuine-rust.patch"
+  "0366-lib-crypto-arc4-genuine-rust.patch",
+  "0365-lib-crypto-mpi-mpi-sub-ui-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
