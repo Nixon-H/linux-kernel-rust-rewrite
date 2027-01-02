@@ -9980,6 +9980,9 @@ Converted another five integrated transcriptions to genuine source-level Rust on
 
 Converted `net/devres.c` (`0285`) and `fs/ramfs/file-mmu.c` (`0286`) to genuine source-level Rust on `capy/genuine-batch-4`.
 
+## 2027-01-02 — lib/bitrev.c converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation (`kernel-rust/lib/bitrev.c.rs`, patch `0297-lib-bitrev-genuine-rust.patch`). Warning-free compile; zero panic/unwrap relocations. Evidence: `evidence/lib-bitrev-genuine-20270102/`.
 ## 2027-01-02 — drivers/clk/spear/clk.c converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/drivers/clk/spear/clk.c.rs`, patch `0296-drivers-clk-spear-clk-genuine-rust.patch`). Warning-free compile; zero panic/unwrap relocations. Evidence: `evidence/drivers-clk-spear-clk-genuine-20270102/`.

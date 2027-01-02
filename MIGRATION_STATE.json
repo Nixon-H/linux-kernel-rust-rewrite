@@ -1,6 +1,6 @@
 {
  "control_branch": "zcode/parallel-lib-batch-20261205",
- "active_branch": "capy/genuine-batch-12",
+ "active_branch": "capy/genuine-batch-13",
  "updated": "2027-01-02",
  "phases": {
   "A_reconstruction": "complete",
@@ -73,10 +73,10 @@
    "evidence": "evidence/secure-seq-genuine-20270102"
   },
   {
-   "unit": "drivers/input/touchscreen.c",
+   "unit": "lib/check_signature.c",
    "state": "genuine-verified",
-   "patch": "0291-drivers-input-touchscreen-genuine-rust.patch",
-   "evidence": "evidence/drivers-input-touchscreen-genuine-20270102"
+   "patch": "0293-lib-check-signature-genuine-rust.patch",
+   "evidence": "evidence/lib-check_signature-genuine-20270102"
   },
   {
    "unit": "net/devres.c",
@@ -133,10 +133,10 @@
    "evidence": "evidence/net-ipv6-ip6_checksum-genuine-20270102"
   },
   {
-   "unit": "drivers/clk/spear/clk.c",
+   "unit": "drivers/input/touchscreen.c",
    "state": "genuine-verified",
-   "patch": "0296-drivers-clk-spear-clk-genuine-rust.patch",
-   "evidence": "evidence/drivers-clk-spear-clk-genuine-20270102"
+   "patch": "0291-drivers-input-touchscreen-genuine-rust.patch",
+   "evidence": "evidence/drivers-input-touchscreen-genuine-20270102"
   },
   {
    "unit": "drivers/tty/tty_mutex.c",
@@ -163,10 +163,10 @@
    "evidence": "evidence/drivers-tty-n_null-genuine-20270102"
   },
   {
-   "unit": "lib/check_signature.c",
+   "unit": "lib/bitrev.c",
    "state": "genuine-verified",
-   "patch": "0293-lib-check-signature-genuine-rust.patch",
-   "evidence": "evidence/lib-check_signature-genuine-20270102"
+   "patch": "0297-lib-bitrev-genuine-rust.patch",
+   "evidence": "evidence/lib-bitrev-genuine-20270102"
   },
   {
    "unit": "drivers/video/display_timing.c",
@@ -179,6 +179,12 @@
    "state": "genuine-verified",
    "patch": "0295-lib-crc-crc4-genuine-rust.patch",
    "evidence": "evidence/lib-crc-crc4-genuine-20270102"
+  },
+  {
+   "unit": "drivers/clk/spear/clk.c",
+   "state": "genuine-verified",
+   "patch": "0296-drivers-clk-spear-clk-genuine-rust.patch",
+   "evidence": "evidence/drivers-clk-spear-clk-genuine-20270102"
   }
  ],
  "batch": "genuine-batch-1"
