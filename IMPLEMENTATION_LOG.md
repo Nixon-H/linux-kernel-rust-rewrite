@@ -10442,3 +10442,7 @@ Replaced the object transcription with a source-level implementation (`kernel-ru
 ## 2027-01-02 — lib/crc/crc-itu-t.c converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/lib/crc/crc-itu-t.c.rs`, patch `0410-lib-crc-crc-itu-t-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined parity; zero panic/unwrap relocations. Evidence: `evidence/lib-crc-crc-itu-t-genuine-20270102/`.
+
+## 2027-01-02 — drivers/usb/gadget/u_f.c converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation (`kernel-rust/drivers/usb/gadget/u_f.c.rs`, patch `0411-drivers-usb-gadget-u_f-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined parity; zero panic/unwrap relocations. Evidence: `evidence/drivers-usb-gadget-u_f-genuine-20270102/`.

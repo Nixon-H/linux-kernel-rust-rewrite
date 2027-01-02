@@ -293498,6 +293498,20 @@
    "tier": "source-level-genuine",
    "tier_upgrade_date": "2027-01-02",
    "paradigm": "source-level-rust"
+  },
+  {
+   "artifact_path": "kernel-rust/drivers/usb/gadget/u_f.c.rs",
+   "integrated_path": "drivers/usb/gadget/u_f_rust.rs",
+   "kind": "bulk-transcription",
+   "reference_obj": "drivers/usb/gadget/u_f.o",
+   "reference_obj_sha256": "89ed5f034a4173884223c660089924c5ff466fc3ee7e181d75eabdbbd662abd3",
+   "sha256": "93dde606246ef465d0f5bd638160afb785219e356fbd064524d353e27e725194",
+   "source_path": "drivers/usb/gadget/u_f.c",
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations",
+   "wave": "c-drivers-usb",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02",
+   "paradigm": "source-level-rust"
   }
  ],
  "control_files": {
@@ -295218,7 +295232,8 @@
   "0407-lib-win_minmax-genuine-rust.patch",
   "0408-lib-memweight-genuine-rust.patch",
   "0409-lib-crc-crc-ccitt-genuine-rust.patch",
-  "0410-lib-crc-crc-itu-t-genuine-rust.patch"
+  "0410-lib-crc-crc-itu-t-genuine-rust.patch",
+  "0411-drivers-usb-gadget-u_f-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
