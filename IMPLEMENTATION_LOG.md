@@ -9890,3 +9890,7 @@ Replaced the object transcription with a source-level `driver_init()` implementa
 ## 2027-01-02 — drivers/base/firmware.c transcription converted to genuine Rust
 
 Replaced the object transcription with source-level `firmware_init()` and exported `firmware_kobj` (`kernel-rust/drivers/base/firmware.c.rs`, patch `0268-firmware-genuine-rust.patch`). Warning-free compile; symbols, GPL export and undefined set match the C oracle; zero panic references. Evidence: `evidence/firmware-genuine-20270102/`.
+
+## 2027-01-02 — net/core/netevent.c transcription converted to genuine Rust
+
+Replaced the object transcription with source-level notifier wrappers (`kernel-rust/net/core/netevent.c.rs`, patch `0269-netevent-genuine-rust.patch`, `net/netevent.h` added to bindings). Warning-free compile; exports/undefined set/export metadata match the C oracle; zero panic references. Evidence: `evidence/netevent-genuine-20270102/`.
