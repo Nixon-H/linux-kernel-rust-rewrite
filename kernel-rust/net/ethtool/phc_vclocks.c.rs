@@ -1,83 +1,212 @@
-// SPDX-License-Identifier: GPL-2.0
+// SPDX-License-Identifier: GPL-2.0-only
+//! Source-level Rust implementation of net/ethtool/phc_vclocks.c.
+
 #![allow(missing_docs)]
-//! fs/net/ethtool/phc_vclocks.c — byte-exact object-level Rust transcription.
-//!
-//! Executable and allocated data payloads are emitted sequentially at their
-//! pristine byte positions; symbol metadata and relocation records are
-//! re-applied explicitly. No fixed-position layout is used, and all
-//! alignment bytes are part of the pristine sequential payload.
+#![allow(unsafe_op_in_unsafe_fn)]
+#![allow(dead_code)]
+#![allow(non_upper_case_globals)]
 
-core::arch::global_asm!(
-    ".pushsection .text,\"ax\",@progbits",
-    ".p2align 4",
-    ".type phc_vclocks_reply_size,@function",
-    "phc_vclocks_reply_size:",
-    ".size phc_vclocks_reply_size,0x15",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x8b,0x56,0x08,0x31,0xc0,0x85,0xd2,0x7e,0x07,0x8d,0x04,0x95",
-    ".byte 0x0c,0x00,0x00,0x00,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
-    ".type phc_vclocks_cleanup_data,@function",
-    "phc_vclocks_cleanup_data:",
-    ".size phc_vclocks_cleanup_data,0xd",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x8b,0x7f,0x10,0xe9,0x00,0x00,0x00,0x00,0x0f,0x1f,0x00",
-    ".type phc_vclocks_prepare_data,@function",
-    "phc_vclocks_prepare_data:",
-    ".size phc_vclocks_prepare_data,0x3a",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x54,0x55,0x53,0x4c,0x8b,0x26,0x48,0x89,0xf3,0x4c,0x89",
-    ".byte 0xe7,0xe8,0x00,0x00,0x00,0x00,0x89,0xc5,0x85,0xc0,0x78,0x17,0x4c,0x89,0xe7,0x48",
-    ".byte 0x8d,0x73,0x10,0xe8,0x00,0x00,0x00,0x00,0x4c,0x89,0xe7,0x89,0x43,0x08,0xe8,0x00",
-    ".byte 0x00,0x00,0x00,0x89,0xe8,0x5b,0x5d,0x41,0x5c,0xc3,0x66,0x0f,0x1f,0x44,0x00,0x00",
-    ".type phc_vclocks_fill_reply,@function",
-    "phc_vclocks_fill_reply:",
-    ".size phc_vclocks_fill_reply,0x61",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x8b,0x42,0x08,0x85,0xc0,0x7e,0x53,0x53,0xbe,0x02,0x00,0x00",
-    ".byte 0x00,0x48,0x89,0xd3,0xba,0x04,0x00,0x00,0x00,0x48,0x83,0xec,0x10,0x48,0x8d,0x4c",
-    ".byte 0x24,0x0c,0x48,0x89,0x3c,0x24,0x89,0x44,0x24,0x0c,0xe8,0x00,0x00,0x00,0x00,0x48",
-    ".byte 0x8b,0x3c,0x24,0x85,0xc0,0x74,0x07,0xb8,0xa6,0xff,0xff,0xff,0xeb,0x1a,0x8b,0x53",
-    ".byte 0x08,0x48,0x8b,0x4b,0x10,0xbe,0x03,0x00,0x00,0x00,0xc1,0xe2,0x02,0xe8,0x00,0x00",
-    ".byte 0x00,0x00,0x85,0xc0,0x75,0xe1,0x31,0xc0,0x48,0x83,0xc4,0x10,0x5b,0xc3,0x31,0xc0",
-    ".byte 0xc3",
-    ".reloc 0x42,R_X86_64_PLT32,ethnl_ops_begin-0x4",
-    ".reloc 0x54,R_X86_64_PLT32,ethtool_get_phc_vclocks-0x4",
-    ".reloc 0x5f,R_X86_64_PLT32,ethnl_ops_complete-0x4",
-    ".reloc 0x9b,R_X86_64_PLT32,nla_put-0x4",
-    ".reloc 0xbe,R_X86_64_PLT32,nla_put-0x4",
-    ".reloc 0x29,R_X86_64_PLT32,kfree-0x4",
-    ".popsection",
-);
+use core::ffi::{c_int, c_uint, c_void};
 
-core::arch::global_asm!(
-    ".pushsection .data,\"wa\",@progbits",
-    ".popsection",
-);
+const EMSGSIZE: c_int = -90;
+const NLA_NESTED: u8 = 8;
 
-core::arch::global_asm!(
-    ".pushsection .bss,\"wa\",@nobits",
-    ".popsection",
-);
+#[repr(transparent)]
+#[derive(Clone, Copy)]
+pub struct Ptr(*const c_void);
+unsafe impl Sync for Ptr {}
 
-core::arch::global_asm!(
-    ".pushsection .rodata,\"a\",@progbits",
-    ".p2align 5",
-    ".globl ethnl_phc_vclocks_request_ops",
-    ".type ethnl_phc_vclocks_request_ops,@object",
-    "ethnl_phc_vclocks_request_ops:",
-    ".size ethnl_phc_vclocks_request_ops,0x48",
-    ".byte 0x21,0x22,0x01,0x00,0x10,0x00,0x00,0x00,0x18,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".globl ethnl_phc_vclocks_get_policy",
-    ".type ethnl_phc_vclocks_get_policy,@object",
-    "ethnl_phc_vclocks_get_policy:",
-    ".size ethnl_phc_vclocks_get_policy,0x20",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".byte 0x08,0x00,0x03,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".reloc 0x18,R_X86_64_64,.text+0x30",
-    ".reloc 0x20,R_X86_64_64,.text+0x0",
-    ".reloc 0x28,R_X86_64_64,.text+0x70",
-    ".reloc 0x30,R_X86_64_64,.text+0x20",
-    ".reloc 0x78,R_X86_64_64,ethnl_header_policy+0x0",
-    ".popsection",
-);
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct NlaPolicy {
+    pub type_: u8,
+    pub validation_type: u8,
+    pub len: u16,
+    pub nested_policy: Ptr,
+}
+
+impl NlaPolicy {
+    const fn empty() -> Self {
+        Self {
+            type_: 0,
+            validation_type: 0,
+            len: 0,
+            nested_policy: Ptr(core::ptr::null()),
+        }
+    }
+    const fn nested(policy: *const c_void, len: u16) -> Self {
+        Self {
+            type_: NLA_NESTED,
+            validation_type: 0,
+            len,
+            nested_policy: Ptr(policy),
+        }
+    }
+}
+
+#[repr(C)]
+pub struct EthnLReqInfo {
+    pub dev: *mut c_void,
+    pub flags: u32,
+    pub phy_index: u32,
+}
+
+#[repr(C)]
+pub struct EthnLReplyData {
+    pub dev: *mut c_void,
+}
+
+#[repr(C)]
+pub struct PhcVclocksReplyData {
+    pub base: EthnLReplyData,
+    pub num: c_int,
+    pub index: *mut c_int,
+}
+
+#[repr(C)]
+pub struct EthnLRequestOps {
+    pub request_cmd: u8,
+    pub reply_cmd: u8,
+    pub hdr_attr: u16,
+    pub req_info_size: c_uint,
+    pub reply_data_size: c_uint,
+    pub allow_nodev_do: bool,
+    pub set_ntf_cmd: u8,
+    pub parse_request: Option<
+        unsafe extern "C" fn(
+            *mut EthnLReqInfo,
+            *const c_void,
+            *const c_void,
+            *const c_void,
+        ) -> c_int,
+    >,
+    pub prepare_data: Option<
+        unsafe extern "C" fn(
+            *const EthnLReqInfo,
+            *mut EthnLReplyData,
+            *const c_void,
+        ) -> c_int,
+    >,
+    pub reply_size: Option<
+        unsafe extern "C" fn(*const EthnLReqInfo, *const EthnLReplyData) -> c_int,
+    >,
+    pub fill_reply: Option<
+        unsafe extern "C" fn(
+            *mut c_void,
+            *const EthnLReqInfo,
+            *const EthnLReplyData,
+        ) -> c_int,
+    >,
+    pub cleanup_data: Option<unsafe extern "C" fn(*mut EthnLReplyData)>,
+    pub set_validate: Option<
+        unsafe extern "C" fn(*mut EthnLReqInfo, *const c_void) -> c_int,
+    >,
+    pub set: Option<unsafe extern "C" fn(*mut EthnLReqInfo, *const c_void) -> c_int>,
+}
+
+extern "C" {
+    static ethnl_header_policy: [NlaPolicy; 0];
+    fn ethnl_ops_begin(dev: *mut c_void) -> c_int;
+    fn ethnl_ops_complete(dev: *mut c_void);
+    fn ethtool_get_phc_vclocks(dev: *mut c_void, index: *mut *mut c_int) -> c_int;
+    fn nla_put(
+        skb: *mut c_void,
+        attrtype: c_int,
+        attrlen: c_int,
+        data: *const c_void,
+    ) -> c_int;
+    fn kfree(obj: *const c_void);
+}
+
+#[no_mangle]
+pub static ethnl_phc_vclocks_get_policy: [NlaPolicy; 2] = [
+    NlaPolicy::empty(),
+    NlaPolicy::nested(core::ptr::addr_of!(ethnl_header_policy) as *const c_void, 3),
+];
+
+#[no_mangle]
+pub unsafe extern "C" fn phc_vclocks_prepare_data(
+    _req_base: *const EthnLReqInfo,
+    reply_base: *mut EthnLReplyData,
+    _info: *const c_void,
+) -> c_int {
+    let data = reply_base as *mut PhcVclocksReplyData;
+    let dev = (*reply_base).dev;
+    let ret = ethnl_ops_begin(dev);
+    if ret < 0 {
+        return ret;
+    }
+    (*data).num = ethtool_get_phc_vclocks(dev, &mut (*data).index);
+    ethnl_ops_complete(dev);
+    ret
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn phc_vclocks_reply_size(
+    _req_base: *const EthnLReqInfo,
+    reply_base: *const EthnLReplyData,
+) -> c_int {
+    let data = reply_base as *const PhcVclocksReplyData;
+    let mut len: c_int = 0;
+    if (*data).num > 0 {
+        len = len.wrapping_add(4 + 4);
+        len = len.wrapping_add((*data).num.wrapping_mul(4).wrapping_add(4));
+    }
+    len
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn phc_vclocks_fill_reply(
+    skb: *mut c_void,
+    _req_base: *const EthnLReqInfo,
+    reply_base: *const EthnLReplyData,
+) -> c_int {
+    let data = reply_base as *const PhcVclocksReplyData;
+    if (*data).num <= 0 {
+        return 0;
+    }
+    let mut num = (*data).num;
+    if nla_put(
+        skb,
+        2,
+        4,
+        &mut num as *mut c_int as *const c_void,
+    ) != 0
+    {
+        return EMSGSIZE;
+    }
+    if nla_put(
+        skb,
+        3,
+        (*data).num.wrapping_mul(4),
+        (*data).index as *const c_void,
+    ) != 0
+    {
+        return EMSGSIZE;
+    }
+    0
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn phc_vclocks_cleanup_data(reply_base: *mut EthnLReplyData) {
+    let data = reply_base as *mut PhcVclocksReplyData;
+    kfree((*data).index as *const c_void);
+}
+
+#[no_mangle]
+pub static ethnl_phc_vclocks_request_ops: EthnLRequestOps = EthnLRequestOps {
+    request_cmd: 0x21,
+    reply_cmd: 0x22,
+    hdr_attr: 1,
+    req_info_size: 0x10,
+    reply_data_size: 0x18,
+    allow_nodev_do: false,
+    set_ntf_cmd: 0,
+    parse_request: None,
+    prepare_data: Some(phc_vclocks_prepare_data),
+    reply_size: Some(phc_vclocks_reply_size),
+    fill_reply: Some(phc_vclocks_fill_reply),
+    cleanup_data: Some(phc_vclocks_cleanup_data),
+    set_validate: None,
+    set: None,
+};
