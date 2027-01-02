@@ -1,6 +1,6 @@
 {
  "control_branch": "zcode/parallel-lib-batch-20261205",
- "active_branch": "capy/genuine-batch-7",
+ "active_branch": "capy/genuine-batch-5",
  "updated": "2027-01-02",
  "phases": {
   "A_reconstruction": "complete",
@@ -73,10 +73,28 @@
    "evidence": "evidence/secure-seq-genuine-20270102"
   },
   {
-   "unit": "drivers/input/touchscreen.c",
+   "unit": "drivers/tty/tty_mutex.c",
    "state": "genuine-verified",
-   "patch": "0291-drivers-input-touchscreen-genuine-rust.patch",
-   "evidence": "evidence/drivers-input-touchscreen-genuine-20270102"
+   "patch": "0287-drivers-tty-tty_mutex-genuine-rust.patch",
+   "evidence": "evidence/drivers-tty-tty_mutex-genuine-20270102"
+  },
+  {
+   "unit": "security/min_addr.c",
+   "state": "genuine-verified",
+   "patch": "0288-security-min_addr-genuine-rust.patch",
+   "evidence": "evidence/security-min_addr-genuine-20270102"
+  },
+  {
+   "unit": "fs/stack.c",
+   "state": "genuine-verified",
+   "patch": "0289-fs-stack-genuine-rust.patch",
+   "evidence": "evidence/fs-stack-genuine-20270102"
+  },
+  {
+   "unit": "drivers/tty/n_null.c",
+   "state": "genuine-verified",
+   "patch": "0290-drivers-tty-n_null-genuine-rust.patch",
+   "evidence": "evidence/drivers-tty-n_null-genuine-20270102"
   },
   {
    "unit": "net/devres.c",
@@ -131,6 +149,12 @@
    "state": "genuine-verified",
    "patch": "0292-net-ipv6-ip6_checksum-genuine-rust.patch",
    "evidence": "evidence/net-ipv6-ip6_checksum-genuine-20270102"
+  },
+  {
+   "unit": "drivers/input/touchscreen.c",
+   "state": "genuine-verified",
+   "patch": "0291-drivers-input-touchscreen-genuine-rust.patch",
+   "evidence": "evidence/drivers-input-touchscreen-genuine-20270102"
   }
  ],
  "batch": "genuine-batch-1"

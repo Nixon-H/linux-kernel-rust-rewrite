@@ -9954,6 +9954,13 @@ Replaced the empty object transcription with a source-level `CONFIG_IPV6 && CONF
 
 Replaced the empty object transcription with a source-level `CONFIG_INET`/`CONFIG_IPV6`-guarded implementation (`kernel-rust/net/core/secure_seq.c.rs`, patch `0279-secure-seq-genuine-rust.patch`). Warning-free compile; empty object matches the C oracle under baseline-137. Evidence: `evidence/secure-seq-genuine-20270102/`.
 
+## 2027-01-02 — genuine batch 5: tty_mutex, min_addr, fs/stack
+
+Converted `drivers/tty/tty_mutex.c` (`0287`), `security/min_addr.c` (`0288`), and `fs/stack.c` (`0289`) to genuine source-level Rust on `capy/genuine-batch-5`.
+
+## 2027-01-02 — drivers/tty/n_null.c transcription converted to genuine Rust
+
+Replaced the object transcription with a source-level null line discipline (`kernel-rust/drivers/tty/n_null.c.rs`, patch `0290-drivers-tty-n_null-genuine-rust.patch`). Warning-free compile; undefined symbols match the C oracle; zero panic/unwrap relocations. Evidence: `evidence/drivers-tty-n_null-genuine-20270102/`.
 ## 2027-01-02 — drivers/input/touchscreen.c converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation of touchscreen property parsing and coordinate helpers (`kernel-rust/drivers/input/touchscreen.c.rs`, patch `0291-drivers-input-touchscreen-genuine-rust.patch`). Warning-free compile; undefined symbols match the C oracle; zero panic/unwrap relocations. Evidence: `evidence/drivers-input-touchscreen-genuine-20270102/`.
