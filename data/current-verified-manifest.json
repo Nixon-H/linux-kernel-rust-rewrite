@@ -26,10 +26,13 @@
    "artifact_path": "kernel-rust/lib/argv_split.c.rs",
    "integrated_path": "lib/argv_split_rust.rs",
    "kind": "bulk-transcription",
-   "paradigm": "object-level-transcription",
-   "sha256": "1625172ead56599240a9014573a69c63e400865fc8210a3d1eb02b8cff39180a",
+   "paradigm": "source-level-rust",
+   "sha256": "e35aa8ffd126914583861b8dab35f6b85f83bb6eef970d7a30ec44e2c5746b6b",
    "source_path": "lib/argv_split.c",
-   "validation_level": "byte-exact-transcription"
+   "validation_level": "byte-exact-transcription",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02",
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations"
   },
   {
    "artifact_path": "kernel-rust/lib/ashldi3.c.rs",
@@ -294523,7 +294526,8 @@
   "0294-drivers-video-display_timing-genuine-rust.patch",
   "0295-lib-crc-crc4-genuine-rust.patch",
   "0296-drivers-clk-spear-clk-genuine-rust.patch",
-  "0298-lib-bcd-genuine-rust.patch"
+  "0298-lib-bcd-genuine-rust.patch",
+  "0299-lib-argv_split-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
