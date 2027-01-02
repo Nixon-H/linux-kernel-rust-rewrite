@@ -293470,6 +293470,20 @@
    "tier": "source-level-genuine",
    "tier_upgrade_date": "2027-01-02",
    "paradigm": "source-level-rust"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/crc/crc-ccitt.c.rs",
+   "integrated_path": "lib/crc/crc-ccitt_rust.rs",
+   "kind": "bulk-transcription",
+   "reference_obj": "lib/crc/crc-ccitt.o",
+   "reference_obj_sha256": "2a6f823938f7e58004a52c100542810a22c5d914ac981b4e380bdcf490105751",
+   "sha256": "9f552c6a5107c237f714db2e4c06c1ab1b330bf5ef5476a299d906f7cfee202b",
+   "source_path": "lib/crc/crc-ccitt.c",
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations",
+   "wave": "c-lib",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02",
+   "paradigm": "source-level-rust"
   }
  ],
  "control_files": {
@@ -295188,7 +295202,8 @@
   "0405-lib-net_utils-genuine-rust.patch",
   "0406-sound-core-seq-seq_lock-genuine-rust.patch",
   "0407-lib-win_minmax-genuine-rust.patch",
-  "0408-lib-memweight-genuine-rust.patch"
+  "0408-lib-memweight-genuine-rust.patch",
+  "0409-lib-crc-crc-ccitt-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
