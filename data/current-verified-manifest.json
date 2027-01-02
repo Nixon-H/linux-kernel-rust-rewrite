@@ -293442,6 +293442,20 @@
    "tier": "source-level-genuine",
    "tier_upgrade_date": "2027-01-02",
    "paradigm": "source-level-rust"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/win_minmax.c.rs",
+   "integrated_path": "lib/win_minmax_rust.rs",
+   "kind": "bulk-transcription",
+   "reference_obj": "lib/win_minmax.o",
+   "reference_obj_sha256": "dadbb6839ffb155792809ef5599713232a9b8ec1810c90fd0e5553713268b078",
+   "sha256": "c7602a0dbf2778b22d9148475bd3d10b953a67d8746d3abefbb20c9a05a165c4",
+   "source_path": "lib/win_minmax.c",
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations",
+   "wave": "c-lib",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02",
+   "paradigm": "source-level-rust"
   }
  ],
  "control_files": {
@@ -295158,7 +295172,8 @@
   "0403-sound-soc-intel-common-soc-acpi-intel-sdca-quirks-genuine-rust.patch",
   "0404-sound-soc-intel-common-sof-function-topology-lib-genuine-rust.patch",
   "0405-lib-net_utils-genuine-rust.patch",
-  "0406-sound-core-seq-seq_lock-genuine-rust.patch"
+  "0406-sound-core-seq-seq_lock-genuine-rust.patch",
+  "0407-lib-win_minmax-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
