@@ -10582,3 +10582,7 @@ Replaced the object transcription with a source-level implementation (`kernel-ru
 ## 2027-01-02 — drivers/clk/bcm/clk-bcm63xx.c converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/drivers/clk/bcm/clk-bcm63xx.c.rs`, patch `0446-drivers-clk-bcm-clk-bcm63xx-genuine-rust.patch`). Warning-free compile; config-inactive empty symbol parity; zero panic/unwrap relocations. Evidence: `evidence/drivers-clk-bcm-clk-bcm63xx-genuine-20270102/`.
+
+## 2027-01-02 — drivers/cpufreq/cpufreq_performance.c converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation (`kernel-rust/drivers/cpufreq/cpufreq_performance.c.rs`, patch `0448-drivers-cpufreq-cpufreq-performance-genuine-rust.patch`). Warning-free compile; oracle interface parity; matching governor data/modinfo/initcall metadata; zero panic/unwrap relocations. Evidence: `evidence/drivers-cpufreq-cpufreq-performance-genuine-20270102/`.
