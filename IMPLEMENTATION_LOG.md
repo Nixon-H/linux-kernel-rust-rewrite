@@ -10298,3 +10298,7 @@ Replaced the object transcription with a source-level implementation. Evidence: 
 ## 2027-01-02 — lib/stmp_device.c converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation. Evidence: `evidence/lib-stmp_device-genuine-20270102/`.
+
+## 2027-01-02 — sound/soc/intel/common/soc-acpi-intel-cfl-match.c converted to genuine Rust
+
+Replaced the object transcription with source-level table definitions (`kernel-rust/sound/soc/intel/common/soc-acpi-intel-cfl-match.c.rs`, patch `0375-sound-soc-intel-common-soc-acpi-intel-cfl-match-genuine-rust.patch`). Warning-free compile; oracle symbol sizes/undefined parity; zero panic/unwrap relocations. Evidence: `evidence/sound-soc-intel-common-soc-acpi-intel-cfl-match-genuine-20270102/`.
