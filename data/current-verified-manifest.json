@@ -299,11 +299,14 @@
   },
   {
    "artifact_path": "kernel-rust/lib/crypto-arc4.c.rs",
-   "integrated_path": "lib/crypto/arc4_rust.rs",
+   "integrated_path": "arc4_rust.rs",
    "kind": "c_source",
    "paradigm": "source-level-rust",
-   "sha256": "39d54901aeb7842a48da85212a1ca8c7e3b9bbdd3e9e5ee522d8e142d9f69c54",
-   "source_path": "lib/crypto/arc4.c"
+   "sha256": "3fca13cf216e775589c3f6b7f047f0249cd61ffdc0820432196a4ce04c3e6543",
+   "source_path": "lib/crypto/arc4.c",
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02"
   },
   {
    "artifact_path": "kernel-rust/lib/crypto-mpi-generic_mpih-add1.c.rs",
@@ -294789,6 +294792,7 @@
   "0362-lib-crypto-mpi-generic_mpih-mul3-genuine-rust.patch",
   "0363-lib-crypto-mpi-generic_mpih-lshift-genuine-rust.patch",
   "0364-lib-crypto-mpi-generic_mpih-rshift-genuine-rust.patch",
+  "0366-lib-crypto-arc4-genuine-rust.patch",
   "0365-lib-crypto-mpi-mpi-sub-ui-genuine-rust.patch"
  ],
  "patch_touched_missing": [
