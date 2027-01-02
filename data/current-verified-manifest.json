@@ -87,11 +87,12 @@
    "integrated_path": "lib/bcd_rust.rs",
    "kind": "c_source",
    "paradigm": "source-level-rust",
-   "sha256": "5a9d20d2937a1e133da6c0d91ea397c6fba843bd3a9ce0710e6d46e6a352b2c5",
+   "sha256": "c7e6c86b4f9cf51334be3b54e89091b55dffda0287ff48180df56503faa72e28",
    "source_path": "lib/bcd.c",
    "tier": "source-level-genuine",
-   "tier_upgrade_date": "2026-12-30",
-   "validation_level": "interface-oracle-match+differential-functional-verified+population-boot+stress"
+   "tier_upgrade_date": "2027-01-02",
+   "validation_level": "interface-oracle-match+differential-functional-verified+population-boot+stress",
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations"
   },
   {
    "artifact_path": "kernel-rust/lib/bitmap-str.c.rs",
@@ -294521,7 +294522,8 @@
   "0297-lib-bitrev-genuine-rust.patch",
   "0294-drivers-video-display_timing-genuine-rust.patch",
   "0295-lib-crc-crc4-genuine-rust.patch",
-  "0296-drivers-clk-spear-clk-genuine-rust.patch"
+  "0296-drivers-clk-spear-clk-genuine-rust.patch",
+  "0298-lib-bcd-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
