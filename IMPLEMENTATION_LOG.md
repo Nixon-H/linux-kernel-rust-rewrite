@@ -10142,3 +10142,7 @@ Replaced the object transcription with a source-level implementation (`kernel-ru
 ## 2027-01-02 — drivers/media/dvb-frontends/cxd2880/cxd2880_common.c converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/drivers/media/dvb-frontends/cxd2880/cxd2880_common.c.rs`, patch `0335-drivers-media-dvb-frontends-cxd2880-common-genuine-rust.patch`). Warning-free compile; no undefined symbols; zero panic/unwrap relocations. Evidence: `evidence/drivers-media-dvb-frontends-cxd2880-cxd2880_common-genuine-20270102/`.
+
+## 2027-01-02 — sound/firewire/dice/dice-harman.c converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation (`kernel-rust/sound/firewire/dice/dice-harman.c.rs`, patch `0337-sound-firewire-dice-dice-harman-genuine-rust.patch`). Warning-free compile; no undefined symbols; zero panic/unwrap relocations. Evidence: `evidence/sound-firewire-dice-dice-harman-genuine-20270102/`.
