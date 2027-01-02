@@ -231441,14 +231441,17 @@
   },
   {
    "artifact_path": "kernel-rust/lib/cmpxchg-emu.c.rs",
-   "integrated_path": null,
+   "integrated_path": "lib/cmpxchg-emu_rust.rs",
    "kind": "bulk-transcription",
    "reference_obj": "lib/cmpxchg-emu.o",
    "reference_obj_sha256": "e7f4cdd79ba8b7d46995a7cf33ae7a4820812677ae9411fbe66deaae6bb4d707",
    "sha256": "ad728cc7e6bdf37f9c69503742b2c1d1a6a81f210e2d7221c1369599f265a448",
    "source_path": "lib/cmpxchg-emu.c",
-   "verification": "verify_artifact positional deep gate PASS",
-   "wave": "c-lib-0"
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations",
+   "wave": "c-lib-0",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02",
+   "paradigm": "source-level-rust"
   },
   {
    "artifact_path": "kernel-rust/lib/codetag.c.rs",
@@ -294527,7 +294530,8 @@
   "0295-lib-crc-crc4-genuine-rust.patch",
   "0296-drivers-clk-spear-clk-genuine-rust.patch",
   "0298-lib-bcd-genuine-rust.patch",
-  "0299-lib-argv_split-genuine-rust.patch"
+  "0299-lib-argv_split-genuine-rust.patch",
+  "0300-lib-cmpxchg-emu-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",

@@ -10000,3 +10000,7 @@ Replaced the object transcription with a source-level implementation (`kernel-ru
 ## 2027-01-02 — lib/argv_split.c converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/lib/argv_split.c.rs`, patch `0299-lib-argv_split-genuine-rust.patch`). Warning-free compile; undefined symbols match the C oracle; zero panic/unwrap relocations. Evidence: `evidence/lib-argv_split-genuine-20270102/`.
+
+## 2027-01-02 — lib/cmpxchg-emu.c converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation (`kernel-rust/lib/cmpxchg-emu.c.rs`, patch `0300-lib-cmpxchg-emu-genuine-rust.patch`). Warning-free compile; zero panic/unwrap relocations. Evidence: `evidence/lib-cmpxchg-emu-genuine-20270102/`.
