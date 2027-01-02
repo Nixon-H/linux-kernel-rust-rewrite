@@ -1183,12 +1183,15 @@
   },
   {
    "artifact_path": "kernel-rust/lib/math/reciprocal_div.c.rs",
-   "integrated_path": "lib/math/reciprocal_div_rust.rs",
+   "integrated_path": "reciprocal_div_rust.rs",
    "kind": "bulk-transcription",
-   "paradigm": "object-level-transcription",
-   "sha256": "f63d7fd2022ab4ef0c38cfe2d1fca0a28d0cd2fc7fbf041b31ac93b49de9d1c0",
+   "paradigm": "source-level-rust",
+   "sha256": "893a7ece5758801038e57bd5ff2d68bd32cc346bd2a72673f07b714c8822f0fb",
    "source_path": "lib/math/reciprocal_div.c",
-   "validation_level": "byte-exact-transcription"
+   "validation_level": "byte-exact-transcription",
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02"
   },
   {
    "artifact_path": "kernel-rust/lib/math/test_div64.c.rs",
@@ -294809,7 +294812,8 @@
   "0369-lib-math-int_sqrt-genuine-rust.patch",
   "0367-lib-memcat_p-genuine-rust.patch",
   "0373-lib-crypto-mpi-mpi-add-genuine-rust.patch",
-  "0372-lib-math-rational-genuine-rust.patch"
+  "0372-lib-math-rational-genuine-rust.patch",
+  "0370-lib-math-reciprocal_div-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
