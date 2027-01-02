@@ -10475,6 +10475,10 @@ Replaced the object transcription with a source-level implementation (`kernel-ru
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/lib/ratelimit.c.rs`, patch `0418-lib-ratelimit-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined parity; zero panic/unwrap relocations. Evidence: `evidence/lib-ratelimit-genuine-20270102/`.
 
+## 2027-01-02 — lib/zlib_deflate/deflate_syms.c converted to genuine Rust
+
+Replaced the object transcription with source-level extern declarations and export metadata (`kernel-rust/lib/zlib_deflate/deflate_syms.c.rs`, patch `0419-lib-zlib-deflate-syms-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined/export parity. Evidence: `evidence/lib-zlib-deflate-syms-genuine-20270102/`.
+
 ## 2027-01-02 — lib/is_single_threaded.c converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/lib/is_single_threaded.c.rs`, patch `0420-lib-is-single-threaded-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined parity; zero panic/unwrap relocations. Evidence: `evidence/lib-is-single-threaded-genuine-20270102/`.
