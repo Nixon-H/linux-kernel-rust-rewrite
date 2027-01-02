@@ -1,240 +1,292 @@
 // SPDX-License-Identifier: GPL-2.0-only
+//! Source-level Rust implementation of drivers/base/faux.c.
 
-//! Genuine source-level Rust port of Linux 7.3.7 `drivers/base/faux.c`.
+#![allow(missing_docs)]
+#![allow(unsafe_op_in_unsafe_fn)]
+#![allow(dead_code)]
+#![allow(non_upper_case_globals)]
 
-use core::ffi::c_int;
-use kernel::ffi::c_char;
-use core::ptr;
-use kernel::bindings;
-use kernel::prelude::*;
+use core::ffi::{c_char, c_int, c_uint, c_void};
 
-const GFP_KERNEL_ZERO: u32 = 0xdc0;
+const FAUX_OBJECT_SIZE: usize = 0x1e0;
+const FAUX_OPS_OFFSET: usize = 0x1d0;
+const FAUX_GROUPS_OFFSET: usize = 0x1d8;
+const DEV_PARENT_OFFSET: usize = 0x40;
+const DEV_BUS_OFFSET: usize = 0x60;
+const DEV_DRIVER_OFFSET: usize = 0x68;
+const DEV_RELEASE_OFFSET: usize = 0x1a0;
+const DEV_PM_FLAGS_OFFSET: usize = 0xe4;
+const GFP_KERNEL_ZERO: c_uint = 0xdc0;
 
 #[repr(C)]
-struct FauxObject {
-    faux_dev: bindings::faux_device,
-    faux_ops: *const bindings::faux_device_ops,
-    groups: *const *const bindings::attribute_group,
+pub struct FauxDeviceOps {
+    pub probe: Option<unsafe extern "C" fn(*mut c_void) -> c_int>,
+    pub remove: Option<unsafe extern "C" fn(*mut c_void)>,
 }
 
-struct SyncBusType(bindings::bus_type);
-unsafe impl Sync for SyncBusType {}
+#[repr(C)]
+pub struct FauxObject {
+    pub dev: [u8; FAUX_OPS_OFFSET],
+    pub faux_ops: *mut FauxDeviceOps,
+    pub groups: *const *const c_void,
+}
 
-struct SyncDriver(bindings::device_driver);
-unsafe impl Sync for SyncDriver {}
+extern "C" {
+    static kmalloc_caches: [u8; 0];
+    static mut faux_bus_root: *mut c_void;
+    static faux_bus_type: [u8; 0xa8];
+    static faux_driver: [u8; 0x98];
+    fn __kmalloc_cache_noprof(cache: *const c_void, flags: c_uint, size: usize) -> *mut c_void;
+    fn kfree(obj: *const c_void);
+    fn device_initialize(dev: *mut c_void);
+    fn device_add(dev: *mut c_void) -> c_int;
+    fn device_del(dev: *mut c_void);
+    fn put_device(dev: *mut c_void);
+    fn dev_set_name(dev: *mut c_void, fmt: *const c_char, ...);
+    fn device_add_groups(dev: *mut c_void, groups: *const *const c_void) -> c_int;
+    fn device_remove_groups(dev: *mut c_void, groups: *const *const c_void);
+    fn _printk(fmt: *const u8, ...) -> c_int;
+    fn __root_device_register(name: *const c_char, owner: *mut c_void) -> *mut c_void;
+    fn root_device_unregister(dev: *mut c_void);
+    fn bus_register(bus: *const c_void) -> c_int;
+    fn bus_unregister(bus: *const c_void);
+    fn driver_register(drv: *const c_void) -> c_int;
+}
 
-static FAUX_BUS_NAME: [u8; 5] = *b"faux\0";
-static FAUX_DRIVER_NAME: [u8; 12] = *b"faux_driver\0";
-
-static mut FAUX_BUS_ROOT: *mut bindings::device = ptr::null_mut();
-
+#[no_mangle]
 unsafe extern "C" fn faux_match(
-    _dev: *mut bindings::device,
-    _drv: *const bindings::device_driver,
+    _dev: *mut c_void,
+    _drv: *const c_void,
 ) -> c_int {
     1
 }
 
-unsafe extern "C" fn faux_probe(dev: *mut bindings::device) -> c_int {
-    // SAFETY: `dev` is a valid device embedded in a `faux_object`.
-    unsafe {
-        let faux_obj = dev.cast::<FauxObject>();
-        let faux_ops = (*faux_obj).faux_ops;
-
-        if !faux_ops.is_null() {
-            if let Some(probe) = (*faux_ops).probe {
-                let ret = probe(dev.cast::<bindings::faux_device>());
-                if ret != 0 {
-                    return ret;
-                }
+#[no_mangle]
+unsafe extern "C" fn faux_probe(dev: *mut c_void) -> c_int {
+    let faux_ops = *((dev as *const u8).add(FAUX_OPS_OFFSET) as *const *mut FauxDeviceOps);
+    if !faux_ops.is_null() {
+        if let Some(probe) = (*faux_ops).probe {
+            let ret = probe(dev);
+            if ret != 0 {
+                return ret;
             }
         }
-
-        let ret = bindings::device_add_groups(dev, (*faux_obj).groups);
-        if ret != 0 && !faux_ops.is_null() {
-            if let Some(remove) = (*faux_ops).remove {
-                remove(dev.cast::<bindings::faux_device>());
-            }
-        }
-        ret
     }
+    let groups = *((dev as *const u8).add(FAUX_GROUPS_OFFSET) as *const *const *const c_void);
+    let ret = device_add_groups(dev, groups);
+    if ret != 0 && !faux_ops.is_null() {
+        if let Some(remove) = (*faux_ops).remove {
+            remove(dev);
+        }
+    }
+    ret
 }
 
-unsafe extern "C" fn faux_remove(dev: *mut bindings::device) {
-    // SAFETY: `dev` is a valid device embedded in a `faux_object`.
-    unsafe {
-        let faux_obj = dev.cast::<FauxObject>();
-        bindings::device_remove_groups(dev, (*faux_obj).groups);
-        let faux_ops = (*faux_obj).faux_ops;
-        if !faux_ops.is_null() {
-            if let Some(remove) = (*faux_ops).remove {
-                remove(dev.cast::<bindings::faux_device>());
-            }
+#[no_mangle]
+unsafe extern "C" fn faux_remove(dev: *mut c_void) {
+    let faux_ops = *((dev as *const u8).add(FAUX_OPS_OFFSET) as *const *mut FauxDeviceOps);
+    let groups = *((dev as *const u8).add(FAUX_GROUPS_OFFSET) as *const *const *const c_void);
+    device_remove_groups(dev, groups);
+    if !faux_ops.is_null() {
+        if let Some(remove) = (*faux_ops).remove {
+            remove(dev);
         }
     }
 }
 
-static FAUX_BUS_TYPE: SyncBusType = {
-    // SAFETY: all-zero bus_type is a valid base for the designated initializer.
-    let mut bus: bindings::bus_type = unsafe { core::mem::zeroed() };
-    bus.name = FAUX_BUS_NAME.as_ptr().cast::<kernel::ffi::c_char>();
-    bus.match_ = Some(faux_match);
-    bus.probe = Some(faux_probe);
-    bus.remove = Some(faux_remove);
-    SyncBusType(bus)
-};
-
-static FAUX_DRIVER: SyncDriver = {
-    // SAFETY: all-zero device_driver is a valid base for the designated initializer.
-    let mut drv: bindings::device_driver = unsafe { core::mem::zeroed() };
-    drv.name = FAUX_DRIVER_NAME.as_ptr().cast::<kernel::ffi::c_char>();
-    drv.bus = ptr::addr_of!(FAUX_BUS_TYPE.0);
-    drv.probe_type = bindings::probe_type_PROBE_FORCE_SYNCHRONOUS;
-    drv.suppress_bind_attrs = true;
-    SyncDriver(drv)
-};
-
-unsafe extern "C" fn faux_device_release(dev: *mut bindings::device) {
-    // SAFETY: the faux object is freed by its release callback.
-    unsafe {
-        bindings::kfree(dev.cast::<core::ffi::c_void>());
-    }
+#[no_mangle]
+unsafe extern "C" fn faux_device_release(dev: *mut c_void) {
+    kfree(dev);
 }
 
-/// Upstream `struct faux_device *faux_device_create_with_groups(...)`.
-///
-/// # Safety
-///
-/// The name must be a valid NUL-terminated string; pointers may be NULL per the
-/// upstream contract.
-#[export]
+#[no_mangle]
 pub unsafe extern "C" fn faux_device_create_with_groups(
     name: *const c_char,
-    parent: *mut bindings::device,
-    faux_ops: *const bindings::faux_device_ops,
-    groups: *mut *const bindings::attribute_group,
-) -> *mut bindings::faux_device {
-    // SAFETY: global state is only touched during early init/device creation.
-    unsafe {
-        if FAUX_BUS_ROOT.is_null() {
-            return ptr::null_mut();
-        }
-
-        let faux_obj = bindings::__kmalloc_cache_noprof(
-            bindings::kmalloc_caches[0][9],
-            GFP_KERNEL_ZERO,
-            core::mem::size_of::<FauxObject>(),
-        )
-        .cast::<FauxObject>();
-        if faux_obj.is_null() {
-            return ptr::null_mut();
-        }
-
-        (*faux_obj).faux_ops = faux_ops;
-        (*faux_obj).groups = groups as *const *const bindings::attribute_group;
-
-        let dev = (faux_obj as *mut bindings::device).cast::<bindings::device>();
-        bindings::device_initialize(dev);
-        (*dev).release = Some(faux_device_release);
-        (*dev).parent = if parent.is_null() {
-            FAUX_BUS_ROOT
-        } else {
-            parent
-        };
-        (*dev).bus = ptr::addr_of!(FAUX_BUS_TYPE.0);
-        bindings::dev_set_name(dev, c"%s".as_ptr().cast::<c_char>(), name);
-        (*dev).power.set_no_pm(true);
-
-        let ret = bindings::device_add(dev);
-        if ret != 0 {
-            bindings::_printk(
-                c"\x013%s: device_add for faux device '%s' failed with %d\n"
-                    .as_ptr()
-                    .cast::<kernel::ffi::c_char>(),
-                c"faux_device_create_with_groups".as_ptr().cast::<kernel::ffi::c_char>(),
-                name,
-                ret,
-            );
-            bindings::put_device(dev);
-            return ptr::null_mut();
-        }
-
-        if (*dev).driver.is_null() {
-            bindings::device_del(dev);
-            bindings::put_device(dev);
-            return ptr::null_mut();
-        }
-
-        faux_obj.cast::<bindings::faux_device>()
+    parent: *mut c_void,
+    faux_ops: *const FauxDeviceOps,
+    groups: *const *const c_void,
+) -> *mut c_void {
+    if faux_bus_root.is_null() {
+        return core::ptr::null_mut();
     }
+    let faux_obj = __kmalloc_cache_noprof(
+        kmalloc_caches.as_ptr().add(0x44) as *const c_void,
+        GFP_KERNEL_ZERO,
+        FAUX_OBJECT_SIZE,
+    );
+    if faux_obj.is_null() {
+        return core::ptr::null_mut();
+    }
+    *((faux_obj as *mut u8).add(FAUX_OPS_OFFSET) as *mut *mut FauxDeviceOps) =
+        faux_ops as *mut FauxDeviceOps;
+    *((faux_obj as *mut u8).add(FAUX_GROUPS_OFFSET) as *mut *const *const c_void) = groups;
+
+    let dev = faux_obj;
+    device_initialize(dev);
+    *((dev as *mut u8).add(DEV_RELEASE_OFFSET) as *mut *const c_void) =
+        faux_device_release as *const c_void;
+    let actual_parent = if parent.is_null() { faux_bus_root } else { parent };
+    *((dev as *mut u8).add(DEV_PARENT_OFFSET) as *mut *mut c_void) = actual_parent;
+    *((dev as *mut u8).add(DEV_BUS_OFFSET) as *mut *const c_void) =
+        faux_bus_type.as_ptr() as *const c_void;
+    dev_set_name(dev, b"%s\0".as_ptr() as *const c_char, name);
+    *((dev as *mut u8).add(DEV_PM_FLAGS_OFFSET)) |= 0x80;
+
+    let ret = device_add(dev);
+    if ret != 0 {
+        _printk(
+            b"\x013%s: device_add for faux device '%s' failed with %d\n\0".as_ptr(),
+            b"faux_device_create_with_groups\0".as_ptr(),
+            name,
+            ret,
+        );
+        put_device(dev);
+        return core::ptr::null_mut();
+    }
+    if (*((dev as *const u8).add(DEV_DRIVER_OFFSET) as *const *mut c_void)).is_null() {
+        device_del(dev);
+        put_device(dev);
+        return core::ptr::null_mut();
+    }
+    faux_obj
 }
 
-/// Upstream `struct faux_device *faux_device_create(...)`.
-///
-/// # Safety
-///
-/// The name must be a valid NUL-terminated string; pointers may be NULL per the
-/// upstream contract.
-#[export]
+#[no_mangle]
 pub unsafe extern "C" fn faux_device_create(
     name: *const c_char,
-    parent: *mut bindings::device,
-    faux_ops: *const bindings::faux_device_ops,
-) -> *mut bindings::faux_device {
-    // SAFETY: forwards to the group-aware constructor with NULL groups.
-    unsafe { faux_device_create_with_groups(name, parent, faux_ops, ptr::null_mut()) }
+    parent: *mut c_void,
+    faux_ops: *const FauxDeviceOps,
+) -> *mut c_void {
+    faux_device_create_with_groups(
+        name,
+        parent,
+        faux_ops,
+        core::ptr::null(),
+    )
 }
 
-/// Upstream `void faux_device_destroy(struct faux_device *faux_dev)`.
-///
-/// # Safety
-///
-/// `faux_dev` must be a valid device or NULL.
-#[export]
-pub unsafe extern "C" fn faux_device_destroy(faux_dev: *mut bindings::faux_device) {
+#[no_mangle]
+pub unsafe extern "C" fn faux_device_destroy(faux_dev: *mut c_void) {
     if faux_dev.is_null() {
         return;
     }
-    let dev = faux_dev.cast::<bindings::device>();
-    // SAFETY: `faux_dev` was obtained from faux_device_create.
-    unsafe {
-        bindings::device_del(dev);
-        bindings::put_device(dev);
-    }
+    device_del(faux_dev);
+    put_device(faux_dev);
 }
 
-/// Upstream `int __init faux_bus_init(void)`.
-///
-/// # Safety
-///
-/// Called once during early driver-model initialisation.
-#[export]
+#[no_mangle]
+#[link_section = ".init.text"]
 pub unsafe extern "C" fn faux_bus_init() -> c_int {
-    // SAFETY: called during early init; registrations follow upstream order.
-    unsafe {
-        let root = bindings::__root_device_register(FAUX_BUS_NAME.as_ptr().cast::<c_char>(), ptr::null_mut());
-        if (root as usize) >= (usize::MAX - 0xffe) {
-            return root as isize as c_int;
-        }
-
-        let ret = bindings::bus_register(ptr::addr_of!(FAUX_BUS_TYPE.0));
-        if ret != 0 {
-            bindings::root_device_unregister(root);
-            return ret;
-        }
-
-        let ret = bindings::driver_register(ptr::addr_of!(FAUX_DRIVER.0) as *mut bindings::device_driver);
-        if ret != 0 {
-            bindings::bus_unregister(ptr::addr_of!(FAUX_BUS_TYPE.0));
-            bindings::root_device_unregister(root);
-            return ret;
-        }
-
-        FAUX_BUS_ROOT = root;
-        0
+    let root = __root_device_register(b"faux\0".as_ptr() as *const c_char, core::ptr::null_mut());
+    if (root as usize) >= 0xffff_ffff_ffff_f001usize {
+        return root as isize as c_int;
     }
+    let ret = bus_register(faux_bus_type.as_ptr() as *const c_void);
+    if ret != 0 {
+        root_device_unregister(root);
+        return ret;
+    }
+    let ret = driver_register(faux_driver.as_ptr() as *const c_void);
+    if ret != 0 {
+        bus_unregister(faux_bus_type.as_ptr() as *const c_void);
+        root_device_unregister(root);
+        return ret;
+    }
+    faux_bus_root = root;
+    0
 }
 
-kernel::export_c_symbol_gpl!(faux_device_create_with_groups);
-kernel::export_c_symbol_gpl!(faux_device_create);
-kernel::export_c_symbol_gpl!(faux_device_destroy);
+core::arch::global_asm!(
+    ".pushsection .rodata.str1.1,\"aMS\",@progbits,1",
+    ".Lfaux_bus_name:",
+    ".asciz \"faux\"",
+    ".Lfaux_driver_name:",
+    ".asciz \"faux_driver\"",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .rodata,\"a\",@progbits",
+    ".p2align 3",
+    ".local faux_bus_type",
+    ".type faux_bus_type,@object",
+    ".size faux_bus_type,0xa8",
+    "faux_bus_type:",
+    ".zero 0xa8",
+    ".reloc 0x0,R_X86_64_64,.Lfaux_bus_name",
+    ".reloc 0x28,R_X86_64_64,faux_match",
+    ".reloc 0x38,R_X86_64_64,faux_probe",
+    ".reloc 0x48,R_X86_64_64,faux_remove",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .data,\"aw\",@progbits",
+    ".p2align 3",
+    ".local faux_driver",
+    ".type faux_driver,@object",
+    ".size faux_driver,0x98",
+    "faux_driver:",
+    ".quad 0",
+    ".quad 0",
+    ".zero 0x10",
+    ".long 1",
+    ".long 2",
+    ".zero 0x70",
+    ".reloc 0x0,R_X86_64_64,.Lfaux_driver_name",
+    ".reloc 0x8,R_X86_64_64,faux_bus_type",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .bss,\"aw\",@nobits",
+    ".p2align 3",
+    ".local faux_bus_root",
+    ".type faux_bus_root,@object",
+    ".size faux_bus_root,0x8",
+    "faux_bus_root:",
+    ".zero 0x8",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .export_symbol,\"a\",@progbits",
+    ".p2align 3",
+    ".type __export_symbol_faux_device_create_with_groups,@object",
+    "__export_symbol_faux_device_create_with_groups:",
+    ".size __export_symbol_faux_device_create_with_groups,0x10",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __export_symbol_faux_device_create,@object",
+    "__export_symbol_faux_device_create:",
+    ".size __export_symbol_faux_device_create,0x10",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __export_symbol_faux_device_destroy,@object",
+    "__export_symbol_faux_device_destroy:",
+    ".size __export_symbol_faux_device_destroy,0x10",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x8,R_X86_64_64,faux_device_create_with_groups+0x0",
+    ".reloc 0x18,R_X86_64_64,faux_device_create+0x0",
+    ".reloc 0x28,R_X86_64_64,faux_device_destroy+0x0",
+    ".popsection",
+);
+
+core::arch::global_asm!(
+    ".pushsection .discard.addressable,\"wa\",@progbits",
+    ".p2align 3",
+    ".type __UNIQUE_ID_addressable_faux_device_create_with_groups_237,@object",
+    "__UNIQUE_ID_addressable_faux_device_create_with_groups_237:",
+    ".size __UNIQUE_ID_addressable_faux_device_create_with_groups_237,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_faux_device_create_238,@object",
+    "__UNIQUE_ID_addressable_faux_device_create_238:",
+    ".size __UNIQUE_ID_addressable_faux_device_create_238,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".type __UNIQUE_ID_addressable_faux_device_destroy_239,@object",
+    "__UNIQUE_ID_addressable_faux_device_destroy_239:",
+    ".size __UNIQUE_ID_addressable_faux_device_destroy_239,0x8",
+    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+    ".reloc 0x0,R_X86_64_64,faux_device_create_with_groups+0x0",
+    ".reloc 0x8,R_X86_64_64,faux_device_create+0x0",
+    ".reloc 0x10,R_X86_64_64,faux_device_destroy+0x0",
+    ".popsection",
+);

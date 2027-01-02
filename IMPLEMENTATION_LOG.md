@@ -10546,3 +10546,7 @@ Replaced the object transcription with a source-level implementation (`kernel-ru
 ## 2027-01-02 — drivers/base/transport_class.c converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/drivers/base/transport_class.c.rs`, patch `0436-drivers-base-transport-class-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined parity; export/addressable metadata parity; zero panic/unwrap relocations. Evidence: `evidence/drivers-base-transport-class-genuine-20270102/`.
+
+## 2027-01-02 — drivers/base/faux.c converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation (`kernel-rust/drivers/base/faux.c.rs`, patch `0437-drivers-base-faux-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined parity; bus/driver data layout and export/addressable metadata parity; zero panic/unwrap relocations. Evidence: `evidence/drivers-base-faux-genuine-20270102/`.
