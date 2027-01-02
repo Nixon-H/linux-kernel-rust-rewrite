@@ -183,7 +183,7 @@ core::arch::global_asm!(
     "__setup_str_norandmaps_mem:",
     ".asciz \"norandmaps\"",
     ".popsection",
-    ".pushsection .init.setup,\"a\",@progbits",
+    ".pushsection .init.setup,\"aw\",@progbits",
     ".balign 8",
     ".globl __setup_norandmaps_mem",
     "__setup_norandmaps_mem:",

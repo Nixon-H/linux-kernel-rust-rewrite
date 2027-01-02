@@ -556,3 +556,53 @@ were RESOLVED as real bugs this session. Remaining audit flags:
 - 649e6f7c correctness — rss, PT reclamation, export naming
 - c8f65a97 interface gate zero
 - (final handoff commit follows this edit)
+
+
+## BOOT-BLOCKER DIAGNOSIS UPDATE (end of session 6) — PRECISE RESUME POINT
+
+QEMU `-d int` tracing (working invocation: foreground `timeout 15
+qemu-system-x86_64 -kernel BZIMAGE -m 512 -smp 1 -display none -serial
+file:/dev/shm/qs.log -no-reboot -append "console=ttyS0" -d int,cpu_reset -D
+/dev/shm/qlog.txt`) shows the genuine-port kernel dies with this exact
+exception cascade:
+
+1. #PF (v=0e e=0000, not-present read) rip=memcpy_orig+0x54,
+   CR2=ffff888000014e98 (low direct-map — freshly allocated table memory)
+2. #PF rip=early_ioremap_pmd+0x54 (cascade — execution already outside
+   valid text; symbolic resolution approximate since local symbols collide)
+3. #UD (v=06) rip=**__pud_alloc+0x50** — terminal invalid opcode INSIDE
+   the global __pud_alloc export of the genuine port
+
+Diagnosis: early-boot page-table setup (pre-console, explaining zero
+output) reaches a ud2 in __pud_alloc. Candidate mechanisms in priority:
+  a. rust overflow-check panic in the table-alloc arithmetic — build uses
+     -Coverflow-checks=y; any wrapping requirement must use wrapping_*().
+     AUDIT EVERY arithmetic op in memory_pgtable.rs alloc chain
+     (pud_alloc_one/pmd_alloc_one/ctor/p4d_populate compositions).
+  b. rust panic! / unreachable / indexing panicking — same audit.
+  c. genuine BUG_ON-equivalent firing because the p4d-present/folded
+     composition is wrong for CONFIG_PGTABLE_LEVELS=4 — verify the folding
+     semantics of p4dp_get/p4d_present/p4d_populate under 4-level folding:
+     with folding, p4d is the pgd slot itself and allocation/population
+     invariants differ from the generic 5-level shape.
+  d. spin_lock_impl/mm_page_table_lock composition mismatch corrupting the
+     flow (less likely — would not ud2).
+Disassembly cross-check: objdump the genuine memory_rust.o __pud_alloc
+implementation body at +0x50 to identify the exact ud2 emission source
+(rustc labels panic/overflow paths in the llvm ir — match the surrounding
+call targets).
+Also fixed post-boot-test: .init.setup section flags were A, oracle is WA —
+corrected to "aw" pushsection; was not the boot cause (retested).
+
+Additional lead: genuine object emits .altinstructions 0x380 bytes/128
+relocs vs oracle 0x222/78 — size divergence is expected from rustc codegen
+but any malformed alt_instr record corrupts early-boot alternatives
+patching, exactly consistent with the pre-console crash cascade. Audit the
+alternatives emission in the abi lock/pv compositions against struct
+alt_instr (s32 instr_off, s32 repl_off, u16 cpuid, u8 instrlen, u8
+replacementlen+pad) before deeper code archaeology. The disassembly of
+__pud_alloc also shows a direct jmp into .altinstr_aux — verify whether
+the smp_wmb composition should be a plain compiler fence on x86 instead
+(smp_wmb on x86 is normally just a compiler barrier with NO instruction
+emission at all — an emitted jmp to altinstr_aux for a barrier is
+suspicious and possibly the malformed-alternatives source).
