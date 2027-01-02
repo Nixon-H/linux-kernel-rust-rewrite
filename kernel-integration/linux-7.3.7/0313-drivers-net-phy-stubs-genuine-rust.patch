@@ -1,0 +1,25 @@
+--- /dev/null
++++ b/drivers/net/phy/stubs_rust.rs
+@@ -0,0 +1,11 @@
++// SPDX-License-Identifier: GPL-2.0+
++//! Source-level Rust implementation of drivers/net/phy/stubs.c.
++
++#![allow(missing_docs)]
++
++use core::ffi::c_void;
++
++#[no_mangle]
++pub static mut phylib_stubs: *const c_void = core::ptr::null();
++
++kernel::export_c_symbol_gpl!(phylib_stubs);
+--- a/drivers/net/phy/Makefile
++++ b/drivers/net/phy/Makefile
+@@ -8,7 +8,7 @@
+ 
+ ifdef CONFIG_PHYLIB
+ # built-in whenever PHYLIB is built-in or module
+-obj-y				+= stubs.o
++obj-y				+= stubs_rust.o
+ endif
+ 
+ libphy-$(CONFIG_SWPHY)		+= swphy.o
