@@ -9894,3 +9894,7 @@ Replaced the object transcription with source-level `firmware_init()` and export
 ## 2027-01-02 — net/core/netevent.c transcription converted to genuine Rust
 
 Replaced the object transcription with source-level notifier wrappers (`kernel-rust/net/core/netevent.c.rs`, patch `0269-netevent-genuine-rust.patch`, `net/netevent.h` added to bindings). Warning-free compile; exports/undefined set/export metadata match the C oracle; zero panic references. Evidence: `evidence/netevent-genuine-20270102/`.
+
+## 2027-01-02 — drivers/base/firmware_loader/builtin/main.c transcription converted to genuine Rust
+
+Replaced the empty object transcription with a source-level `CONFIG_FW_LOADER`-guarded implementation (`kernel-rust/drivers/base/firmware_loader/builtin/main.c.rs`, patch `0277-firmware-builtin-main-genuine-rust.patch`). Warning-free compile; empty object and symbol/undefined parity match the C oracle under baseline-137. Evidence: `evidence/firmware-builtin-main-genuine-20270102/`.
