@@ -10210,3 +10210,7 @@ Replaced the object transcription with a source-level implementation (`kernel-ru
 ## 2027-01-02 — lib/crypto/mpi/mpi-mod.c converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/lib/crypto/mpi/mpi-mod.c.rs`, patch `0352-lib-crypto-mpi-mpi-mod-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined parity; zero panic/unwrap relocations. Evidence: `evidence/lib-crypto-mpi-mpi-mod-genuine-20270102/`.
+
+## 2027-01-02 — net/9p/trans_common.c converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation (`kernel-rust/net/9p/trans_common.c.rs`, patch `0353-net-9p-trans_common-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined parity; zero panic/unwrap relocations. Evidence: `evidence/net-9p-trans_common-genuine-20270102/`.
