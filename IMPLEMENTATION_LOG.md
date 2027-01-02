@@ -10587,6 +10587,10 @@ Replaced the object transcription with a source-level implementation (`kernel-ru
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/drivers/platform/x86/firmware_attributes_class.c.rs`, patch `0444-drivers-platform-x86-firmware-attributes-class-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined parity; class data/modinfo/export/addressable/initcall metadata parity; zero panic/unwrap relocations. Evidence: `evidence/drivers-platform-x86-firmware-attributes-class-genuine-20270102/`.
 
+## 2027-01-02 — drivers/cpufreq/cpufreq_governor_attr_set.c converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation (`kernel-rust/drivers/cpufreq/cpufreq_governor_attr_set.c.rs`, patch `0449-drivers-cpufreq-cpufreq-governor-attr-set-genuine-rust.patch`). Warning-free compile; oracle undefined and export metadata parity; matching sysfs ops layout; zero panic/unwrap relocations. Evidence: `evidence/drivers-cpufreq-cpufreq-governor-attr-set-genuine-20270102/`.
+
 ## 2027-01-02 — drivers/tty/serial/serial_ctrl.c converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/drivers/tty/serial/serial_ctrl.c.rs`, patch `0450-drivers-tty-serial-serial-ctrl-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined parity; matching device_driver data/modinfo/probe-remove behavior; zero panic/unwrap relocations. Evidence: `evidence/drivers-tty-serial-serial-ctrl-genuine-20270102/`.

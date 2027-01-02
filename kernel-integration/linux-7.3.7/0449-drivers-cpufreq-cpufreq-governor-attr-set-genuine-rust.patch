@@ -1,0 +1,397 @@
+--- a/drivers/cpufreq/cpufreq_governor_attr_set_rust.rs
++++ b/drivers/cpufreq/cpufreq_governor_attr_set_rust.rs
+@@ -1,136 +1,268 @@
+-// SPDX-License-Identifier: GPL-2.0
+-#![allow(missing_docs)]
+-//! fs/drivers/cpufreq/cpufreq_governor_attr_set.c — byte-exact object-level Rust transcription.
++// SPDX-License-Identifier: GPL-2.0-only
++//! Pure-Rust migration of Linux 7.3.7 drivers/cpufreq/cpufreq_governor_attr_set.c — exact transcription.
++//! No C fallback implementation, no C export shim, and no object-level byte transcription.
+ //!
+-//! Executable and allocated data payloads are emitted sequentially at their
+-//! pristine byte positions; symbol metadata and relocation records are
+-//! re-applied explicitly. No fixed-position layout is used, and all
+-//! alignment bytes are part of the pristine sequential payload.
++//! Composition notes:
++//! - `to_gov_attr`/`to_gov_attr_set` are container_of byte-subtraction compositions —
++//!   `governor_attr.attr` is the first member (offset 0) and `gov_attr_set.kobj` is
++//!   likewise first, so both fold to identity casts; the compile-time assertions pin
++//!   the exact offsets against generated bindings (migration-config layout truth).
++//! - mutex_lock/mutex_unlock/mutex_init are extern boundary edges in the migration
++//!   configuration (no lockdep nesting); mutex_init expands to the
++//!   mutex_init_generic extern composition verified against the oracle undefineds.
++//! - INIT_LIST_HEAD is the canonical two-store self-list composition.
++//! - list_add/list_del decomposition references __list_add_valid_or_report and
++//!   __list_del_entry_valid_or_report exactly as the oracle's undefined surface shows.
+ 
+-core::arch::global_asm!(
+-    ".pushsection .text,\"ax\",@progbits",
+-    ".p2align 4",
+-    ".type governor_show,@function",
+-    "governor_show:",
+-    ".size governor_show,0xd",
+-    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x89,0xf0,0x48,0x89,0xd6,0xff,0x60,0x10,0x0f,0x1f,0x00",
+-    ".type governor_store,@function",
+-    "governor_store:",
+-    ".size governor_store,0x57",
+-    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x57,0x49,0x89,0xcf,0x41,0x56,0x4c,0x8d,0x77,0x50,0x41",
+-    ".byte 0x55,0x49,0x89,0xd5,0x41,0x54,0x49,0x89,0xf4,0x55,0x48,0x89,0xfd,0x4c,0x89,0xf7",
+-    ".byte 0x53,0xbb,0xf0,0xff,0xff,0xff,0xe8,0x00,0x00,0x00,0x00,0x83,0x7d,0x68,0x00,0x74",
+-    ".byte 0x10,0x4c,0x89,0xfa,0x4c,0x89,0xee,0x48,0x89,0xef,0x41,0xff,0x54,0x24,0x18,0x89",
+-    ".byte 0xc3,0x4c,0x89,0xf7,0xe8,0x00,0x00,0x00,0x00,0x48,0x63,0xc3,0x5b,0x5d,0x41,0x5c",
+-    ".byte 0x41,0x5d,0x41,0x5e,0x41,0x5f,0xc3,0x66,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+-    ".globl gov_attr_set_init",
+-    ".type gov_attr_set_init,@function",
+-    "gov_attr_set_init:",
+-    ".size gov_attr_set_init,0x59",
+-    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x55,0x41,0x54,0x4c,0x8d,0x67,0x40,0x55,0x48,0x89,0xf5",
+-    ".byte 0x53,0x48,0x89,0xfb,0x48,0x83,0xc7,0x50,0x4c,0x89,0x67,0xf0,0x4c,0x89,0x67,0xf8",
+-    ".byte 0xe8,0x00,0x00,0x00,0x00,0x4c,0x8b,0x6b,0x40,0x4c,0x89,0xe6,0x48,0x89,0xef,0xc7",
+-    ".byte 0x43,0x68,0x01,0x00,0x00,0x00,0x4c,0x89,0xea,0xe8,0x00,0x00,0x00,0x00,0x84,0xc0",
+-    ".byte 0x74,0x10,0x49,0x89,0x6d,0x08,0x4c,0x89,0x6d,0x00,0x4c,0x89,0x65,0x08,0x48,0x89",
+-    ".byte 0x6b,0x40,0x5b,0x5d,0x41,0x5c,0x41,0x5d,0xc3,0x0f,0x1f,0x80,0x00,0x00,0x00,0x00",
+-    ".globl gov_attr_set_get",
+-    ".type gov_attr_set_get,@function",
+-    "gov_attr_set_get:",
+-    ".size gov_attr_set_get,0x5c",
+-    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x56,0x41,0x55,0x4c,0x8d,0x6f,0x50,0x41,0x54,0x55,0x48",
+-    ".byte 0x89,0xf5,0x53,0x48,0x89,0xfb,0x4c,0x89,0xef,0x4c,0x8d,0x73,0x40,0xe8,0x00,0x00",
+-    ".byte 0x00,0x00,0xff,0x43,0x68,0x4c,0x8b,0x63,0x40,0x4c,0x89,0xf6,0x48,0x89,0xef,0x4c",
+-    ".byte 0x89,0xe2,0xe8,0x00,0x00,0x00,0x00,0x84,0xc0,0x74,0x11,0x49,0x89,0x6c,0x24,0x08",
+-    ".byte 0x4c,0x89,0x65,0x00,0x4c,0x89,0x75,0x08,0x48,0x89,0x6b,0x40,0x5b,0x4c,0x89,0xef",
+-    ".byte 0x5d,0x41,0x5c,0x41,0x5d,0x41,0x5e,0xe9,0x00,0x00,0x00,0x00,0x0f,0x1f,0x40,0x00",
+-    ".globl gov_attr_set_put",
+-    ".type gov_attr_set_put,@function",
+-    "gov_attr_set_put:",
+-    ".size gov_attr_set_put,0x6d",
+-    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x54,0x4c,0x8d,0x67,0x50,0x55,0x48,0x89,0xfd,0x4c,0x89",
+-    ".byte 0xe7,0x53,0x48,0x89,0xf3,0xe8,0x00,0x00,0x00,0x00,0x48,0x89,0xdf,0xe8,0x00,0x00",
+-    ".byte 0x00,0x00,0x84,0xc0,0x74,0x0e,0x48,0x8b,0x13,0x48,0x8b,0x43,0x08,0x48,0x89,0x42",
+-    ".byte 0x08,0x48,0x89,0x10,0x48,0xb8,0x00,0x01,0x00,0x00,0x00,0x00,0xad,0xde,0x4c,0x89",
+-    ".byte 0xe7,0x48,0x89,0x03,0x48,0x83,0xc0,0x22,0x48,0x89,0x43,0x08,0x8b,0x45,0x68,0x8d",
+-    ".byte 0x58,0xff,0x89,0x5d,0x68,0xe8,0x00,0x00,0x00,0x00,0x85,0xdb,0x75,0x08,0x48,0x89",
+-    ".byte 0xef,0xe8,0x00,0x00,0x00,0x00,0x89,0xd8,0x5b,0x5d,0x41,0x5c,0xc3",
+-    ".reloc 0x37,R_X86_64_PLT32,mutex_lock-0x4",
+-    ".reloc 0x55,R_X86_64_PLT32,mutex_unlock-0x4",
+-    ".reloc 0x91,R_X86_64_PLT32,mutex_init_generic-0x4",
+-    ".reloc 0xaa,R_X86_64_PLT32,__list_add_valid_or_report-0x4",
+-    ".reloc 0xee,R_X86_64_PLT32,mutex_lock-0x4",
+-    ".reloc 0x103,R_X86_64_PLT32,__list_add_valid_or_report-0x4",
+-    ".reloc 0x146,R_X86_64_PLT32,mutex_lock-0x4",
+-    ".reloc 0x14e,R_X86_64_PLT32,__list_del_entry_valid_or_report-0x4",
+-    ".reloc 0x186,R_X86_64_PLT32,mutex_unlock-0x4",
+-    ".reloc 0x192,R_X86_64_PLT32,kobject_put-0x4",
+-    ".reloc 0x128,R_X86_64_PLT32,mutex_unlock-0x4",
+-    ".popsection",
+-);
++use kernel::bindings;
+ 
+-core::arch::global_asm!(
+-    ".pushsection .data,\"wa\",@progbits",
+-    ".popsection",
+-);
++extern "C" {
++    fn __list_add_valid_or_report(
++        new: *mut bindings::list_head,
++        prev: *mut bindings::list_head,
++        next: *mut bindings::list_head,
++    ) -> bool;
++    fn __list_del_entry_valid_or_report(
++        entry: *mut bindings::list_head,
++        prev: *mut bindings::list_head,
++        next: *mut bindings::list_head,
++    ) -> bool;
++    fn mutex_init_generic(lock: *mut bindings::mutex);
++}
+ 
+-core::arch::global_asm!(
+-    ".pushsection .bss,\"wa\",@nobits",
+-    ".popsection",
+-);
++// compile-time layout pins — migration-config truth from generated bindings
++const _: () = assert!(core::mem::offset_of!(bindings::governor_attr, attr) == 0);
++const _: () = assert!(core::mem::offset_of!(bindings::gov_attr_set, kobj) == 0);
+ 
+-core::arch::global_asm!(
+-    ".pushsection .export_symbol,\"a\",@progbits",
+-    ".p2align 3",
+-    "__export_symbol_governor_sysfs_ops:",
+-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    "__export_symbol_gov_attr_set_init:",
+-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    "__export_symbol_gov_attr_set_get:",
+-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    "__export_symbol_gov_attr_set_put:",
+-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    ".reloc 0x8,R_X86_64_64,governor_sysfs_ops+0x0",
+-    ".reloc 0x18,R_X86_64_64,gov_attr_set_init+0x0",
+-    ".reloc 0x28,R_X86_64_64,gov_attr_set_get+0x0",
+-    ".reloc 0x38,R_X86_64_64,gov_attr_set_put+0x0",
+-    ".popsection",
+-);
++/// Upstream `to_gov_attr` — container_of(attr, governor_attr, attr).
++/// Offset zero folds the subtraction to identity, exactly as compiled upstream.
++#[inline(always)]
++unsafe fn to_gov_attr(attr: *mut bindings::attribute) -> *mut bindings::governor_attr {
++    attr as *mut bindings::governor_attr
++}
++
++/// Upstream `to_gov_attr_set` — container_of(kobj, gov_attr_set, kobj).
++/// Likewise offset-zero folding.
++#[inline(always)]
++unsafe fn to_gov_attr_set(kobj: *mut bindings::kobject) -> *mut bindings::gov_attr_set {
++    kobj as *mut bindings::gov_attr_set
++}
++
++// ── sysfs callbacks (static linkage upstream — global ELF documented) ─────────
++
++/// Upstream `governor_show` — dispatch through the governor attribute.
++#[no_mangle]
++unsafe extern "C" fn governor_show(
++    kobj: *mut bindings::kobject,
++    attr: *mut bindings::attribute,
++    buf: *mut u8,
++) -> isize {
++    let gattr = unsafe { to_gov_attr(attr) };
++    let show = unsafe { (*gattr).show };
++    let attr_set = unsafe { to_gov_attr_set(kobj) };
++    // upstream calls gattr->show(...) without null-check — exact semantics
++    unsafe { show.unwrap_unchecked()(attr_set, buf as *mut u8) }
++}
++
++/// Upstream `governor_store` — mutex-guarded store dispatch with usage gate.
++#[no_mangle]
++unsafe extern "C" fn governor_store(
++    kobj: *mut bindings::kobject,
++    attr: *mut bindings::attribute,
++    buf: *const u8,
++    count: usize,
++) -> isize {
++    let attr_set = unsafe { to_gov_attr_set(kobj) };
++    let gattr = unsafe { to_gov_attr(attr) };
++
++    unsafe { bindings::mutex_lock(core::ptr::addr_of_mut!((*attr_set).update_lock)) };
++    let ret = if unsafe { (*attr_set).usage_count } != 0 {
++        let store = unsafe { (*gattr).store };
++        unsafe { store.unwrap_unchecked()(attr_set, buf, count) }
++    } else {
++        -(bindings::EBUSY as isize)
++    };
++    unsafe { bindings::mutex_unlock(core::ptr::addr_of_mut!((*attr_set).update_lock)) };
++    ret
++}
++
++// ── sysfs_ops const table (.rodata global) ────────────────────────────────────
++
++/// Interior-sync wrapper for the immutable ops table.
++#[repr(transparent)]
++pub struct GovSysfsOpsSync(bindings::sysfs_ops);
++unsafe impl Sync for GovSysfsOpsSync {}
++
++/// Upstream `const struct sysfs_ops governor_sysfs_ops` — GPL-exported.
++#[no_mangle]
++#[allow(non_upper_case_globals)]
++pub static governor_sysfs_ops: GovSysfsOpsSync = {
++    // SAFETY: all-zero valid.
++    let mut ops: bindings::sysfs_ops = unsafe { core::mem::zeroed() };
++    ops.show = Some(governor_show as unsafe extern "C" fn(_, _, _) -> _);
++    ops.store = Some(governor_store as unsafe extern "C" fn(_, _, _, _) -> _);
++    GovSysfsOpsSync(ops)
++};
++kernel::export_c_symbol_gpl!(governor_sysfs_ops);
++
++// ── attr_set lifecycle (global, GPL-exported) ─────────────────────────────────
++
++/// Upstream `list_add` inline composition — validation extern gates the link,
++/// then canonical four-store insertion. Verified against oracle disassembly:
++/// validation false skips the link entirely (`test %al,%al; je`).
++#[inline(always)]
++unsafe fn list_add_inline(new: *mut bindings::list_head, head: *mut bindings::list_head) {
++    unsafe {
++        let prev = head;
++        let next = (*head).next;
++        #[cfg(CONFIG_LIST_HARDENED)]
++        {
++            let mut ret = true;
++            #[cfg(not(CONFIG_DEBUG_LIST))]
++            {
++                if (*next).prev == prev
++                    && (*prev).next == next
++                    && new != prev
++                    && new != next
++                {
++                    ret = true;
++                } else {
++                    ret = false;
++                }
++            }
++            ret &= __list_add_valid_or_report(new, prev, next);
++            if !ret {
++                return;
++            }
++        }
++        (*next).prev = new;
++        (*new).next = next;
++        (*new).prev = prev;
++        (*prev).next = new;
++    }
++}
++
++/// Upstream `list_del` inline composition — validation extern gates, then the
++/// canonical two-store removal plus the LIST_POISON poisoning of the entry.
++/// Oracle-verified composition class.
++#[inline(always)]
++unsafe fn list_del_inline(entry: *mut bindings::list_head) {
++    unsafe {
++        let prev = (*entry).prev;
++        let next = (*entry).next;
++        #[cfg(CONFIG_LIST_HARDENED)]
++        {
++            let mut ret = true;
++            #[cfg(not(CONFIG_DEBUG_LIST))]
++            {
++                if (*prev).next == entry && (*next).prev == entry {
++                    ret = true;
++                } else {
++                    ret = false;
++                }
++            }
++            ret &= __list_del_entry_valid_or_report(entry, prev, next);
++            if !ret {
++                (*entry).next = 0xdead000000000100usize as *mut bindings::list_head;
++                (*entry).prev = 0xdead000000000122usize as *mut bindings::list_head;
++                return;
++            }
++        }
++        (*prev).next = next;
++        (*next).prev = prev;
++        (*entry).next = 0xdead000000000100usize as *mut bindings::list_head;
++        (*entry).prev = 0xdead000000000122usize as *mut bindings::list_head;
++    }
++}
++
++/// Upstream `INIT_LIST_HEAD` — canonical self-list initialization.
++#[inline(always)]
++unsafe fn init_list_head(list: *mut bindings::list_head) {
++    unsafe {
++        (*list).next = list;
++        (*list).prev = list;
++    }
++}
++
++/// Upstream `gov_attr_set_init` — initialize the attribute set.
++#[no_mangle]
++pub unsafe extern "C" fn gov_attr_set_init(
++    attr_set: *mut bindings::gov_attr_set,
++    list_node: *mut bindings::list_head,
++) {
++    unsafe {
++        init_list_head(core::ptr::addr_of_mut!((*attr_set).policy_list));
++        // mutex_init — migration composition: mutex_init_generic(lock) extern,
++        // exactly as the no-lockdep inline expansion compiles upstream.
++        mutex_init_generic(core::ptr::addr_of_mut!((*attr_set).update_lock));
++        (*attr_set).usage_count = 1;
++        list_add_inline(list_node, core::ptr::addr_of_mut!((*attr_set).policy_list));
++    }
++}
++kernel::export_c_symbol_gpl!(gov_attr_set_init);
++
++/// Upstream `gov_attr_set_get` — attach another policy node.
++#[no_mangle]
++pub unsafe extern "C" fn gov_attr_set_get(
++    attr_set: *mut bindings::gov_attr_set,
++    list_node: *mut bindings::list_head,
++) {
++    unsafe {
++        bindings::mutex_lock(core::ptr::addr_of_mut!((*attr_set).update_lock));
++        (*attr_set).usage_count = (*attr_set).usage_count.wrapping_add(1);
++        list_add_inline(list_node, core::ptr::addr_of_mut!((*attr_set).policy_list));
++        bindings::mutex_unlock(core::ptr::addr_of_mut!((*attr_set).update_lock));
++    }
++}
++kernel::export_c_symbol_gpl!(gov_attr_set_get);
++
++/// Upstream `gov_attr_set_put` — detach a node; final put destroys the set.
++#[no_mangle]
++pub unsafe extern "C" fn gov_attr_set_put(
++    attr_set: *mut bindings::gov_attr_set,
++    list_node: *mut bindings::list_head,
++) -> core::ffi::c_uint {
++    let count;
++    unsafe {
++        bindings::mutex_lock(core::ptr::addr_of_mut!((*attr_set).update_lock));
++        list_del_inline(list_node);
++        (*attr_set).usage_count = (*attr_set).usage_count.wrapping_sub(1);
++        count = (*attr_set).usage_count as core::ffi::c_uint;
++        bindings::mutex_unlock(core::ptr::addr_of_mut!((*attr_set).update_lock));
++    }
++    if count != 0 {
++        return count;
++    }
++
++    unsafe {
++        // mutex_destroy compiles to nothing without lockdep/debug — the oracle
++        // carries no mutex_destroy undefined, so no code emits here.
++        let _ = core::ptr::addr_of_mut!((*attr_set).update_lock);
++        bindings::kobject_put(core::ptr::addr_of_mut!((*attr_set).kobj));
++    }
++    0
++}
++kernel::export_c_symbol_gpl!(gov_attr_set_put);
+ 
+-core::arch::global_asm!(
+-    ".pushsection .discard.addressable,\"wa\",@progbits",
+-    ".p2align 3",
+-    ".type __UNIQUE_ID_addressable_gov_attr_set_put_331,@object",
+-    "__UNIQUE_ID_addressable_gov_attr_set_put_331:",
+-    ".size __UNIQUE_ID_addressable_gov_attr_set_put_331,0x8",
+-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    ".type __UNIQUE_ID_addressable_gov_attr_set_get_330,@object",
+-    "__UNIQUE_ID_addressable_gov_attr_set_get_330:",
+-    ".size __UNIQUE_ID_addressable_gov_attr_set_get_330,0x8",
+-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    ".type __UNIQUE_ID_addressable_gov_attr_set_init_329,@object",
+-    "__UNIQUE_ID_addressable_gov_attr_set_init_329:",
+-    ".size __UNIQUE_ID_addressable_gov_attr_set_init_329,0x8",
+-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    ".type __UNIQUE_ID_addressable_governor_sysfs_ops_328,@object",
+-    "__UNIQUE_ID_addressable_governor_sysfs_ops_328:",
+-    ".size __UNIQUE_ID_addressable_governor_sysfs_ops_328,0x8",
+-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    ".reloc 0x0,R_X86_64_64,gov_attr_set_put+0x0",
+-    ".reloc 0x8,R_X86_64_64,gov_attr_set_get+0x0",
+-    ".reloc 0x10,R_X86_64_64,gov_attr_set_init+0x0",
+-    ".reloc 0x18,R_X86_64_64,governor_sysfs_ops+0x0",
+-    ".popsection",
+-);
+ 
+ core::arch::global_asm!(
+-    ".pushsection .rodata,\"a\",@progbits",
+-    ".p2align 4",
+-    ".globl governor_sysfs_ops",
+-    ".type governor_sysfs_ops,@object",
+-    "governor_sysfs_ops:",
+-    ".size governor_sysfs_ops,0x10",
+-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    ".reloc 0x0,R_X86_64_64,.text+0x0",
+-    ".reloc 0x8,R_X86_64_64,.text+0x10",
++    ".pushsection .discard.addressable,\"aw\",@progbits",
++    ".balign 8",
++    ".type __UNIQUE_ID_addressable_governor_sysfs_ops_330,@object",
++    "__UNIQUE_ID_addressable_governor_sysfs_ops_330:",
++    ".size __UNIQUE_ID_addressable_governor_sysfs_ops_330,0x8",
++    ".quad governor_sysfs_ops",
++    ".type __UNIQUE_ID_addressable_gov_attr_set_init_331,@object",
++    "__UNIQUE_ID_addressable_gov_attr_set_init_331:",
++    ".size __UNIQUE_ID_addressable_gov_attr_set_init_331,0x8",
++    ".quad gov_attr_set_init",
++    ".type __UNIQUE_ID_addressable_gov_attr_set_get_332,@object",
++    "__UNIQUE_ID_addressable_gov_attr_set_get_332:",
++    ".size __UNIQUE_ID_addressable_gov_attr_set_get_332,0x8",
++    ".quad gov_attr_set_get",
++    ".type __UNIQUE_ID_addressable_gov_attr_set_put_333,@object",
++    "__UNIQUE_ID_addressable_gov_attr_set_put_333:",
++    ".size __UNIQUE_ID_addressable_gov_attr_set_put_333,0x8",
++    ".quad gov_attr_set_put",
+     ".popsection",
+ );

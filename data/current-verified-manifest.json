@@ -6025,11 +6025,11 @@
    "integrated_path": "drivers/cpufreq/cpufreq_governor_attr_set_rust.rs",
    "kind": "c_source",
    "paradigm": "source-level-rust",
-   "sha256": "a93509f19e146985a8cb9817d0d07c66d9e2a1a73996b7df3131a28e4d65eb8c",
+   "sha256": "7d4f45fc544ab96949f5ae5e198ffdbed11a07bea09087f2ae3c8d996eaa1b46",
    "source_path": "drivers/cpufreq/cpufreq_governor_attr_set.c",
    "tier": "source-level-genuine",
-   "tier_upgrade_date": "2026-12-28",
-   "verification": "compile_genuine_port CLEAN + oracle_interface_diff MATCH + independent re-verification + integrated-boot KUnit PASS"
+   "tier_upgrade_date": "2027-01-02",
+   "verification": "source-level Rust port; baseline kbuild compile warning-free; oracle undefined symbol set and export/addressable metadata parity; matching sysfs ops layout; zero panic/unwrap relocations"
   },
   {
    "artifact_path": "kernel-rust/drivers/tty/serial/8250/8250_early.c.rs",
@@ -295759,6 +295759,7 @@
   "0445-drivers-clk-bcm-clk-hr2-genuine-rust.patch",
   "0446-drivers-clk-bcm-clk-bcm63xx-genuine-rust.patch",
   "0444-drivers-platform-x86-firmware-attributes-class-genuine-rust.patch",
+  "0449-drivers-cpufreq-cpufreq-governor-attr-set-genuine-rust.patch",
   "0450-drivers-tty-serial-serial-ctrl-genuine-rust.patch"
  ],
  "patch_touched_missing": [
