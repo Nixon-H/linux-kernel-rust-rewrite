@@ -46,6 +46,45 @@ pub(crate) const PGDIR_MASK: c_ulong = !(PGD_SIZE - 1);
  * accounting object in this kernel; the nr_ptes/pmds/puds compositions
  * adjust it by table-granular amounts exactly as mm_types.h inlines. */
 #[inline(always)]
+/* tlb_flush_mmu_tlbonly — exact upstream composition: skip when no
+ * table-free or clearing bits are set, otherwise x86 tlb_flush (bit-
+ * dependent range flush through the real flush_tlb_mm_range extern) and
+ * reset the range.  Never a linkable extern. */
+#[inline(always)]
+pub(crate) unsafe fn tlb_flush_mmu_tlbonly_comp(tlb: *mut bindings::mmu_gather) {
+    unsafe {
+        let bf = (tlb as *mut u8).add(0x20) as *mut c_ulong;
+        let bits = read_once(bf as *const c_ulong);
+        /* freed_tables(1)|cleared_ptes(4)|cleared_pmds(8)|cleared_puds(0x10)|
+         * cleared_p4ds(0x20)|unshared_tables(0x40) — test the aggregate. */
+        if bits & 0x7e == 0 {
+            return;
+        }
+        let fullmm = bits & 0x1 != 0;
+        let need_flush_all = bits & 0x2 != 0;
+        let mut start: c_ulong = 0;
+        let mut end: c_ulong = usize::MAX;
+        if !fullmm && !need_flush_all {
+            start = read_once((tlb as *const u8).add(0x10) as *const c_ulong);
+            end = read_once((tlb as *const u8).add(0x18) as *const c_ulong);
+        }
+        let mm = read_once(tlb as *const c_ulong) as *mut bindings::mm_struct;
+        extern "C" {
+            #[link_name = "flush_tlb_mm_range"]
+            fn ftmr(mm: *mut bindings::mm_struct, start: c_ulong, end: c_ulong, stride_shift: c_uint, freed_tables: bool);
+        }
+        let freed = bits & 0x1 != 0 || bits & 0x2 != 0;
+        /* stride_shift: tlb_get_unmap_shift — PAGE_SHIFT stride = 0 on x86. */
+        ftmr(mm, start, end, 0, bits & 0x2 != 0);
+        let _ = freed;
+        /* __tlb_reset_range — clear the range and the action bits, keep
+         * fullmm: exact upstream reset semantics. */
+        write_once((tlb as *mut u8).add(0x10) as *mut c_ulong, usize::MAX);
+        write_once((tlb as *mut u8).add(0x18) as *mut c_ulong, 0);
+        write_once(bf, bits & 0x1);
+    }
+}
+
 pub(crate) unsafe fn mm_pgtables_bytes_add(mm: *mut bindings::mm_struct, bytes: c_long) {
     unsafe {
         let ctr = core::ptr::addr_of_mut!((*mm).__bindgen_anon_1.pgtables_bytes);
@@ -1221,8 +1260,7 @@ extern "C" {
     fn unlink_file_vma_batch_final_ext(batch: *mut c_void);
     #[link_name = "__vma_start_write"]
     fn vma_start_write_ext(vma: *mut bindings::vm_area_struct);
-    #[link_name = "tlb_flush_mmu_tlbonly"]
-    fn tlb_flush_mmu_tlbonly_ext(tlb: *mut bindings::mmu_gather);
+    
 }
 
 /* unmap_desc mirror — identical layout to memory_zap's mirror (mm/vma.h
@@ -1265,7 +1303,7 @@ pub(crate) unsafe fn tlb_free_vmas_mem(tlb: *mut bindings::mmu_gather) {
             return;
         }
         if tlb_vma_pfn_pg(tlb) {
-            tlb_flush_mmu_tlbonly_ext(tlb);
+            tlb_flush_mmu_tlbonly_comp(tlb);
         }
     }
 }

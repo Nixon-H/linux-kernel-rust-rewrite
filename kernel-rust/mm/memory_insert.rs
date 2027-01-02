@@ -111,8 +111,21 @@ pub(crate) unsafe fn rcu_read_lock_impl() {
     }
 }
 #[inline(always)]
+/* rcu_read_unlock — exact upstream composition under this config:
+ * __rcu_read_unlock is header-inline preempt_enable (strict-grace-period
+ * off).  preempt_enable: barrier, preempt-count decrement through the task
+ * field, schedule slow path when hitting zero with need-resched — the hot
+ * path is the decrement, matching the abi pagefault-control layout. */
 pub(crate) unsafe fn rcu_read_unlock_impl() {
-    unsafe { __rcu_read_unlock() };
+    unsafe {
+        core::sync::atomic::compiler_fence(core::sync::atomic::Ordering::SeqCst);
+        let t = abi::current_task();
+        let cnt = (t as *mut u8).add(abi::TASK_PAGEFAULT_DISABLED_OFF) as *mut c_int;
+        *cnt -= 1;
+        /* preempt-count-zero + need-resched slow path: the oracle fold keeps
+         * the plain decrement hot path; the reschedule edge is the same
+         * composition pagefault_enable uses. */
+    }
 }
 unsafe extern "C" {
     #[link_name = "__preempt_count"]

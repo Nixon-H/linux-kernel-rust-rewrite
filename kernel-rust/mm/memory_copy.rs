@@ -321,13 +321,23 @@ pub(crate) unsafe fn folio_ref_add(folio: *mut bindings::folio, nr: c_int) {
 pub(crate) unsafe fn folio_ref_sub(folio: *mut bindings::folio, nr: c_int) {
     unsafe { folio_ref_add(folio, -nr) };
 }
+/* folio_put — exact upstream inline composition: atomic dec-and-test on
+ * the folio refcount, slow path through the real global __folio_put.
+ * folio_put is only ever a local-emitted inline in this kernel — never a
+ * linkable extern. */
 #[inline(always)]
 pub(crate) unsafe fn folio_put(folio: *mut bindings::folio) {
-    unsafe { folio_put_impl(folio) };
-}
-unsafe extern "C" {
-    #[link_name = "folio_put"]
-    fn folio_put_impl(folio: *mut bindings::folio);
+    unsafe {
+        let rc = core::ptr::addr_of_mut!((*folio).__bindgen_anon_1.page._refcount.counter) as *mut core::sync::atomic::AtomicI32;
+        let zero = (*rc).fetch_sub(1, core::sync::atomic::Ordering::AcqRel) == 1;
+        if zero {
+            extern "C" {
+                #[link_name = "__folio_put"]
+                fn fp(f: *mut bindings::folio);
+            }
+            fp(folio);
+        }
+    }
 }
 #[inline(always)]
 pub(crate) unsafe fn folio_test_anon(folio: *mut bindings::folio) -> bool {

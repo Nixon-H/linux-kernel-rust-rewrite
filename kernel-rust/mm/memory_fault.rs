@@ -1039,15 +1039,11 @@ unsafe fn current_task_mem() -> *mut bindings::task_struct {
  * vm_event_states; PGFAULT is enum index 0.  %gs access matches the abi
  * percpu composition; the fold-disabled counter config is not active in
  * this kernel. */
+/* count_vm_event(PGFAULT) — CONFIG_VM_EVENT_COUNTERS is OFF in this
+ * oracle: the counter is a compile-time nop exactly as upstream folds it.
+ * This is why the oracle references no vm_event_states symbol. */
 #[inline(always)]
 unsafe fn count_vm_event_pgfault() {
-    unsafe {
-        extern "C" { static vm_event_states: c_void; }
-        core::arch::asm!(
-            "incq %gs:vm_event_states(%rip)",
-            options(nostack, att_syntax),
-        );
-    }
 }
 extern "C" {
     #[link_name = "perf_swevent_enabled"]

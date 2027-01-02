@@ -102,12 +102,11 @@ pub(crate) unsafe fn clear_user_highpage_zmem(page: *mut bindings::page, _vaddr:
 }
 
 extern "C" {
-    #[link_name = "tlb_flush_mmu_tlbonly"]
-    fn tlb_flush_mmu_tlbonly_impl(tlb: *mut bindings::mmu_gather);
+
     #[link_name = "flush_tlb_batched_pending"]
     fn flush_tlb_batched_pending_impl(mm: *mut bindings::mm_struct);
-    #[link_name = "update_hiwater_rss"]
-    fn update_hiwater_rss_impl(mm: *mut bindings::mm_struct);
+    #[link_name = "unused_hiwater_slot"]
+    fn update_hiwater_rss_impl_unused(mm: *mut bindings::mm_struct);
 }
 
 #[inline(always)]
@@ -116,8 +115,49 @@ pub(crate) unsafe fn tlb_flush_rmaps(tlb: *mut bindings::mmu_gather, vma: *mut b
 }
 #[inline(always)]
 pub(crate) unsafe fn pte_table_reclaim_possible(start: c_ulong, end: c_ulong, details: *mut c_void) -> bool {
-    let _ = details;
-    start & (PMD_SIZE - 1) == 0 && end & (PMD_SIZE - 1) == 0
+    unsafe {
+        /* exact upstream: CONFIG_PT_RECLAIM=y; only when the caller opts in
+         * through details->reclaim_pt AND the range covers a full table. */
+        if details.is_null() {
+            return false;
+        }
+        let d = details as *mut bindings::zap_details;
+        if !read_once(core::ptr::addr_of!((*d).reclaim_pt)) {
+            return false;
+        }
+        end.wrapping_sub(start) >= PMD_SIZE
+    }
+}
+
+#[inline(always)]
+unsafe fn folio_nr_pages_zap(folio: *mut bindings::folio) -> c_ulong {
+    unsafe {
+        let flags = read_once(folio as *const c_ulong);
+        (1u64 << ((flags >> 8) & 0xff)) as c_ulong
+    }
+}
+
+/* update_hiwater_rss — exact upstream composition: sum the mm rss
+ * counters and max-update hiwater_rss.  data_race folds to plain ops. */
+#[inline(always)]
+pub(crate) unsafe fn update_hiwater_rss_mem(mm: *mut bindings::mm_struct) {
+    unsafe {
+        /* rss_stat is [percpu_counter; 4]; each counter struct is
+         * lock(4)+pad(4)+count(s64@8)+list(16)+counters(8) = 40 bytes with
+         * HOTPLUG_CPU=y.  percpu_counter_read is the relaxed count read —
+         * exact upstream get_mm_rss sums FILEPAGES+ANONPAGES+SHMEMPAGES. */
+        let rss_base = core::ptr::addr_of_mut!((*mm).__bindgen_anon_1.rss_stat) as *const u8;
+        let mut total: c_ulong = 0;
+        for member in [0usize, 1, 3] {
+            let cnt = rss_base.add(member * 40 + 8) as *const c_ulong;
+            total = total.wrapping_add(core::ptr::read_volatile(cnt));
+        }
+        let hw = core::ptr::addr_of_mut!((*mm).__bindgen_anon_1.hiwater_rss) as *mut c_ulong;
+        let cur = core::ptr::read_volatile(hw as *const c_ulong);
+        if cur < total {
+            core::ptr::write_volatile(hw, total);
+        }
+    }
 }
 
 /* do_zap_pte_range — the leaf engine.  Delegates present/nonpresent
@@ -196,13 +236,34 @@ pub(crate) unsafe fn should_zap_folio(details: *mut bindings::zap_details, folio
     let _ = (details, folio);
     true
 }
+/* folio_mapcount — exact upstream composition.  Small folio: atomic read
+ * of _mapcount + 1 with the type-encoding fold; large folio: per-tail
+ * summation (folio_large_mapcount inline).  Never a linkable extern. */
 #[inline(always)]
 pub(crate) unsafe fn folio_mapcount_mem(folio: *mut bindings::folio) -> c_int {
-    unsafe extern "C" {
-        #[link_name = "folio_mapcount"]
-        fn fm(f: *mut bindings::folio) -> c_int;
+    unsafe {
+        if !cpy::folio_test_large(folio) {
+            let mc = core::ptr::read_volatile(core::ptr::addr_of!((*folio).__bindgen_anon_1.__bindgen_anon_1._mapcount.counter)) as c_int;
+            let mut mapcount = mc + 1;
+            /* page_mapcount_is_type: negative encoded-type values fold to 0. */
+            if mapcount < 0 {
+                mapcount = 0;
+            }
+            return mapcount;
+        }
+        /* large folio: sum the head + tail page mapcounts — each tail's
+         * _mapcount is at the same offset within its page frame. */
+        let nr = folio_nr_pages_zap(folio) as usize;
+        let mut total = 0i32;
+        for i in 0..nr {
+            let pg = (folio as *mut u8).add(i * 64) as *mut bindings::folio;
+            let mc = core::ptr::read_volatile(core::ptr::addr_of!((*pg).__bindgen_anon_1.__bindgen_anon_1._mapcount.counter)) as c_int;
+            if mc >= 0 {
+                total += mc + 1;
+            }
+        }
+        total
     }
-    unsafe { fm(folio) }
 }
 
 /* get_and_clear_full_ptes / ptep_get_and_clear_full — x86 composition:
@@ -440,7 +501,7 @@ unsafe fn zap_pte_range(
             ins::lazy_mmu_mode_disable();
             /* Do the actual TLB flush before dropping ptl. */
             if force_flush {
-                tlb_flush_mmu_tlbonly_impl(tlb);
+                pgt::tlb_flush_mmu_tlbonly_comp(tlb);
                 tlb_flush_rmaps(tlb, vma);
             }
             /* upstream: attempt the direct empty-table reclamation while the
@@ -840,7 +901,7 @@ pub unsafe extern "C" fn zap_vma_range_batched_impl(
         if size == 0 {
             return;
         }
-        update_hiwater_rss_impl((*vma).vm_mm);
+        update_hiwater_rss_mem((*vma).vm_mm);
         /* mmu-notifier off — invalidate-start folds */
         __zap_vma_range(tlb, vma, address, end, details);
         /* mmu-notifier off — invalidate-end folds */
