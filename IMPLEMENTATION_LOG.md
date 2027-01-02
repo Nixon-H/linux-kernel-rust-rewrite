@@ -10271,6 +10271,10 @@ Replaced the object transcription with a source-level implementation. Evidence: 
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/lib/debug_locks.c.rs`, patch `0368-lib-debug_locks-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined parity; zero panic/unwrap relocations. Evidence: `evidence/lib-debug_locks-genuine-20270102/`.
 
+## 2027-01-02 — lib/math/int_sqrt.c converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation. Evidence: `evidence/lib-math-int_sqrt-genuine-20270102/`.
+
 ## 2027-01-02 — lib/math/reciprocal_div.c converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation. Evidence: `evidence/lib-math-reciprocal_div-genuine-20270102/`.
