@@ -10503,6 +10503,10 @@ Replaced the object transcription with a source-level implementation (`kernel-ru
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/lib/seq_buf.c.rs`, patch `0425-lib-seq-buf-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined parity; zero panic/unwrap relocations. Evidence: `evidence/lib-seq-buf-genuine-20270102/`.
 
+## 2027-01-02 — drivers/block/null_blk/trace.c converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation (`kernel-rust/drivers/block/null_blk/trace.c.rs`, patch `0426-drivers-block-null-blk-trace-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined parity; zero panic/unwrap relocations. Evidence: `evidence/drivers-block-null-blk-trace-genuine-20270102/`.
+
 ## 2027-01-02 — drivers/gpu/drm/display/drm_display_helper_mod.c converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/drivers/gpu/drm/display/drm_display_helper_mod.c.rs`, patch `0427-drivers-gpu-drm-display-drm-display-helper-mod-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined parity; function layouts match. Evidence: `evidence/drivers-gpu-drm-display-drm-display-helper-mod-genuine-20270102/`.
