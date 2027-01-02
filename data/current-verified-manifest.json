@@ -22446,14 +22446,17 @@
   },
   {
    "artifact_path": "kernel-rust/drivers/clk/mxs/clk.c.rs",
-   "integrated_path": null,
+   "integrated_path": "drivers/clk/mxs/clk_rust.rs",
    "kind": "bulk-transcription",
    "reference_obj": "drivers/clk/mxs/clk.o",
    "reference_obj_sha256": "9ae493c92e52cc59ae5a43e02b92f0e3f2b261958f036b30eaae86d32c792fca",
-   "sha256": "9b06f5d5942b3af59184455aeab3a27f4068d34f4a1dfae6a119a2f8822b2506",
+   "sha256": "ff48c90f5fa1534bd7863e85891e638b26235a9aed701c762f764f1d34cfb928",
    "source_path": "drivers/clk/mxs/clk.c",
-   "verification": "verify_artifact positional deep gate PASS",
-   "wave": "c-drivers-clk-2"
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations",
+   "wave": "c-drivers-clk-2",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02",
+   "paradigm": "source-level-rust"
   },
   {
    "artifact_path": "kernel-rust/drivers/clk/nuvoton/clk-ma35d1-divider.c.rs",
@@ -294537,7 +294540,8 @@
   "0299-lib-argv_split-genuine-rust.patch",
   "0300-lib-cmpxchg-emu-genuine-rust.patch",
   "0301-fs-ceph-ceph_frag-genuine-rust.patch",
-  "0302-lib-ucmpdi2-genuine-rust.patch"
+  "0302-lib-ucmpdi2-genuine-rust.patch",
+  "0304-drivers-clk-mxs-clk-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",

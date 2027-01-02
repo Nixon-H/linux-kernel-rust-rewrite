@@ -10012,3 +10012,7 @@ Replaced the object transcription with a source-level implementation (`kernel-ru
 ## 2027-01-02 — lib/ucmpdi2.c converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/lib/ucmpdi2.c.rs`, patch `0302-lib-ucmpdi2-genuine-rust.patch`). Warning-free compile; zero panic/unwrap relocations. Evidence: `evidence/lib-ucmpdi2-genuine-20270102/`.
+
+## 2027-01-02 — drivers/clk/mxs/clk.c converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation (`kernel-rust/drivers/clk/mxs/clk.c.rs`, patch `0304-drivers-clk-mxs-clk-genuine-rust.patch`). Warning-free compile; undefined symbol matches the C oracle; zero panic/unwrap relocations. Evidence: `evidence/drivers-clk-mxs-clk-genuine-20270102/`.
