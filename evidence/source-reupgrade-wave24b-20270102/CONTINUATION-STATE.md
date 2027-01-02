@@ -388,6 +388,17 @@ Critical corrections versus earlier guesses:
   (REAL issue — cross-module extern decls disagree; fix at integration),
   rest trivial. Warning-free gate NOT yet met.
 
+### SESSION-4 TAIL: extern canonicalization (committed separately)
+- folio_add_new_anon_rmap canonical (folio, vma, addr, flags) — abi fixed,
+  fault/callers pass RMAP_NONE=0. folio_move_anon_rmap canonical 2-arg.
+  pte_offset_map_rw_nolock canonical 5-arg (abi was missing pmdval).
+  get_user_pages_remote canonical 7-arg with locked param. expand_stack
+  canonical (vma, addr) — access had a REAL BUG passing mm as vma.
+  Redeclare warnings 10→4.
+- AUDIT-FLAG: memory_access.rs follow_pfnmap expand branch was restructured
+  (`vma0 null || expand != 0`); polarity vs upstream `if (!vma ||
+  expand_stack(vma, addr) < 0)` needs verification — do not trust before audit.
+
 ### REMAINING FOR SESSION 5 (priority order)
 1. Fix the 10 extern-redeclare signature drifts (real correctness issue).
 2. Rewire percpu_counter/ptep_set_access_flags/pfnmap externs per oracle truth.

@@ -228,7 +228,7 @@ pub unsafe extern "C" fn set_pte_range_impl(
             entry = ins::pte_mkdirty(entry);
         }
         if write && vma_flags_raw(vma) & VM_SHARED == 0 {
-            folio_add_new_anon_rmap_mem(folio, vma, addr, 1);
+            folio_add_new_anon_rmap_mem(folio, vma, addr, 0);
             folio_add_lru_vma_mem(folio, vma);
         } else {
             folio_add_file_rmap_ptes_mem(folio, page, nr as c_int, vma);
@@ -431,7 +431,7 @@ unsafe fn do_anonymous_page(vmf: *mut bindings::vm_fault) -> c_uint {
         write_once(core::ptr::addr_of_mut!((*vmf).page), folio as *mut bindings::page);
         set_pte_at((*vma).vm_mm, addr, pte, entry);
         ins::update_mmu_cache(vma, addr, pte);
-        folio_add_new_anon_rmap_mem(folio, vma, addr, 1);
+        folio_add_new_anon_rmap_mem(folio, vma, addr, 0);
         folio_add_lru_vma_mem(folio, vma);
         ins::pte_unmap_unlock(pte, ptl);
         0
@@ -739,7 +739,7 @@ unsafe fn wp_page_copy_mem(vmf: *mut bindings::vm_fault) -> c_uint {
         if !old_page.is_null() {
             folio_remove_rmap_ptes_mem(old_page as *mut bindings::folio, old_page, 1, vma);
         }
-        folio_add_new_anon_rmap_mem(folio, vma, addr, 1);
+        folio_add_new_anon_rmap_mem(folio, vma, addr, 0);
         folio_add_lru_vma_mem(folio, vma);
         cpy::folio_put(old_page as *mut bindings::folio);
         ins::pte_unmap_unlock(ptep, newptl);

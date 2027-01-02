@@ -3540,7 +3540,7 @@ unsafe extern "C" {
     pub(crate) fn pmd_clear_bad(pmd: *mut bindings::pmd_t);
     pub(crate) fn pte_mkwrite(pte: bindings::pte_t, vma: *mut bindings::vm_area_struct) -> bindings::pte_t;
     pub(crate) fn pte_offset_map_lock(mm: *mut bindings::mm_struct, pmd: *mut bindings::pmd_t, addr: c_ulong, ptlp: *mut *mut bindings::spinlock) -> *mut bindings::pte_t;
-    pub(crate) fn pte_offset_map_rw_nolock(mm: *mut bindings::mm_struct, pmd: *mut bindings::pmd_t, addr: c_ulong, ptlp: *mut *mut bindings::spinlock) -> *mut bindings::pte_t;
+    pub(crate) fn pte_offset_map_rw_nolock(mm: *mut bindings::mm_struct, pmd: *mut bindings::pmd_t, addr: c_ulong, pmdval: *mut bindings::pmd_t, ptlp: *mut *mut bindings::spinlock) -> *mut bindings::pte_t;
     pub(crate) fn pte_alloc_one(mm: *mut bindings::mm_struct) -> *mut bindings::page;
     pub(crate) fn ___pte_free_tlb(tlb: *mut bindings::mmu_gather, pgtable: *mut bindings::page);
     pub(crate) fn ___pmd_free_tlb(tlb: *mut bindings::mmu_gather, pgtable: *mut bindings::page);
@@ -3564,9 +3564,9 @@ unsafe extern "C" {
     pub(crate) fn can_change_pte_writable(pte: bindings::pte_t, vma: *mut bindings::vm_area_struct, addr: c_ulong) -> bool;
     pub(crate) fn folio_add_file_rmap_ptes(folio: *mut bindings::folio, page: *mut bindings::page, nr: c_int, vma: *mut bindings::vm_area_struct);
     pub(crate) fn folio_add_lru_vma(folio: *mut bindings::folio, vma: *mut bindings::vm_area_struct);
-    pub(crate) fn folio_add_new_anon_rmap(folio: *mut bindings::folio, page: *mut bindings::page, vma: *mut bindings::vm_area_struct, addr: c_ulong);
+    pub(crate) fn folio_add_new_anon_rmap(folio: *mut bindings::folio, vma: *mut bindings::vm_area_struct, addr: c_ulong, flags: c_int);
     pub(crate) fn folio_remove_rmap_ptes(folio: *mut bindings::folio, page: *mut bindings::page, nr: c_int, vma: *mut bindings::vm_area_struct);
-    pub(crate) fn folio_move_anon_rmap(folio: *mut bindings::folio, page: *mut bindings::page, vma: *mut bindings::vm_area_struct);
+    pub(crate) fn folio_move_anon_rmap(folio: *mut bindings::folio, vma: *mut bindings::vm_area_struct);
     pub(crate) fn folio_mark_accessed(folio: *mut bindings::folio);
     pub(crate) fn folio_mark_dirty(folio: *mut bindings::folio) -> bool;
     pub(crate) fn folio_mark_dirty_lock(folio: *mut bindings::folio) -> bool;
