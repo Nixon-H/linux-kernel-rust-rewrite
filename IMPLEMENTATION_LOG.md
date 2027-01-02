@@ -10410,3 +10410,7 @@ Replaced the object transcription with source-level table definitions (`kernel-r
 ## 2027-01-02 — sound/soc/intel/common/soc-acpi-intel-lnl-match.c converted to genuine Rust
 
 Replaced the object transcription with source-level table definitions (`kernel-rust/sound/soc/intel/common/soc-acpi-intel-lnl-match.c.rs`, patch `0402-sound-soc-intel-common-soc-acpi-intel-lnl-match-genuine-rust.patch`). Warning-free compile; oracle symbol size/undefined parity; zero panic/unwrap relocations. Evidence: `evidence/sound-soc-intel-common-soc-acpi-intel-lnl-match-genuine-20270102/`.
+
+## 2027-01-02 — sound/soc/intel/common/sof-function-topology-lib.c converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation (`kernel-rust/sound/soc/intel/common/sof-function-topology-lib.c.rs`, patch `0404-sound-soc-intel-common-sof-function-topology-lib-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined parity; zero panic/unwrap relocations. Evidence: `evidence/sound-soc-intel-common-sof-function-topology-lib-genuine-20270102/`.
