@@ -293708,6 +293708,20 @@
    "tier": "source-level-genuine",
    "tier_upgrade_date": "2027-01-02",
    "paradigm": "source-level-rust"
+  },
+  {
+   "artifact_path": "kernel-rust/drivers/block/null_blk/trace.c.rs",
+   "integrated_path": "drivers/block/null_blk/trace_rust.rs",
+   "kind": "bulk-transcription",
+   "reference_obj": "drivers/block/null_blk/trace.o",
+   "reference_obj_sha256": "892656ad11e2673bc98fdfb63eae101638ec481fa255e759ae41c8e1ca4bb272",
+   "sha256": "eaf4090efca1a582611ed2c6ae0d63b82d3f670883c557139c64c6116e3f1fe0",
+   "source_path": "drivers/block/null_blk/trace.c",
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations",
+   "wave": "c-drivers-block",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02",
+   "paradigm": "source-level-rust"
   }
  ],
  "control_files": {
@@ -295443,7 +295457,8 @@
   "0422-lib-ts-bm-genuine-rust.patch",
   "0423-lib-ts-fsm-genuine-rust.patch",
   "0424-lib-kasprintf-genuine-rust.patch",
-  "0425-lib-seq-buf-genuine-rust.patch"
+  "0425-lib-seq-buf-genuine-rust.patch",
+  "0426-drivers-block-null-blk-trace-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
