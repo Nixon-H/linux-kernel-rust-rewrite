@@ -2637,9 +2637,11 @@
    "integrated_path": "crypto/cbc_rust.rs",
    "kind": "bulk-transcription",
    "paradigm": "object-level-transcription",
-   "sha256": "f6044728df3130fb28d947770fb495376c211f047b334d15183e9a528da5ba0c",
+   "sha256": "ad6a79afe71e6bb97e76adb91aa6f8d23b6e5275445e165f50f765cbb3363e16",
    "source_path": "crypto/cbc.c",
-   "validation_level": "byte-exact-transcription"
+   "validation_level": "byte-exact-transcription",
+   "verification": "source-level Rust port; extended CONFIG_CRYPTO oracle parity; warning-free kbuild compile; oracle undefined symbol and initcall/addressable/modinfo metadata parity; zero panic/unwrap relocations",
+   "tier_upgrade_date": "2027-01-02"
   },
   {
    "artifact_path": "kernel-rust/crypto/algboss.c.rs",
@@ -295768,7 +295770,8 @@
   "0450-drivers-tty-serial-serial-ctrl-genuine-rust.patch",
   "0451-drivers-video-console-dummycon-genuine-rust.patch",
   "0452-fs-binfmt-script-genuine-rust.patch",
-  "0453-fs-bad-inode-genuine-rust.patch"
+  "0453-fs-bad-inode-genuine-rust.patch",
+  "0454-crypto-cbc-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
