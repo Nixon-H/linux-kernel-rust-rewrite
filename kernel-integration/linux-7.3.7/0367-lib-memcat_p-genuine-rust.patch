@@ -1,0 +1,82 @@
+--- /dev/null
++++ b/lib/memcat_p_rust.rs
+@@ -0,0 +1,59 @@
++// SPDX-License-Identifier: GPL-2.0
++//! Source-level Rust implementation of lib/memcat_p.c.
++
++#![allow(missing_docs)]
++#![allow(unsafe_op_in_unsafe_fn)]
++
++use core::ffi::c_void;
++use kernel::ffi::{c_int, c_uint};
++
++extern "C" {
++    fn __kmalloc_noprof(size: usize, flags: c_uint) -> *mut c_void;
++}
++
++#[no_mangle]
++pub unsafe extern "C" fn __memcat_p(a: *mut *mut c_void, b: *mut *mut c_void) -> *mut *mut c_void {
++    let count_a = count_a(a);
++    let count_b = count_b(b);
++    let nr = count_a.wrapping_add(count_b);
++    let total = nr.wrapping_add(1);
++    if total < 0 {
++        return core::ptr::null_mut();
++    }
++    let new = __kmalloc_noprof((total as usize) << 3, 0xcc0) as *mut *mut c_void;
++    if new.is_null() {
++        return core::ptr::null_mut();
++    }
++    let mut i: c_int = 0;
++    while i < nr {
++        let src = if i < count_a {
++            a.offset(i as isize)
++        } else {
++            b.offset(i.wrapping_sub(count_a) as isize)
++        };
++        *new.offset(i as isize) = *src;
++        i = i.wrapping_add(1);
++    }
++    *new.offset(nr as isize) = core::ptr::null_mut();
++    new
++}
++
++unsafe fn count_a(mut p: *mut *mut c_void) -> c_int {
++    let mut n: c_int = 0;
++    while !(*p).is_null() {
++        n = n.wrapping_add(1);
++        p = p.offset(1);
++    }
++    n
++}
++
++unsafe fn count_b(mut p: *mut *mut c_void) -> c_int {
++    let mut n: c_int = 0;
++    while !(*p).is_null() {
++        n = n.wrapping_add(1);
++        p = p.offset(1);
++    }
++    n
++}
++
++kernel::export_c_symbol_gpl!(__memcat_p);
+--- a/lib/Makefile
++++ b/lib/Makefile
+@@ -39,7 +39,7 @@
+ 	 flex_proportions.o ratelimit.o \
+ 	 is_single_threaded.o plist.o decompress.o kobject_uevent.o \
+ 	 earlycpio.o seq_buf.o siphash.o dec_and_lock.o \
+-	 nmi_backtrace.o win_minmax.o memcat_p.o \
++	 nmi_backtrace.o win_minmax.o memcat_p_rust.o \
+ 	 buildid.o objpool.o iomem_copy.o sys_info.o
+ 
+ lib-$(CONFIG_UNION_FIND) += union_find.o
+@@ -97,7 +97,7 @@
+ obj-$(CONFIG_TEST_PARMAN) += test_parman.o
+ obj-$(CONFIG_TEST_KMOD) += test_kmod.o
+ obj-$(CONFIG_TEST_DEBUG_VIRTUAL) += test_debug_virtual.o
+-obj-$(CONFIG_TEST_MEMCAT_P) += test_memcat_p.o
++obj-$(CONFIG_TEST_MEMCAT_P) += test_memcat_p_rust.o
+ obj-$(CONFIG_TEST_OBJAGG) += test_objagg.o
+ obj-$(CONFIG_TEST_MEMINIT) += test_meminit.o
+ obj-$(CONFIG_TEST_LOCKUP) += test_lockup.o

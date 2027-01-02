@@ -10274,3 +10274,7 @@ Replaced the object transcription with a source-level implementation (`kernel-ru
 ## 2027-01-02 — lib/math/int_sqrt.c converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation. Evidence: `evidence/lib-math-int_sqrt-genuine-20270102/`.
+
+## 2027-01-02 — lib/memcat_p.c converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation. Evidence: `evidence/lib-memcat_p-genuine-20270102/`.
