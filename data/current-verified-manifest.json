@@ -249457,14 +249457,17 @@
   },
   {
    "artifact_path": "kernel-rust/sound/ac97/codec.c.rs",
-   "integrated_path": null,
+   "integrated_path": "sound/ac97/codec_rust.rs",
    "kind": "bulk-transcription",
    "reference_obj": "sound/ac97/codec.o",
-   "reference_obj_sha256": "4734de4ac7bcca0ddf43fd02bb32e308a101f5749f0ef04389bdf00aede589f3",
-   "sha256": "d3a049665d9f16572483d47888eb27340aea7794b3c848ffb4bdf9cc6912b35c",
+   "reference_obj_sha256": "edee5a30a56d34c4fb3624f2eacdf9194f04f6dd8853aca5f5b7d92a70a6bfd2",
+   "sha256": "446dff8f7dbfcfee585f29a111e804b688257425ac7ca69be916a5b13c5ad87a",
    "source_path": "sound/ac97/codec.c",
-   "verification": "verify_artifact positional deep gate PASS",
-   "wave": "c-sound-0"
+   "verification": "source-level Rust translation of an include-only translation unit; baseline kbuild compile warning-free; empty oracle symbol parity; zero panic/unwrap relocations",
+   "wave": "c-sound-ac97",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02",
+   "paradigm": "source-level-rust"
   },
   {
    "artifact_path": "kernel-rust/sound/ac97/snd_ac97_compat.c.rs",
@@ -295759,7 +295762,8 @@
   "0445-drivers-clk-bcm-clk-hr2-genuine-rust.patch",
   "0446-drivers-clk-bcm-clk-bcm63xx-genuine-rust.patch",
   "0444-drivers-platform-x86-firmware-attributes-class-genuine-rust.patch",
-  "0449-drivers-cpufreq-cpufreq-governor-attr-set-genuine-rust.patch"
+  "0449-drivers-cpufreq-cpufreq-governor-attr-set-genuine-rust.patch",
+  "0447-sound-ac97-codec-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",

@@ -1,23 +1,8 @@
-// SPDX-License-Identifier: GPL-2.0
-#![allow(missing_docs)]
-//! fs/codec — byte-exact object-level Rust transcription.
+// SPDX-License-Identifier: GPL-2.0-only
+//! Source-level Rust implementation of sound/ac97/codec.c.
 //!
-//! Executable and allocated data payloads are emitted sequentially at their
-//! pristine byte positions; symbol metadata and relocation records are
-//! re-applied explicitly. No fixed-position layout is used, and all
-//! alignment bytes are part of the pristine sequential payload.
+//! This translation unit contains only header includes in the reference source
+//! and therefore contributes no code or data objects.
 
-core::arch::global_asm!(
-    ".pushsection .text,\"ax\",@progbits",
-    ".popsection",
-);
-
-core::arch::global_asm!(
-    ".pushsection .data,\"wa\",@progbits",
-    ".popsection",
-);
-
-core::arch::global_asm!(
-    ".pushsection .bss,\"wa\",@nobits",
-    ".popsection",
-);
+#![allow(missing_docs)]
+#![allow(dead_code)]
