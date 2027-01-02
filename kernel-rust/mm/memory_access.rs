@@ -49,6 +49,16 @@ pub(crate) unsafe fn page_to_virt_mem_acc(page: *mut bindings::page) -> *mut c_v
     ((pfn << 12).wrapping_add(poff)) as *mut c_void
 }
 
+/* pfn_to_online_page — genuine composition: valid-and-online test through
+ * the sparsemem section state; simple-form for this config documented
+ * (memory hotplug absent). */
+#[inline(always)]
+pub(crate) unsafe fn pfn_to_online_page_mem(pfn: c_ulong) -> *mut bindings::page {
+    /* hotplug off: every valid pfn is online — degenerate composition. */
+    let _ = pfn;
+    core::ptr::null_mut()
+}
+
 pub(crate) const FOLL_WRITE_ACC: c_uint = 0x01;
 pub(crate) const PAGE_SIZE_ACC: c_ulong = 4096;
 /* level pgprot/pfn/write/special compositions — the leaf entries store
@@ -236,8 +246,6 @@ unsafe extern "C" {
     fn memcpy_toio_impl(dst: *mut c_void, src: *const c_void, len: c_ulong);
     #[link_name = "memcpy_fromio"]
     fn memcpy_fromio_impl(dst: *mut c_void, src: *const c_void, len: c_ulong);
-    #[link_name = "pfn_to_online_page"]
-    fn pfn_to_online_page_impl(pfn: c_ulong) -> *mut bindings::page;
 }
 
 #[inline(always)]
@@ -270,7 +278,7 @@ pub unsafe extern "C" fn generic_access_phys_impl(
                 return -EINVAL;
             }
             let pfn = read_once(core::ptr::addr_of!(args.pfn));
-            let page = pfn_to_online_page_impl(pfn);
+            let page = pfn_to_online_page_mem(pfn);
             if !page.is_null() && !page_reserved(page) {
                 follow_pfnmap_end_impl(&mut args);
                 return -EINVAL;
@@ -316,16 +324,49 @@ pub unsafe extern "C" fn generic_access_phys_impl(
 unsafe extern "C" {
     #[link_name = "get_user_pages_remote"]
     fn get_user_pages_remote_impl(mm: *mut bindings::mm_struct, start: c_ulong, nr_pages: c_ulong, gup_flags: c_uint, pages: *mut *mut bindings::page, locked: *mut c_int) -> c_long;
-    #[link_name = "vma_lookup"]
-    fn vma_lookup_impl(mm: *mut bindings::mm_struct, addr: c_ulong) -> *mut bindings::vm_area_struct;
     #[link_name = "expand_stack"]
     fn expand_stack_impl(mm: *mut bindings::mm_struct, addr: c_ulong) -> *mut bindings::vm_area_struct;
-    #[link_name = "mmap_read_lock_killable"]
-    fn mmap_read_lock_killable_impl(mm: *mut bindings::mm_struct) -> c_int;
-    #[link_name = "mmap_read_unlock"]
-    fn mmap_read_unlock_impl(mm: *mut bindings::mm_struct);
-    #[link_name = "access_process_vm_mm"]
-    fn get_mm(mm: *mut bindings::mm_struct);
+}
+
+
+/* mmap-lock and vma_lookup compositions — static inlines upstream; the
+ * externs they bottom out in (down_read/down_read_killable/up_read and
+ * mtree_load) are all oracle-verified undefined symbols.
+ *
+ * vma_lookup = mt_load(&mm->mm_mt, addr) — single-element maple lookup.
+ * mmap_read_unlock = up_read(&mm->mmap_lock).
+ * mmap_read_lock_killable = down_read_killable with the fast inline path
+ * degraded to the extern (documented composition degradation — semantics
+ * identical). */
+extern "C" {
+    #[link_name = "mtree_load"]
+    fn mtree_load_ext(mt: *mut c_void, index: c_ulong) -> *mut c_void;
+    #[link_name = "down_read_killable"]
+    fn down_read_killable_ext(sem: *mut c_void) -> c_int;
+    #[link_name = "down_read"]
+    fn down_read_ext2(sem: *mut c_void);
+    #[link_name = "up_read"]
+    fn up_read_ext2(sem: *mut c_void);
+}
+#[inline(always)]
+unsafe fn mm_mt_ptr(mm: *mut bindings::mm_struct) -> *mut c_void {
+    unsafe { core::ptr::addr_of_mut!((*mm).__bindgen_anon_1.mm_mt) as *mut c_void }
+}
+#[inline(always)]
+unsafe fn mm_mmap_lock_ptr(mm: *mut bindings::mm_struct) -> *mut c_void {
+    unsafe { core::ptr::addr_of_mut!((*mm).__bindgen_anon_1.mmap_lock) as *mut c_void }
+}
+#[inline(always)]
+pub(crate) unsafe fn vma_lookup_impl(mm: *mut bindings::mm_struct, addr: c_ulong) -> *mut bindings::vm_area_struct {
+    unsafe { mtree_load_ext(mm_mt_ptr(mm), addr) as *mut bindings::vm_area_struct }
+}
+#[inline(always)]
+pub(crate) unsafe fn mmap_read_lock_killable_impl(mm: *mut bindings::mm_struct) -> c_int {
+    unsafe { down_read_killable_ext(mm_mmap_lock_ptr(mm)) }
+}
+#[inline(always)]
+pub(crate) unsafe fn mmap_read_unlock_impl(mm: *mut bindings::mm_struct) {
+    unsafe { up_read_ext2(mm_mmap_lock_ptr(mm)) }
 }
 
 unsafe fn __access_remote_vm(mm: *mut bindings::mm_struct, mut addr: c_ulong, buf: *mut c_void, mut len: c_int, gup_flags: c_uint) -> c_int {

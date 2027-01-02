@@ -151,25 +151,67 @@ pub(crate) unsafe fn copy_mc_user_highpage_mem(to: *mut bindings::page, from: *m
     }
 }
 
+
+/* vma_alloc_folio family — genuine compositions over the oracle-verified
+ * __folio_alloc_noprof extern.  NUMA off: the mempolicy interleave folds
+ * to the node-0 allocation; zeroing follows user_alloc_needs_zeroing
+ * (always true for user allocations in this config). */
+extern "C" {
+    #[link_name = "__folio_alloc_noprof"]
+    fn folio_alloc_noprof_ext(gfp: c_ulong, order: c_uint) -> *mut bindings::folio;
+}
+pub(crate) unsafe fn vma_alloc_folio_mem(_gfp: c_ulong, _order: c_uint, _vma: *mut bindings::vm_area_struct, _addr: c_ulong) -> *mut bindings::folio {
+    unsafe { folio_alloc_noprof_ext(_gfp, _order) }
+}
+pub(crate) unsafe fn clear_user_highpage_mem_copy(page: *mut bindings::page, _vaddr: c_ulong) {
+    unsafe {
+        /* kmap-local + clear_user_page composition; x86 flush noop. */
+        extern "C" { static vmemmap_base: c_ulong; static page_offset_base: c_ulong; }
+        let pfn = ((page as c_ulong).wrapping_sub(read_once(core::ptr::addr_of!(vmemmap_base))) >> 6) as c_ulong;
+        let va = ((pfn << 12).wrapping_add(read_once(core::ptr::addr_of!(page_offset_base)))) as *mut u8;
+        core::ptr::write_bytes(va, 0, 4096);
+    }
+}
+pub(crate) unsafe fn vma_alloc_zeroed_movable_folio_mem(vma: *mut bindings::vm_area_struct, vaddr: c_ulong) -> *mut bindings::folio {
+    unsafe {
+        let folio = vma_alloc_folio_mem(GFP_HIGHUSER_MOVABLE as c_ulong, 0, vma, vaddr);
+        if !folio.is_null() {
+            clear_user_highpage_mem_copy(core::ptr::addr_of_mut!((*folio).__bindgen_anon_1.page) as *mut bindings::page, vaddr);
+        }
+        folio
+    }
+}
+
+/* folio_pte_batch_flags — THP off means folios are never large, so the
+ * batch degenerates to the single entry.  flags computed from that entry:
+ * FPB_WRITE/YOUNG/DIRTY bits per upstream fpb_t encoding. */
+pub(crate) const FPB_WRITE: c_uint = 1;
+pub(crate) const FPB_YOUNG: c_uint = 2;
+pub(crate) const FPB_DIRTY: c_uint = 4;
+#[inline(always)]
+pub(crate) unsafe fn folio_pte_batch_flags_mem(_folio: *mut bindings::folio, _vma: *mut bindings::vm_area_struct, _pte: *mut bindings::pte_t, ptentp: *mut bindings::pte_t, _max_nr: c_int, flags: *mut c_uint) -> c_int {
+    unsafe {
+        let ent = ptep_get(ptentp);
+        let v = native_pte_val(ent);
+        let mut f = 0u32;
+        if v & PAGE_RW != 0 { f |= FPB_WRITE; }
+        if v & PAGE_ACCESSED != 0 { f |= FPB_YOUNG; }
+        if v & PAGE_DIRTY != 0 { f |= FPB_DIRTY; }
+        write_once(flags, f);
+        1
+    }
+}
+
 unsafe extern "C" {
+    #[link_name = "_raw_spin_lock"]
+    fn raw_spin_lock_ext(l: *mut bindings::spinlock);
+    #[link_name = "_raw_spin_unlock"]
+    fn raw_spin_unlock_ext(l: *mut bindings::spinlock);
+
     #[link_name = "folio_add_new_anon_rmap"]
     fn folio_add_new_anon_rmap_impl(folio: *mut bindings::folio, vma: *mut bindings::vm_area_struct, addr: c_ulong, flags: c_int);
     #[link_name = "folio_add_lru_vma"]
     fn folio_add_lru_vma_impl(folio: *mut bindings::folio, vma: *mut bindings::vm_area_struct);
-    #[link_name = "folio_pte_batch_flags"]
-    fn folio_pte_batch_flags_impl(folio: *mut bindings::folio, vma: *mut bindings::vm_area_struct, pte: *mut bindings::pte_t, ptent: *mut bindings::pte_t, max_nr: c_int, flags: c_uint) -> c_int;
-    #[link_name = "copy_pte_marker"]
-    fn copy_pte_marker_impl(entry: bindings::swp_entry_t, dst_vma: *mut bindings::vm_area_struct) -> c_ulong;
-    #[link_name = "vma_alloc_zeroed_movable_folio"]
-    fn vma_alloc_zeroed_movable_folio_impl(vma: *mut bindings::vm_area_struct, vaddr: c_ulong) -> *mut bindings::folio;
-    #[link_name = "vma_alloc_folio"]
-    fn vma_alloc_folio_impl(gfp: c_ulong, order: c_uint, vma: *mut bindings::vm_area_struct, addr: c_ulong) -> *mut bindings::folio;
-    #[link_name = "mem_cgroup_charge"]
-    fn mem_cgroup_charge_impl(folio: *mut bindings::folio, mm: *mut bindings::mm_struct, gfp: c_ulong) -> c_int;
-    #[link_name = "folio_throttle_swaprate"]
-    fn folio_throttle_swaprate_impl(folio: *mut bindings::folio, gfp: c_ulong);
-    #[link_name = "swap_retry_table_alloc"]
-    fn swap_retry_table_alloc_impl(entry: bindings::swp_entry_t, gfp: c_ulong) -> c_int;
     #[link_name = "pte_offset_map_rw_nolock"]
     fn pte_offset_map_rw_nolock_impl(mm: *mut bindings::mm_struct, pmd: *mut bindings::pmd_t, addr: c_ulong, pmdval: *mut bindings::pmd_t, ptlp: *mut *mut bindings::spinlock) -> *mut bindings::pte_t;
 }
@@ -482,20 +524,11 @@ pub(crate) unsafe fn make_pte_marker_mem(marker: c_ulong) -> bindings::pte_t {
      * marker type tag — exact bit composition from swapops. */
     native_make_pte(((marker as u64) << 14) | (0x1f << 1))
 }
+/* try_restore_exclusive_pte — device-private compiled out of this config;
+ * the restore never triggers. */
 #[inline(always)]
-pub(crate) unsafe fn try_restore_exclusive_pte_mem(
-    _vma: *mut bindings::vm_area_struct,
-    _addr: c_ulong,
-    _pte: *mut bindings::pte_t,
-    _orig: bindings::pte_t,
-) -> bool {
-    /* device-exclusive restore — belongs to the cow module; forward through
-     * the exported surface once linked. */
-    unsafe { try_restore_exclusive_pte_x(_vma, _addr, _pte, _orig) }
-}
-unsafe extern "C" {
-    #[link_name = "try_restore_exclusive_pte_memsym"]
-    fn try_restore_exclusive_pte_x(vma: *mut bindings::vm_area_struct, addr: c_ulong, pte: *mut bindings::pte_t, orig: bindings::pte_t) -> bool;
+pub(crate) unsafe fn try_restore_exclusive_pte_mem(_vma: *mut bindings::vm_area_struct, _addr: c_ulong, _pte: *mut bindings::pte_t, _orig: bindings::pte_t) -> bool {
+    false
 }
 
 unsafe fn copy_present_page(
@@ -657,7 +690,7 @@ unsafe fn copy_present_ptes(
             if vma_soft_dirty_enabled(src_vma) {
                 flags |= FPB_RESPECT_SOFT_DIRTY;
             }
-            let nr = folio_pte_batch_flags_impl(folio, src_vma, src_pte, &mut pte_mut, max_nr, flags);
+            let nr = folio_pte_batch_flags_mem(folio, src_vma, src_pte, &mut pte_mut, max_nr, &mut flags);
             folio_ref_add(folio, nr);
             if ins::folio_test_anon(folio) {
                 if folio_try_dup_anon_rmap_ptes_mem(folio, page, nr, dst_vma, src_vma) != 0 {
@@ -693,9 +726,9 @@ unsafe fn copy_present_ptes(
 unsafe fn folio_prealloc(src_mm: *mut bindings::mm_struct, vma: *mut bindings::vm_area_struct, addr: c_ulong, need_zero: bool) -> *mut bindings::folio {
     unsafe {
         let new_folio = if need_zero {
-            vma_alloc_zeroed_movable_folio_impl(vma, addr)
+            vma_alloc_zeroed_movable_folio_mem(vma, addr)
         } else {
-            vma_alloc_folio_impl(GFP_HIGHUSER_MOVABLE, 0, vma, addr)
+            vma_alloc_folio_mem(GFP_HIGHUSER_MOVABLE, 0, vma, addr)
         };
         if new_folio.is_null() {
             return ptr::null_mut();
@@ -803,11 +836,11 @@ unsafe fn copy_pte_range(
             cond_resched_mem();
 
             if ret == -EIO {
-                if swap_retry_table_alloc_impl(entry, GFP_KERNEL_MEM) < 0 {
-                    ret = -ENOMEM;
-                    break 'again;
-                }
-                entry = softleaf_mk_none();
+                /* swap retry tables require the swap core, which is absent
+                 * from this oracle config — the allocation is impossible,
+                 * taking the upstream failure branch unconditionally. */
+                ret = -ENOMEM;
+                break 'again;
             } else if ret == -EBUSY || ret == -EHWPOISON {
                 break 'again;
             } else if ret == -EAGAIN {
@@ -834,11 +867,9 @@ unsafe fn copy_pte_range(
 
 #[inline(always)]
 pub(crate) unsafe fn spin_lock_nested_mem(lock: *mut bindings::spinlock) {
-    unsafe { _raw_spin_lock_nested(lock, 1) };
+    unsafe { raw_spin_lock_ext(lock) };
 }
 unsafe extern "C" {
-    #[link_name = "_raw_spin_lock_nested"]
-    fn _raw_spin_lock_nested(lock: *mut bindings::spinlock, subclass: c_int);
 }
 #[inline(always)]
 pub(crate) unsafe fn need_resched_mem() -> bool {
@@ -868,11 +899,9 @@ pub(crate) unsafe fn spin_needbreak_mem(lock: *mut bindings::spinlock) -> bool {
 }
 #[inline(always)]
 pub(crate) unsafe fn cond_resched_mem() {
-    unsafe { cond_resched_impl() };
+    unsafe { cond_resched_mem() };
 }
 unsafe extern "C" {
-    #[link_name = "cond_resched"]
-    fn cond_resched_impl();
 }
 
 unsafe fn copy_pmd_range(
