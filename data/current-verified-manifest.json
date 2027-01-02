@@ -250857,14 +250857,17 @@
   },
   {
    "artifact_path": "kernel-rust/sound/firewire/dice/dice-mytek.c.rs",
-   "integrated_path": null,
+   "integrated_path": "sound/firewire/dice/dice-mytek_rust.rs",
    "kind": "bulk-transcription",
    "reference_obj": "sound/firewire/dice/dice-mytek.o",
    "reference_obj_sha256": "ea447c919bd065bfa7a7cf1234895d171e4dd4d9382ed1df2ec0fae56e6ec44b",
-   "sha256": "9cfe1a279c8f6e96ec57005dece13b9e9a14ffa731f2af09ed8711163fd7abab",
+   "sha256": "9a63379940b106f980d8f27af09b3fee8aa82c74ec9e8a38a8fe6a5a716ac43d",
    "source_path": "sound/firewire/dice/dice-mytek.c",
-   "verification": "verify_artifact positional deep gate PASS",
-   "wave": "c-sound-0"
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations",
+   "wave": "c-sound-0",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02",
+   "paradigm": "source-level-rust"
   },
   {
    "artifact_path": "kernel-rust/sound/firewire/dice/dice-pcm.c.rs",
@@ -294709,6 +294712,7 @@
   "0342-drivers-media-dvb-frontends-cxd2880-io-genuine-rust.patch",
   "0343-drivers-gpu-drm-i915-display-intel_display_conversion-genuine-rust.patch",
   "0344-sound-firewire-dice-dice-weiss-genuine-rust.patch",
+  "0345-sound-firewire-dice-dice-mytek-genuine-rust.patch",
   "0346-sound-firewire-dice-dice-presonus-genuine-rust.patch"
  ],
  "patch_touched_missing": [
