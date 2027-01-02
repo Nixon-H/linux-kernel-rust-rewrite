@@ -10574,3 +10574,7 @@ Replaced the object transcription with a source-level implementation (`kernel-ru
 ## 2027-01-02 — net/6lowpan/nhc_fragment.c converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/net/6lowpan/nhc_fragment.c.rs`, patch `0443-net-6lowpan-nhc-fragment-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined parity; modinfo/initcall/addressable metadata parity; zero panic/unwrap relocations. Evidence: `evidence/net-6lowpan-nhc-fragment-genuine-20270102/`.
+
+## 2027-01-02 — drivers/platform/x86/firmware_attributes_class.c converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation (`kernel-rust/drivers/platform/x86/firmware_attributes_class.c.rs`, patch `0444-drivers-platform-x86-firmware-attributes-class-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined parity; class data/modinfo/export/addressable/initcall metadata parity; zero panic/unwrap relocations. Evidence: `evidence/drivers-platform-x86-firmware-attributes-class-genuine-20270102/`.

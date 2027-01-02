@@ -1,0 +1,36 @@
+
+/tmp/fw_attr_rust.o:     file format elf64-x86-64
+
+RELOCATION RECORDS FOR [.export_symbol]:
+OFFSET           TYPE              VALUE
+0000000000000008 R_X86_64_64       firmware_attributes_class
+
+
+RELOCATION RECORDS FOR [.discard.addressable]:
+OFFSET           TYPE              VALUE
+0000000000000000 R_X86_64_64       firmware_attributes_class
+0000000000000008 R_X86_64_64       fw_attributes_class_init
+
+
+RELOCATION RECORDS FOR [.initcall6.init]:
+OFFSET           TYPE              VALUE
+0000000000000000 R_X86_64_PC32     fw_attributes_class_init
+
+
+RELOCATION RECORDS FOR [.rodata]:
+OFFSET           TYPE              VALUE
+0000000000000000 R_X86_64_64       .Lfw_attr_name
+
+
+RELOCATION RECORDS FOR [.exit.text]:
+OFFSET           TYPE              VALUE
+0000000000000007 R_X86_64_32S      firmware_attributes_class
+000000000000000c R_X86_64_PLT32    class_unregister-0x0000000000000004
+
+
+RELOCATION RECORDS FOR [.init.text]:
+OFFSET           TYPE              VALUE
+0000000000000007 R_X86_64_32S      firmware_attributes_class
+000000000000000c R_X86_64_PLT32    class_register-0x0000000000000004
+
+
