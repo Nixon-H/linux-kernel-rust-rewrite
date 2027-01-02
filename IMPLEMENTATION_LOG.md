@@ -9876,3 +9876,9 @@ The final incremental build reused the already-built unowned wave22 `build_polic
 Evidence is scoped to the fixed x86-64 migration configuration (`CONFIG_TREE_RCU=y`, non-preemptible tree RCU configuration, `CONFIG_NR_CPUS=2`, one-level/one-node geometry, no NOCB, no lazy RCU, no boost, no NO_HZ_FULL, no DEBUG_OBJECTS, no PROVE_RCU, no BUG). Not claimed: generic large-NR_CPUS or multi-level RCU-node geometry performance/correctness, CPU-hotplug transition testing beyond the configuration's boot-time topology, CONFIG variant coverage, expedited-stall pretty-print completeness, performance parity, or formal race freedom. Expedited-stall diagnostics remain functionally complete but less detailed in nonsemantic formatting.
 
 Full compact evidence is in `evidence/source-reupgrade-wave23a-20270101/`.
+
+---
+
+## 2027-01-02 — vivaldi-fmap transcription converted to genuine Rust
+
+`drivers/input/vivaldi-fmap.c` (one of the integrated byte-exact object transcriptions) was replaced by a source-level Rust implementation in `kernel-rust/drivers/input/vivaldi-fmap.c.rs` and integration patch `0266-vivaldi-fmap-genuine-rust.patch`. It uses the generated `vivaldi_data` binding (header added to `rust/bindings/bindings_helper.h`), preserves the `sysfs_emit_at` formatting logic and `CONFIG_SYSFS=n` zero-return branch. Reconstructed migration tree compiled the unit warning-free; exported symbol set and active-config disassembly match the C oracle exactly (`endbr64; xor eax,eax; ret`), with zero undefined symbols and zero panic references. Evidence: `evidence/vivaldi-fmap-genuine-20270102/`.
