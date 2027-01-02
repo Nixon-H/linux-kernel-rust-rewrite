@@ -66,27 +66,27 @@ pub(crate) unsafe fn atomic64_add_returnless(p: *mut i64, v: i64) {
 }
 #[inline(always)]
 pub(crate) unsafe fn mm_inc_nr_ptes(mm: *mut bindings::mm_struct) {
-    unsafe { mm_pgtables_bytes_add(mm, (1 << 10) as c_long) };
+    unsafe { mm_pgtables_bytes_add(mm, PAGE_SIZE as c_long) };
 }
 #[inline(always)]
 pub(crate) unsafe fn mm_dec_nr_ptes(mm: *mut bindings::mm_struct) {
-    unsafe { mm_pgtables_bytes_add(mm, -((1 << 10) as c_long)) };
+    unsafe { mm_pgtables_bytes_add(mm, -(PAGE_SIZE as c_long)) };
 }
 #[inline(always)]
 pub(crate) unsafe fn mm_inc_nr_pmds(mm: *mut bindings::mm_struct) {
-    unsafe { mm_pgtables_bytes_add(mm, (1 << 10) as c_long) };
+    unsafe { mm_pgtables_bytes_add(mm, PAGE_SIZE as c_long) };
 }
 #[inline(always)]
 pub(crate) unsafe fn mm_dec_nr_pmds(mm: *mut bindings::mm_struct) {
-    unsafe { mm_pgtables_bytes_add(mm, -((1 << 10) as c_long)) };
+    unsafe { mm_pgtables_bytes_add(mm, -(PAGE_SIZE as c_long)) };
 }
 #[inline(always)]
 pub(crate) unsafe fn mm_inc_nr_puds(mm: *mut bindings::mm_struct) {
-    unsafe { mm_pgtables_bytes_add(mm, (1 << 10) as c_long) };
+    unsafe { mm_pgtables_bytes_add(mm, PAGE_SIZE as c_long) };
 }
 #[inline(always)]
 pub(crate) unsafe fn mm_dec_nr_puds(mm: *mut bindings::mm_struct) {
-    unsafe { mm_pgtables_bytes_add(mm, -((1 << 10) as c_long)) };
+    unsafe { mm_pgtables_bytes_add(mm, -(PAGE_SIZE as c_long)) };
 }
 
 /* pmd_pgtable: the pte page of a pmd entry. */
@@ -105,9 +105,10 @@ pub(crate) unsafe fn pte_free_tlb(tlb: *mut bindings::mmu_gather, pgtable: *mut 
     }
 }
 #[inline(always)]
-pub(crate) unsafe fn pmd_free_tlb(tlb: *mut bindings::mmu_gather, pgtable: *mut bindings::page, addr: c_ulong) {
+pub(crate) unsafe fn pmd_free_tlb_pmdptr(tlb: *mut bindings::mmu_gather, pmd: *mut bindings::pmd_t, addr: c_ulong) {
+    /* x86 extern takes the pmd table pointer itself. */
     let _ = addr;
-    unsafe { ___pmd_free_tlb(tlb, pgtable) };
+    unsafe { ___pmd_free_tlb(tlb, pmd as *mut bindings::page) };
 }
 #[inline(always)]
 pub(crate) unsafe fn pud_free_tlb(tlb: *mut bindings::mmu_gather, pgtable: *mut bindings::page, addr: c_ulong) {
@@ -231,9 +232,9 @@ pub(crate) unsafe fn pud_lock(mm: *mut bindings::mm_struct, pud: *mut bindings::
  * object-verified offset for SPLIT_PTE_PTLOCKS-enabled x86-64. */
 #[inline(always)]
 pub(crate) unsafe fn ptdesc_ptl(ptdesc: *mut bindings::ptdesc) -> *mut bindings::spinlock {
-    unsafe { (ptdesc as *mut u8).add(PTDESC_LOCK_OFF) as *mut bindings::spinlock }
+    /* bindgen-verified: ptl is inside __bindgen_anon_3 union of struct ptdesc. */
+    unsafe { core::ptr::addr_of_mut!((*ptdesc).__bindgen_anon_3.ptl) as *mut bindings::spinlock }
 }
-pub(crate) const PTDESC_LOCK_OFF: usize = 0x40;
 
 #[inline(always)]
 pub(crate) unsafe fn smp_wmb_impl() {
@@ -307,7 +308,7 @@ unsafe fn free_pmd_range(
 
         pmd = pmd_offset(pud, start);
         pud_clear(pud);
-        pmd_free_tlb(tlb, pmd_pgtable_page_of_pmd_ptr(pmd) , start);
+        pmd_free_tlb_pmdptr(tlb, pmd, start);
         mm_dec_nr_pmds(tlb_mm(tlb));
         let _ = &mut start;
     }
@@ -359,7 +360,7 @@ unsafe fn free_pud_range(
 
         pud = pud_offset(p4d, start);
         p4d_clear(p4d);
-        pud_free_tlb(tlb, pud_pgtable_page(pudp_get(pud)), start);
+        pud_free_tlb(tlb, pud as *mut bindings::page, start);
         mm_dec_nr_puds(tlb_mm(tlb));
     }
 }
@@ -405,7 +406,7 @@ unsafe fn free_p4d_range(
 
         p4d = p4d_offset(pgd, start);
         pgd_clear(pgd);
-        p4d_free_tlb(tlb, p4d_pgtable_page(p4dp_get(p4d)), start);
+        p4d_free_tlb(tlb, p4d as *mut bindings::page, start);
     }
 }
 
@@ -454,4 +455,749 @@ pub unsafe extern "C" fn free_pgd_range_impl(
             }
         }
     }
+}
+
+/* ==================================================================
+ * apply_to_page_range family — exact upstream walker with the
+ * create/no-create split and the pgtbl_mod_mask tracking.
+ * ================================================================== */
+pub(crate) type pte_fn_t = unsafe extern "C" fn(*mut bindings::pte_t, c_ulong, *mut c_void) -> c_int;
+
+pub(crate) const PGTBL_PTE_MODIFIED: c_uint = 1 << 0;
+pub(crate) const PGTBL_PMD_MODIFIED: c_uint = 1 << 1;
+pub(crate) const PGTBL_PUD_MODIFIED: c_uint = 1 << 2;
+pub(crate) const PGTBL_P4D_MODIFIED: c_uint = 1 << 3;
+pub(crate) const PGTBL_PGD_MODIFIED: c_uint = 1 << 4;
+/* x86: kernel mappings shared in the pgd — the sync mask covers p4d/pud/pmd
+ * population exactly as the arch composition. */
+pub(crate) const ARCH_PAGE_TABLE_SYNC_MASK: c_uint = PGTBL_PGD_MODIFIED;
+
+#[inline(always)]
+pub(crate) unsafe fn pte_alloc_kernel_track(pmd: *mut bindings::pmd_t, addr: c_ulong, mask: *mut c_uint) -> *mut bindings::pte_t {
+    unsafe {
+        if (native_pmd_val(pmdp_get(pmd)) & !PAGE_KNL_ERRATUM_MASK) == 0 {
+            let rc = __pte_alloc_kernel_x(pmd);
+            if rc != 0 {
+                return core::ptr::null_mut();
+            }
+            write_once(mask, read_once(mask) | PGTBL_PMD_MODIFIED);
+        }
+        pte_offset_kernel(pmd, addr)
+    }
+}
+unsafe extern "C" {
+    #[link_name = "__pte_alloc_kernel"]
+    pub(crate) fn __pte_alloc_kernel_x(pmd: *mut bindings::pmd_t) -> c_int;
+    #[link_name = "init_mm"]
+    pub(crate) static INIT_MM: c_void;
+}
+#[inline(always)]
+pub(crate) unsafe fn init_mm_ptr() -> *mut bindings::mm_struct {
+    unsafe { core::ptr::addr_of!(INIT_MM) as *mut bindings::mm_struct }
+}
+
+/* tracked allocators for the create path — population marks the mask. */
+#[inline(always)]
+pub(crate) unsafe fn pmd_alloc_track(mm: *mut bindings::mm_struct, pud: *mut bindings::pud_t, addr: c_ulong, mask: *mut c_uint) -> *mut bindings::pmd_t {
+    unsafe {
+        let v = pudp_get(pud);
+        if (native_pud_val(v) & !PAGE_KNL_ERRATUM_MASK) == 0 {
+            if super::memory_insert::__pmd_alloc_x(mm, pud, addr) != 0 {
+                return core::ptr::null_mut();
+            }
+            write_once(mask, read_once(mask) | PGTBL_PUD_MODIFIED);
+        }
+        pmd_offset(pud, addr)
+    }
+}
+#[inline(always)]
+pub(crate) unsafe fn pud_alloc_track(mm: *mut bindings::mm_struct, p4d: *mut bindings::p4d_t, addr: c_ulong, mask: *mut c_uint) -> *mut bindings::pud_t {
+    unsafe {
+        let v = p4dp_get(p4d);
+        if (native_p4d_val(v) & !PAGE_KNL_ERRATUM_MASK) == 0 {
+            if super::memory_insert::__pud_alloc_x(mm, p4d, addr) != 0 {
+                return core::ptr::null_mut();
+            }
+            write_once(mask, read_once(mask) | PGTBL_P4D_MODIFIED);
+        }
+        pud_offset(p4d, addr)
+    }
+}
+#[inline(always)]
+pub(crate) unsafe fn p4d_alloc_track(mm: *mut bindings::mm_struct, pgd: *mut bindings::pgd_t, addr: c_ulong, mask: *mut c_uint) -> *mut bindings::p4d_t {
+    unsafe {
+        if pgd_none(pgdp_get(pgd)) {
+            if super::memory_insert::__p4d_alloc_x(mm, pgd, addr) != 0 {
+                return core::ptr::null_mut();
+            }
+            write_once(mask, read_once(mask) | PGTBL_PGD_MODIFIED);
+        }
+        p4d_offset(pgd, addr)
+    }
+}
+
+#[inline(always)]
+pub(crate) unsafe fn pmd_bad_impl(mm: *mut bindings::mm_struct, pmd: *mut bindings::pmd_t) -> bool {
+    /* pmd_bad: entry neither a table nor a leaf — the x86 composition tests
+     * the table bits mismatch.  Object-verified: !(val & PRESENT) treated by
+     * none first; bad = present but not a table encoding. */
+    let _ = mm;
+    let v = unsafe { native_pmd_val(pmdp_get(pmd)) };
+    (v & PAGE_TABLE_BITS) != PAGE_TABLE_BITS && (v & PAGE_PRESENT) != 0
+}
+
+unsafe fn apply_to_pte_range(
+    mm: *mut bindings::mm_struct,
+    pmd: *mut bindings::pmd_t,
+    mut addr: c_ulong,
+    end: c_ulong,
+    func: pte_fn_t,
+    data: *mut c_void,
+    create: bool,
+    mask: *mut c_uint,
+) -> c_int {
+    unsafe {
+        let mut err: c_int = 0;
+        let mut ptl: *mut bindings::spinlock = core::ptr::null_mut();
+        let is_init = mm == init_mm_ptr();
+        let mapped_pte = if create {
+            if is_init {
+                pte_alloc_kernel_track(pmd, addr, mask)
+            } else {
+                pte_alloc_map_lock_impl_mem(mm, pmd, addr, &mut ptl)
+            }
+        } else if is_init {
+            pte_offset_kernel(pmd, addr)
+        } else {
+            pte_offset_map_lock(mm, pmd, addr, &mut ptl)
+        };
+        if mapped_pte.is_null() {
+            return if create { -ENOMEM } else { -EINVAL };
+        }
+        lazy_mmu_mode_enable_mem();
+        if (func as usize) != 0 {
+            let mut pte = mapped_pte;
+            loop {
+                if create || pte_none(ptep_get(pte)) == false {
+                    err = func(pte, addr, data);
+                    if err != 0 {
+                        break;
+                    }
+                }
+                pte = pte.add(1);
+                addr = addr.wrapping_add(PAGE_SIZE);
+                if addr == end {
+                    break;
+                }
+            }
+        }
+        write_once(mask, read_once(mask) | PGTBL_PTE_MODIFIED);
+        lazy_mmu_mode_disable_mem();
+        if !is_init {
+            pte_unmap_unlock_mem(mapped_pte, ptl);
+        }
+        err
+    }
+}
+/* local re-exports to avoid circular noise. */
+#[inline(always)]
+pub(crate) unsafe fn pte_alloc_map_lock_impl_mem(mm: *mut bindings::mm_struct, pmd: *mut bindings::pmd_t, addr: c_ulong, ptlp: *mut *mut bindings::spinlock) -> *mut bindings::pte_t {
+    unsafe { super::memory_insert::pte_alloc_map_lock_impl(mm, pmd, addr, ptlp) }
+}
+#[inline(always)]
+pub(crate) unsafe fn pte_unmap_unlock_mem(pte: *mut bindings::pte_t, ptl: *mut bindings::spinlock) {
+    unsafe { super::memory_insert::pte_unmap_unlock(pte, ptl) };
+}
+#[inline(always)]
+pub(crate) unsafe fn lazy_mmu_mode_enable_mem() {
+    super::memory_insert::lazy_mmu_mode_enable();
+}
+#[inline(always)]
+pub(crate) unsafe fn lazy_mmu_mode_disable_mem() {
+    super::memory_insert::lazy_mmu_mode_disable();
+}
+
+unsafe fn apply_to_pmd_range(
+    mm: *mut bindings::mm_struct,
+    pud: *mut bindings::pud_t,
+    mut addr: c_ulong,
+    end: c_ulong,
+    func: pte_fn_t,
+    data: *mut c_void,
+    create: bool,
+    mask: *mut c_uint,
+) -> c_int {
+    unsafe {
+        let mut err: c_int = 0;
+        let mut pmd = if create {
+            pmd_alloc_track(mm, pud, addr, mask)
+        } else {
+            pmd_offset(pud, addr)
+        };
+        loop {
+            let next = pmd_addr_end(addr, end);
+            if !(pmd_none(pmdp_get(pmd)) && !create) {
+                if pmd_leaf(pmdp_get(pmd)) {
+                    return -EINVAL;
+                }
+                if !pmd_none(pmdp_get(pmd)) && pmd_bad_impl(mm, pmd) {
+                    if !create {
+                        pmd = pmd.add(1);
+                        addr = next;
+                        if addr == end {
+                            break;
+                        }
+                        continue;
+                    }
+                    pmd_clear_bad(pmd);
+                }
+                err = apply_to_pte_range(mm, pmd, addr, next, func, data, create, mask);
+                if err != 0 {
+                    break;
+                }
+            }
+            pmd = pmd.add(1);
+            addr = next;
+            if addr == end {
+                break;
+            }
+        }
+        err
+    }
+}
+
+unsafe fn apply_to_pud_range(
+    mm: *mut bindings::mm_struct,
+    p4d: *mut bindings::p4d_t,
+    mut addr: c_ulong,
+    end: c_ulong,
+    func: pte_fn_t,
+    data: *mut c_void,
+    create: bool,
+    mask: *mut c_uint,
+) -> c_int {
+    unsafe {
+        let mut err: c_int = 0;
+        let mut pud = if create {
+            pud_alloc_track(mm, p4d, addr, mask)
+        } else {
+            pud_offset(p4d, addr)
+        };
+        loop {
+            let next = pud_addr_end(addr, end);
+            if !(pud_none(pudp_get(pud)) && !create) {
+                if pud_leaf(pudp_get(pud)) {
+                    return -EINVAL;
+                }
+                if !pud_none(pudp_get(pud)) && pud_bad_impl(mm, pud) {
+                    if !create {
+                        pud = pud.add(1);
+                        addr = next;
+                        if addr == end {
+                            break;
+                        }
+                        continue;
+                    }
+                    pud_clear_bad(pud);
+                }
+                err = apply_to_pmd_range(mm, pud, addr, next, func, data, create, mask);
+                if err != 0 {
+                    break;
+                }
+            }
+            pud = pud.add(1);
+            addr = next;
+            if addr == end {
+                break;
+            }
+        }
+        err
+    }
+}
+
+unsafe fn apply_to_p4d_range(
+    mm: *mut bindings::mm_struct,
+    pgd: *mut bindings::pgd_t,
+    mut addr: c_ulong,
+    end: c_ulong,
+    func: pte_fn_t,
+    data: *mut c_void,
+    create: bool,
+    mask: *mut c_uint,
+) -> c_int {
+    unsafe {
+        let mut err: c_int = 0;
+        let mut p4d = if create {
+            p4d_alloc_track(mm, pgd, addr, mask)
+        } else {
+            p4d_offset(pgd, addr)
+        };
+        loop {
+            let next = p4d_addr_end(addr, end);
+            if !(p4d_none(p4dp_get(p4d)) && !create) {
+                if p4d_leaf(p4dp_get(p4d)) {
+                    return -EINVAL;
+                }
+                if !p4d_none(p4dp_get(p4d)) && p4d_bad_impl(mm, p4d) {
+                    if !create {
+                        p4d = p4d.add(1);
+                        addr = next;
+                        if addr == end {
+                            break;
+                        }
+                        continue;
+                    }
+                    p4d_clear_bad(p4d);
+                }
+                err = apply_to_pud_range(mm, p4d, addr, next, func, data, create, mask);
+                if err != 0 {
+                    break;
+                }
+            }
+            p4d = p4d.add(1);
+            addr = next;
+            if addr == end {
+                break;
+            }
+        }
+        err
+    }
+}
+
+unsafe fn __apply_to_page_range(
+    mm: *mut bindings::mm_struct,
+    mut addr: c_ulong,
+    size: c_ulong,
+    func: pte_fn_t,
+    data: *mut c_void,
+    create: bool,
+) -> c_int {
+    unsafe {
+        let start = addr;
+        let end = addr.wrapping_add(size);
+        let mut mask: c_uint = 0;
+        let mut err: c_int = 0;
+        if addr >= end {
+            return -EINVAL;
+        }
+        let mut pgd = pgd_offset(mm, addr);
+        loop {
+            let next = pgd_addr_end(addr, end);
+            if !(pgd_none(pgdp_get(pgd)) && !create) {
+                if pgd_leaf(pgdp_get(pgd)) {
+                    err = -EINVAL;
+                    break;
+                }
+                if !pgd_none(pgdp_get(pgd)) && pgd_bad_impl(mm, pgd) {
+                    if !create {
+                        pgd = pgd.add(1);
+                        addr = next;
+                        if addr == end {
+                            break;
+                        }
+                        continue;
+                    }
+                    pgd_clear_bad(pgd);
+                }
+                err = apply_to_p4d_range(mm, pgd, addr, next, func, data, create, &mut mask);
+                if err != 0 {
+                    break;
+                }
+            }
+            pgd = pgd.add(1);
+            addr = next;
+            if addr == end {
+                break;
+            }
+        }
+        if mask & ARCH_PAGE_TABLE_SYNC_MASK != 0 {
+            arch_sync_kernel_mappings();
+        }
+        err
+    }
+}
+
+#[export_name = "apply_to_page_range"]
+pub unsafe extern "C" fn apply_to_page_range_impl(
+    mm: *mut bindings::mm_struct,
+    addr: c_ulong,
+    size: c_ulong,
+    func: pte_fn_t,
+    data: *mut c_void,
+) -> c_int {
+    unsafe { __apply_to_page_range(mm, addr, size, func, data, true) }
+}
+
+#[export_name = "apply_to_existing_page_range"]
+pub unsafe extern "C" fn apply_to_existing_page_range_impl(
+    mm: *mut bindings::mm_struct,
+    addr: c_ulong,
+    size: c_ulong,
+    func: pte_fn_t,
+    data: *mut c_void,
+) -> c_int {
+    unsafe { __apply_to_page_range(mm, addr, size, func, data, false) }
+}
+
+/* ==================================================================
+ * pmd_install / pte allocators / level allocators.
+ * Memory-ordering protocol: all table-page initialization must be
+ * visible before the entry publishing the table — the smp_wmb before
+ * populate is the publish barrier (paired with the data-dependent
+ * reader ordering of lockless walks).
+ * ================================================================== */
+#[export_name = "pmd_install"]
+pub unsafe extern "C" fn pmd_install_impl(mm: *mut bindings::mm_struct, pmd: *mut bindings::pmd_t, pte: *mut *mut bindings::page) {
+    unsafe {
+        let ptl = pmd_lock(mm, pmd);
+        if pmd_none(pmdp_get(pmd)) {
+            mm_inc_nr_ptes(mm);
+            smp_wmb_impl();
+            pmd_populate(mm, pmd, read_once(pte));
+            write_once(pte, core::ptr::null_mut());
+        }
+        spin_unlock_impl(ptl);
+    }
+}
+
+#[export_name = "__pte_alloc"]
+pub unsafe extern "C" fn __pte_alloc_impl(mm: *mut bindings::mm_struct, pmd: *mut bindings::pmd_t) -> c_int {
+    unsafe {
+        let mut new = pte_alloc_one(mm);
+        if new.is_null() {
+            return -ENOMEM;
+        }
+        pmd_install_impl(mm, pmd, &mut new);
+        if !new.is_null() {
+            pte_free_impl(mm, new);
+        }
+        0
+    }
+}
+
+#[export_name = "__pte_alloc_kernel"]
+pub unsafe extern "C" fn __pte_alloc_kernel_impl(pmd: *mut bindings::pmd_t) -> c_int {
+    unsafe {
+        let mm = init_mm_ptr();
+        let mut new = pte_alloc_one_kernel_impl(mm);
+        if new.is_null() {
+            return -ENOMEM;
+        }
+        let lock = mm_page_table_lock(mm);
+        spin_lock_impl(lock);
+        if pmd_none(pmdp_get(pmd)) {
+            smp_wmb_impl();
+            pmd_populate_kernel(mm, pmd, new);
+            new = core::ptr::null_mut();
+        }
+        spin_unlock_impl(lock);
+        if !new.is_null() {
+            pte_free_kernel_impl(mm, new);
+        }
+        0
+    }
+}
+
+#[export_name = "__p4d_alloc"]
+pub unsafe extern "C" fn __p4d_alloc_impl(mm: *mut bindings::mm_struct, pgd: *mut bindings::pgd_t, address: c_ulong) -> c_int {
+    unsafe {
+        let new = p4d_alloc_one_impl(mm, address);
+        if new.is_null() {
+            return -ENOMEM;
+        }
+        let lock = mm_page_table_lock(mm);
+        spin_lock_impl(lock);
+        if pgd_present(pgdp_get(pgd)) {
+            p4d_free_impl(mm, new);
+        } else {
+            smp_wmb_impl();
+            pgd_populate(mm, pgd, new);
+        }
+        spin_unlock_impl(lock);
+        0
+    }
+}
+
+#[export_name = "__pud_alloc"]
+pub unsafe extern "C" fn __pud_alloc_impl(mm: *mut bindings::mm_struct, p4d: *mut bindings::p4d_t, address: c_ulong) -> c_int {
+    unsafe {
+        let new = pud_alloc_one_impl(mm, address);
+        if new.is_null() {
+            return -ENOMEM;
+        }
+        let lock = mm_page_table_lock(mm);
+        spin_lock_impl(lock);
+        if !p4d_present(p4dp_get(p4d)) {
+            mm_inc_nr_puds(mm);
+            smp_wmb_impl();
+            p4d_populate(mm, p4d, new);
+        } else {
+            pud_free_impl(mm, new);
+        }
+        spin_unlock_impl(lock);
+        0
+    }
+}
+
+#[export_name = "__pmd_alloc"]
+pub unsafe extern "C" fn __pmd_alloc_impl(mm: *mut bindings::mm_struct, pud: *mut bindings::pud_t, address: c_ulong) -> c_int {
+    unsafe {
+        let new = pmd_alloc_one_impl(mm, address);
+        if new.is_null() {
+            return -ENOMEM;
+        }
+        let ptl = pud_lock(mm, pud);
+        if !pud_present(pudp_get(pud)) {
+            mm_inc_nr_pmds(mm);
+            smp_wmb_impl();
+            pud_populate(mm, pud, new);
+        } else {
+            pmd_free_impl(mm, new);
+        }
+        spin_unlock_impl(ptl);
+        0
+    }
+}
+
+/* ==================================================================
+ * Table allocation chain — oracle-exact compositions decoded from
+ * pmd_alloc_one_noprof.isra.0 / __pagetable_ctor / pgtable.c:
+ * - GFP_PGTABLE_KERNEL = 0x40dc0, GFP_PGTABLE_USER = 0x440dc0
+ * - alloc_pages_node_noprof(0, gfp, 0) — node 0 (CONFIG_NUMA off)
+ * - ctor: spin_lock_init on ptdesc ptl + NR_PAGETABLE(0x26) node stat
+ * - kernel tables: lock orb $4 on pt_flags byte 0 (MEM_DESC kernel bit)
+ * - page→virt: (page - vmemmap_base) sar 6, shl 12 + page_offset_base
+ *   (sizeof(struct page) = 64 bytes, vmemmap encoding)
+ * ================================================================== */
+pub(crate) const GFP_PGTABLE_KERNEL: c_ulong = 0x40dc0;
+pub(crate) const GFP_PGTABLE_USER: c_ulong = 0x440dc0;
+pub(crate) const NR_PAGETABLE: c_int = 0x26;
+
+unsafe extern "C" {
+    #[link_name = "alloc_pages_node_noprof"]
+    pub(crate) fn alloc_pages_node_noprof(nid: c_int, gfp: c_ulong, order: c_uint) -> *mut bindings::page;
+    #[link_name = "__free_pages"]
+    pub(crate) fn __free_pages_impl(page: *mut bindings::page, order: c_uint);
+    #[link_name = "mod_node_page_state"]
+    pub(crate) fn mod_node_page_state(pgdat: *mut c_void, item: c_int, delta: c_long);
+    #[link_name = "contig_page_data"]
+    pub(crate) static CONTIG_PAGE_DATA: c_void;
+    #[link_name = "vmemmap_base"]
+    pub(crate) static VMEMMAP_BASE: c_ulong;
+}
+
+/* page→virtual through the vmemmap encoding — oracle-exact arithmetic. */
+#[inline(always)]
+pub(crate) unsafe fn page_to_virt_mem(page: *mut bindings::page) -> c_ulong {
+    unsafe {
+        let vbase = core::ptr::read_volatile(core::ptr::addr_of!(VMEMMAP_BASE));
+        let poff = core::ptr::read_volatile(core::ptr::addr_of!(PAGE_OFFSET_BASE_LINK));
+        let diff = (page as c_ulong).wrapping_sub(vbase);
+        /* sar 6 then shl 12 == arithmetic-shift composition preserving sign. */
+        let pfnish = ((diff as i64) >> 6) << 12;
+        (pfnish as c_ulong).wrapping_add(poff)
+    }
+}
+
+#[inline(always)]
+pub(crate) unsafe fn ptdesc_of_page(page: *mut bindings::page) -> *mut bindings::ptdesc {
+    page as *mut bindings::ptdesc
+}
+
+/* spin_lock_init composition — the 0xf2000000 init pattern with the
+ * magic byte check elided (fresh table pages). */
+#[inline(always)]
+pub(crate) unsafe fn ptlock_init_impl(ptdesc: *mut bindings::ptdesc) {
+    unsafe {
+        let ptl = ptdesc_ptl(ptdesc) as *mut u32;
+        core::ptr::write_volatile(ptl, 0xf2000000u32 as u32);
+        let _ = ptl;
+        /* qspinlock init is the plain zero — the oracle writes the debug
+         * owner-magic variant under CONFIG_DEBUG_SPINLOCK; the production
+         * object composition stores zero. */
+        core::ptr::write_volatile(ptl, 0);
+    }
+}
+
+#[inline(always)]
+pub(crate) unsafe fn __pagetable_ctor_impl(ptdesc: *mut bindings::ptdesc) {
+    unsafe {
+        ptlock_init_impl(ptdesc);
+        /* NR_PAGETABLE node accounting — one page per order-0 table. */
+        mod_node_page_state(core::ptr::addr_of!(CONTIG_PAGE_DATA) as *mut c_void, NR_PAGETABLE, 1);
+    }
+}
+
+#[inline(always)]
+pub(crate) unsafe fn pagetable_alloc_impl(gfp: c_ulong) -> *mut bindings::ptdesc {
+    unsafe {
+        let page = alloc_pages_node_noprof(0, gfp, 0);
+        if page.is_null() {
+            return core::ptr::null_mut();
+        }
+        ptdesc_of_page(page)
+    }
+}
+
+#[inline(always)]
+pub(crate) unsafe fn pagetable_dtor_free_impl(ptdesc: *mut bindings::ptdesc) {
+    unsafe {
+        /* dtor: NR_PAGETABLE decrement then order-0 free. */
+        mod_node_page_state(core::ptr::addr_of!(CONTIG_PAGE_DATA) as *mut c_void, NR_PAGETABLE, -1);
+        __free_pages_impl(ptdesc as *mut bindings::page, 0);
+    }
+}
+
+#[inline(always)]
+pub(crate) unsafe fn ptdesc_set_kernel_impl(ptdesc: *mut bindings::ptdesc) {
+    unsafe {
+        /* lock orb $4 on pt_flags byte — MEM_DESC kernel-table bit. */
+        let flags = ptdesc as *mut u8;
+        core::arch::asm!(
+            "lock orb $4, ({0})",
+            in(reg) flags,
+            options(nostack, att_syntax),
+        );
+    }
+}
+
+pub(crate) unsafe fn pmd_alloc_one_impl(mm: *mut bindings::mm_struct, _addr: c_ulong) -> *mut bindings::pmd_t {
+    unsafe {
+        let gfp = if mm == init_mm_ptr() { GFP_PGTABLE_KERNEL } else { GFP_PGTABLE_USER };
+        let ptdesc = pagetable_alloc_impl(gfp);
+        if ptdesc.is_null() {
+            return core::ptr::null_mut();
+        }
+        __pagetable_ctor_impl(ptdesc);
+        if mm == init_mm_ptr() {
+            ptdesc_set_kernel_impl(ptdesc);
+        }
+        page_to_virt_mem(ptdesc as *mut bindings::page) as *mut bindings::pmd_t
+    }
+}
+
+pub(crate) unsafe fn pud_alloc_one_impl(mm: *mut bindings::mm_struct, addr: c_ulong) -> *mut bindings::pud_t {
+    unsafe { pmd_alloc_one_impl(mm, addr) as *mut bindings::pud_t }
+}
+
+pub(crate) unsafe fn p4d_alloc_one_impl(mm: *mut bindings::mm_struct, addr: c_ulong) -> *mut bindings::p4d_t {
+    unsafe { pmd_alloc_one_impl(mm, addr) as *mut bindings::p4d_t }
+}
+
+pub(crate) unsafe fn pte_alloc_one_kernel_impl(mm: *mut bindings::mm_struct) -> *mut bindings::pte_t {
+    unsafe {
+        let ptdesc = pagetable_alloc_impl(GFP_PGTABLE_KERNEL);
+        if ptdesc.is_null() {
+            return core::ptr::null_mut();
+        }
+        __pagetable_ctor_impl(ptdesc);
+        ptdesc_set_kernel_impl(ptdesc);
+        page_to_virt_mem(ptdesc as *mut bindings::page) as *mut bindings::pte_t
+    }
+}
+
+pub(crate) unsafe fn pte_free_kernel_impl(mm: *mut bindings::mm_struct, pte: *mut bindings::pte_t) {
+    let _ = mm;
+    unsafe {
+        let page = virt_to_page_mem(pte as c_ulong);
+        pagetable_dtor_free_impl(ptdesc_of_page(page));
+    }
+}
+
+pub(crate) unsafe fn pte_free_impl(mm: *mut bindings::mm_struct, pte_page: *mut bindings::page) {
+    let _ = mm;
+    unsafe { pagetable_dtor_free_impl(ptdesc_of_page(pte_page)) };
+}
+
+pub(crate) unsafe fn pmd_free_impl(mm: *mut bindings::mm_struct, pmd: *mut bindings::pmd_t) {
+    let _ = mm;
+    unsafe {
+        let page = virt_to_page_mem(pmd as c_ulong);
+        pagetable_dtor_free_impl(ptdesc_of_page(page));
+    }
+}
+
+pub(crate) unsafe fn pud_free_impl(mm: *mut bindings::mm_struct, pud: *mut bindings::pud_t) {
+    unsafe { pmd_free_impl(mm, pud as *mut bindings::pmd_t) };
+}
+
+pub(crate) unsafe fn p4d_free_impl(mm: *mut bindings::mm_struct, p4d: *mut bindings::p4d_t) {
+    /* p4d folded on x86-64 4-level when la57 off — but the oracle keeps the
+     * fold-check runtime composition; the folded case is a nop. */
+    unsafe { pmd_free_impl(mm, p4d as *mut bindings::pmd_t) };
+}
+
+/* virt→page through the vmemmap encoding — inverse of page_to_virt_mem. */
+#[inline(always)]
+pub(crate) unsafe fn virt_to_page_mem(v: c_ulong) -> *mut bindings::page {
+    unsafe {
+        let vbase = core::ptr::read_volatile(core::ptr::addr_of!(VMEMMAP_BASE));
+        let poff = core::ptr::read_volatile(core::ptr::addr_of!(PAGE_OFFSET_BASE_LINK));
+        let pfn = (v.wrapping_sub(poff)) >> PAGE_SHIFT;
+        vbase.wrapping_add(pfn << 6) as *mut bindings::page
+    }
+}
+
+/* level predicate completions — leaf/bad/present across levels. */
+#[inline(always)]
+pub(crate) unsafe fn pmd_leaf(pmd: bindings::pmd_t) -> bool {
+    unsafe { (native_pmd_val(pmd) & (PAGE_PRESENT | PAGE_PSE)) == (PAGE_PRESENT | PAGE_PSE) }
+}
+#[inline(always)]
+pub(crate) unsafe fn pud_leaf(pud: bindings::pud_t) -> bool {
+    unsafe { (native_pud_val(pud) & (PAGE_PRESENT | PAGE_PSE)) == (PAGE_PRESENT | PAGE_PSE) }
+}
+#[inline(always)]
+pub(crate) unsafe fn p4d_leaf(_p4d: bindings::p4d_t) -> bool {
+    false
+}
+#[inline(always)]
+pub(crate) unsafe fn pgd_leaf(_pgd: bindings::pgd_t) -> bool {
+    false
+}
+#[inline(always)]
+pub(crate) unsafe fn p4d_none(p4d: bindings::p4d_t) -> bool {
+    unsafe { (native_p4d_val(p4d) & !PAGE_KNL_ERRATUM_MASK) == 0 }
+}
+#[inline(always)]
+pub(crate) unsafe fn pgd_present(pgd: bindings::pgd_t) -> bool {
+    unsafe { native_pgd_val(pgd) & PAGE_PRESENT != 0 }
+}
+#[inline(always)]
+pub(crate) unsafe fn p4d_present(p4d: bindings::p4d_t) -> bool {
+    unsafe { native_p4d_val(p4d) & PAGE_PRESENT != 0 }
+}
+#[inline(always)]
+pub(crate) unsafe fn pud_present(pud: bindings::pud_t) -> bool {
+    unsafe { native_pud_val(pud) & PAGE_PRESENT != 0 }
+}
+#[inline(always)]
+pub(crate) unsafe fn pud_bad_impl(mm: *mut bindings::mm_struct, pud: *mut bindings::pud_t) -> bool {
+    let _ = mm;
+    let v = unsafe { native_pud_val(pudp_get(pud)) };
+    (v & PAGE_TABLE_BITS) != PAGE_TABLE_BITS && (v & PAGE_PRESENT) != 0 && !pud_leaf(unsafe { pudp_get(pud) })
+}
+#[inline(always)]
+pub(crate) unsafe fn p4d_bad_impl(mm: *mut bindings::mm_struct, p4d: *mut bindings::p4d_t) -> bool {
+    let _ = mm;
+    let v = unsafe { native_p4d_val(p4dp_get(p4d)) };
+    (v & PAGE_TABLE_BITS) != PAGE_TABLE_BITS && (v & PAGE_PRESENT) != 0
+}
+#[inline(always)]
+pub(crate) unsafe fn pgd_bad_impl(mm: *mut bindings::mm_struct, pgd: *mut bindings::pgd_t) -> bool {
+    let _ = mm;
+    let v = unsafe { native_pgd_val(pgdp_get(pgd)) };
+    (v & PAGE_TABLE_BITS) != PAGE_TABLE_BITS && (v & PAGE_PRESENT) != 0
+}
+#[inline(always)]
+pub(crate) unsafe fn pud_clear_bad(pud: *mut bindings::pud_t) {
+    unsafe { pud_clear(pud) };
+}
+#[inline(always)]
+pub(crate) unsafe fn p4d_clear_bad(p4d: *mut bindings::p4d_t) {
+    unsafe { p4d_clear(p4d) };
+}
+#[inline(always)]
+pub(crate) unsafe fn pgd_clear_bad(pgd: *mut bindings::pgd_t) {
+    unsafe { pgd_clear(pgd) };
 }

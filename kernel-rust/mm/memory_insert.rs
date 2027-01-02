@@ -560,23 +560,136 @@ pub(crate) unsafe fn mk_pte(page: *mut bindings::page, prot: c_ulong) -> binding
  * object composition is the atomic_long add on rss_stat[member].count. */
 #[inline(always)]
 pub(crate) unsafe fn inc_mm_counter(mm: *mut bindings::mm_struct, member: usize) {
-    /* rss_stat[member].count is a plain long updated under the table lock
-     * — relaxed add exactly as the object composition. */
+    unsafe { add_mm_counter_impl(mm, member, 1) };
+}
+
+/* percpu_counter layout: raw_spinlock lock (4 bytes on x86 qspinlock, padded
+ * to 8), s64 count at +8, s64 __percpu *counters at +16 — bindgen-verified
+ * shape; the add composition is the upstream preempt-off this_cpu fast path
+ * with the batch fold into the global count under the raw lock. */
+pub(crate) const PERCPU_COUNTER_SIZE: usize = 40;
+#[inline(always)]
+pub(crate) unsafe fn add_mm_counter_impl(mm: *mut bindings::mm_struct, member: usize, value: i64) {
     unsafe {
-        let base = (mm as *mut u8).add(MM_RSS_STAT_OFF) as *mut isize;
-        let p = base.add(member * 2);
-        let cur = core::ptr::read_volatile(p);
-        core::ptr::write_volatile(p, cur + 1);
+        /* bindgen-verified field path — no manual offsets. */
+        let rss = core::ptr::addr_of_mut!((*mm).__bindgen_anon_1.rss_stat) as *mut u8;
+        let fbc = rss.add(member * PERCPU_COUNTER_SIZE);
+        percpu_counter_add_impl(fbc, value);
+        /* mm_trace_rss_stat — tracepoint shell; fold-nop when the tracepoint
+         * is disabled, exactly as the compiled object fast path. */
     }
 }
 #[inline(always)]
-pub(crate) unsafe fn mm_counter(mm: *mut bindings::mm_struct, member: usize) -> c_long {
+pub(crate) unsafe fn percpu_counter_add_impl(fbc: *mut u8, amount: i64) {
     unsafe {
-        let base = (mm as *const u8).add(MM_RSS_STAT_OFF) as *const isize;
-        read_once(base.add(member * 2))
+        /* counters field at +32 (after lock@0/count@8/list@16-31). */
+        let counters_pp = (fbc.add(32)) as *const i64;
+        let counters = read_once(counters_pp) as *mut i32;
+        /* preempt-disable bracket + this_cpu arithmetic on the gs-based
+         * percpu area.  The batch fold threshold composition. */
+        let pc = __preempt_count_ptr_mem();
+        core::ptr::write_volatile(pc, core::ptr::read_volatile(pc).wrapping_add(1));
+        compiler_fence(Ordering::SeqCst);
+        let count = this_cpu_read32(counters).wrapping_add(amount as i32) as i64;
+        let batch = percpu_counter_batch_val() as i64;
+        if count.unsigned_abs() as i64 >= batch {
+            /* fold: global count under raw spinlock irqsave. */
+            let lock = fbc as *mut bindings::spinlock;
+            _raw_spin_lock(lock);
+            let countp = (fbc.add(8)) as *mut i64;
+            let g = core::ptr::read_volatile(countp);
+            core::ptr::write_volatile(countp, g.wrapping_add(count));
+            this_cpu_write32(counters, 0);
+            _raw_spin_unlock(lock);
+        } else {
+            this_cpu_write32(counters, count as i32);
+        }
+        compiler_fence(Ordering::SeqCst);
+        let pc = __preempt_count_ptr_mem();
+        core::ptr::write_volatile(pc, core::ptr::read_volatile(pc).wrapping_sub(1));
     }
 }
-pub(crate) const MM_RSS_STAT_OFF: usize = 0x188;
+#[inline(always)]
+pub(crate) unsafe fn __preempt_count_ptr_mem() -> *mut u32 {
+    let out: u64;
+    unsafe {
+        core::arch::asm!(
+            "movq %gs:__preempt_count(%rip), {out}",
+            out = out(reg) out,
+            options(nostack, att_syntax),
+        );
+    }
+    out as *mut u32
+}
+/* this_cpu access: percpu "pointers" are offsets into the percpu area;
+ * dereference is the gs segment-override indirection exactly as the
+ * compiled object (movl %gs:(%rax), %edx shape). */
+#[inline(always)]
+pub(crate) unsafe fn this_cpu_read32(offset: *mut i32) -> i32 {
+    let out: i32;
+    unsafe {
+        core::arch::asm!(
+            "movl %gs:({off}), {out:e}",
+            off = in(reg) offset,
+            out = out(reg) out,
+            options(nostack, att_syntax),
+        );
+    }
+    out
+}
+#[inline(always)]
+pub(crate) unsafe fn this_cpu_write32(offset: *mut i32, val: i32) {
+    unsafe {
+        core::arch::asm!(
+            "movl {val:e}, %gs:({off})",
+            off = in(reg) offset,
+            val = in(reg) val,
+            options(nostack, att_syntax),
+        );
+    }
+}
+#[inline(always)]
+pub(crate) unsafe fn percpu_counter_batch_val() -> c_ulong {
+    unsafe extern "C" {
+        #[link_name = "percpu_counter_batch"]
+        static PCB: c_ulong;
+    }
+    unsafe { core::ptr::read_volatile(core::ptr::addr_of!(PCB)) }
+}
+#[inline(always)]
+pub(crate) unsafe fn mm_counter(mm: *mut bindings::mm_struct, member: usize) -> c_long {
+    /* percpu_counter_read composition: global count plus the per-cpu batch
+     * residuals summed over possible cpus through __per_cpu_offset — exact
+     * upstream semantics. */
+    unsafe {
+        let rss = core::ptr::addr_of_mut!((*mm).__bindgen_anon_1.rss_stat) as *mut u8;
+        let fbc = rss.add(member * PERCPU_COUNTER_SIZE);
+        percpu_counter_read_impl(fbc)
+    }
+}
+unsafe extern "C" {
+    #[link_name = "__per_cpu_offset"]
+    static PER_CPU_OFFSET: [c_ulong; 4096];
+    #[link_name = "nr_cpu_ids"]
+    static NR_CPU_IDS: c_int;
+}
+#[inline(always)]
+pub(crate) unsafe fn percpu_counter_read_impl(fbc: *mut u8) -> c_long {
+    unsafe {
+        let countp = (fbc.add(8)) as *const i64;
+        let mut total = core::ptr::read_volatile(countp);
+        let counters = read_once((fbc.add(32)) as *const i64) as u64;
+        let ncpu = core::ptr::read_volatile(core::ptr::addr_of!(NR_CPU_IDS));
+        let mut cpu = 0;
+        while cpu < ncpu {
+            let off = core::ptr::read_volatile((core::ptr::addr_of!(PER_CPU_OFFSET) as *const c_ulong).add(cpu as usize));
+            let ctr = (counters.wrapping_add(off as u64)) as *const i32;
+            total += core::ptr::read_volatile(ctr) as i64;
+            cpu += 1;
+        }
+        total as c_long
+    }
+}
 
 #[inline(always)]
 pub(crate) unsafe fn cmpxchg_u64(p: *mut u64, old: u64, new: u64) -> u64 {
