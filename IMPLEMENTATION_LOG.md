@@ -10614,3 +10614,7 @@ Replaced the object transcription with a source-level implementation (`kernel-ru
 ## 2027-01-02 — fs/bad_inode.c converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/fs/bad_inode.c.rs`, patch `0453-fs-bad-inode-genuine-rust.patch`). Warning-free compile; oracle undefined/export/addressable metadata parity; matching inode/file ops tables; zero panic/unwrap relocations. Evidence: `evidence/fs-bad-inode-genuine-20270102/`.
+
+## 2027-01-02 — crypto/cbc.c converted to genuine Rust (extended CONFIG_CRYPTO oracle)
+
+Enabled CONFIG_CRYPTO and the CBC/ECB/NULL/CTR/CTS/XTS algorithms in both build and oracle configs, regenerated Rust bindings, and compiled the pristine `crypto/cbc.o` oracle on demand. Replaced the transcription with a source-level implementation (`kernel-rust/crypto/cbc.c.rs`, patch `0454-crypto-cbc-genuine-rust.patch`). Warning-free compile; oracle undefined/metadata parity; zero panic/unwrap relocations. Evidence: `evidence/crypto-cbc-genuine-20270102/`.

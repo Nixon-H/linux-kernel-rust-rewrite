@@ -1,0 +1,43 @@
+
+Relocation section '.rela.text' at offset 0x6f0 contains 18 entries:
+    Offset             Info             Type               Symbol's Value  Symbol's Name + Addend
+000000000000000c  0000000b00000004 R_X86_64_PLT32         0000000000000000 lskcipher_alloc_instance_simple - 4
+0000000000000042  0000000c0000000b R_X86_64_32S           00000000000001d1 crypto_cbc_encrypt + 0
+000000000000004a  0000000d0000000b R_X86_64_32S           000000000000006c crypto_cbc_decrypt + 0
+0000000000000055  0000000e00000004 R_X86_64_PLT32         0000000000000000 lskcipher_register_instance - 4
+00000000000000bb  0000000f00000004 R_X86_64_PLT32         0000000000000000 crypto_lskcipher_decrypt - 4
+00000000000000cc  0000001000000004 R_X86_64_PLT32         0000000000000000 __crypto_xor - 4
+0000000000000127  0000001100000004 R_X86_64_PLT32         0000000000000000 memcpy - 4
+000000000000013b  0000000f00000004 R_X86_64_PLT32         0000000000000000 crypto_lskcipher_decrypt - 4
+0000000000000163  0000001000000004 R_X86_64_PLT32         0000000000000000 __crypto_xor - 4
+0000000000000177  0000000f00000004 R_X86_64_PLT32         0000000000000000 crypto_lskcipher_decrypt - 4
+0000000000000198  0000001000000004 R_X86_64_PLT32         0000000000000000 __crypto_xor - 4
+00000000000001a8  0000001100000004 R_X86_64_PLT32         0000000000000000 memcpy - 4
+0000000000000218  0000001000000004 R_X86_64_PLT32         0000000000000000 __crypto_xor - 4
+000000000000022c  0000001200000004 R_X86_64_PLT32         0000000000000000 crypto_lskcipher_encrypt - 4
+000000000000023a  0000001100000004 R_X86_64_PLT32         0000000000000000 memcpy - 4
+0000000000000263  0000001000000004 R_X86_64_PLT32         0000000000000000 __crypto_xor - 4
+0000000000000277  0000001200000004 R_X86_64_PLT32         0000000000000000 crypto_lskcipher_encrypt - 4
+0000000000000296  0000001100000004 R_X86_64_PLT32         0000000000000000 memcpy - 4
+
+Relocation section '.rela.initcall6.init' at offset 0x8a0 contains 1 entry:
+    Offset             Info             Type               Symbol's Value  Symbol's Name + Addend
+0000000000000000  0000000900000002 R_X86_64_PC32          0000000000000000 crypto_cbc_module_init + 0
+
+Relocation section '.rela.discard.addressable' at offset 0x8b8 contains 1 entry:
+    Offset             Info             Type               Symbol's Value  Symbol's Name + Addend
+0000000000000000  0000000900000001 R_X86_64_64            0000000000000000 crypto_cbc_module_init + 0
+
+Relocation section '.rela.exit.text' at offset 0x8d0 contains 2 entries:
+    Offset             Info             Type               Symbol's Value  Symbol's Name + Addend
+0000000000000007  000000140000000b R_X86_64_32S           0000000000000000 crypto_cbc_tmpl + 0
+000000000000000c  0000001500000004 R_X86_64_PLT32         0000000000000000 crypto_unregister_template - 4
+
+Relocation section '.rela.init.text' at offset 0x900 contains 2 entries:
+    Offset             Info             Type               Symbol's Value  Symbol's Name + Addend
+0000000000000007  000000140000000b R_X86_64_32S           0000000000000000 crypto_cbc_tmpl + 0
+000000000000000c  0000001600000004 R_X86_64_PLT32         0000000000000000 crypto_register_template - 4
+
+Relocation section '.rela.data' at offset 0x930 contains 1 entry:
+    Offset             Info             Type               Symbol's Value  Symbol's Name + Addend
+0000000000000048  0000000a00000001 R_X86_64_64            0000000000000000 crypto_cbc_create + 0
