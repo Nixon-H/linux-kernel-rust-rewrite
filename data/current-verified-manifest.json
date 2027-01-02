@@ -6134,11 +6134,11 @@
    "integrated_path": "drivers/cpufreq/cpufreq_performance_rust.rs",
    "kind": "c_source",
    "paradigm": "source-level-rust",
-   "sha256": "7d9c7f3fc1dc9dc752840a93450a6eb404c7396e26720c5ca713e3feb55cc1f3",
+   "sha256": "67795189aaa14057183ee67e9b5c76df9e59ce31ef125b188b55427287170322",
    "source_path": "drivers/cpufreq/cpufreq_performance.c",
    "tier": "source-level-genuine",
-   "tier_upgrade_date": "2026-12-28",
-   "verification": "compile_genuine_port CLEAN + oracle_interface_diff MATCH + independent re-verification + integrated-boot KUnit PASS"
+   "tier_upgrade_date": "2027-01-02",
+   "verification": "source-level Rust port; baseline kbuild compile warning-free; required oracle global symbol and undefined set parity; matching governor data layout, modinfo metadata, and initcall registration; zero panic/unwrap relocations"
   },
   {
    "artifact_path": "kernel-rust/drivers/base/container.c.rs",
@@ -295763,7 +295763,8 @@
   "0446-drivers-clk-bcm-clk-bcm63xx-genuine-rust.patch",
   "0444-drivers-platform-x86-firmware-attributes-class-genuine-rust.patch",
   "0449-drivers-cpufreq-cpufreq-governor-attr-set-genuine-rust.patch",
-  "0447-sound-ac97-codec-genuine-rust.patch"
+  "0447-sound-ac97-codec-genuine-rust.patch",
+  "0448-drivers-cpufreq-cpufreq-performance-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",

@@ -10594,3 +10594,7 @@ Replaced the object transcription with a source-level implementation (`kernel-ru
 ## 2027-01-02 — sound/ac97/codec.c converted to genuine Rust
 
 Replaced the object transcription with a source-level Rust translation (`kernel-rust/sound/ac97/codec.c.rs`, patch `0447-sound-ac97-codec-genuine-rust.patch`). Warning-free compile; empty oracle symbol parity; zero panic/unwrap relocations. Evidence: `evidence/sound-ac97-codec-genuine-20270102/`.
+
+## 2027-01-02 — drivers/cpufreq/cpufreq_performance.c converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation (`kernel-rust/drivers/cpufreq/cpufreq_performance.c.rs`, patch `0448-drivers-cpufreq-cpufreq-performance-genuine-rust.patch`). Warning-free compile; runtime interface parity; matching governor data/modinfo/initcall metadata; zero panic/unwrap relocations. Evidence: `evidence/drivers-cpufreq-cpufreq-performance-genuine-20270102/`.

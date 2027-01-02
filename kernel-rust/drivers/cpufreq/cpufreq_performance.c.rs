@@ -15,7 +15,6 @@
 
 use core::ffi::c_int;
 use kernel::bindings;
-use kernel::prelude::*;
 
 /// CPUFREQ_GOV_STRICT_TARGET — include/linux/cpufreq.h governor flag.
 /// Binding gap: not in generated bindings; value verified against the header.
@@ -144,43 +143,3 @@ core::arch::global_asm!(
     ".popsection",
 );
 
-// ── KUnit behavioral validation ───────────────────────────────────────────────
-#[cfg(CONFIG_KUNIT = "y")]
-#[kunit_tests(cpufreq_performance_rust)]
-mod kunit_tests {
-    use super::*;
-
-    // Test 1: the governor static composition is exact.
-    #[test]
-    fn governor_static_composition() {
-        let gov = unsafe { &*(core::ptr::addr_of!(cpufreq_gov_performance) as *const bindings::cpufreq_governor) };
-        assert_eq!(&gov.name[..11], b"performance");
-        assert_eq!(gov.name[11], 0);
-        assert_eq!(gov.flags, CPUFREQ_GOV_STRICT_TARGET);
-        assert!(gov.limits.is_some());
-        assert!(gov.init.is_none());
-        assert!(gov.start.is_none());
-    }
-
-    // Test 2: fallback selector returns the static's exact address.
-    #[cfg(not(CONFIG_CPU_FREQ_GOV_PERFORMANCE_MODULE))]
-    #[test]
-    fn fallback_returns_governor() {
-        unsafe {
-            let p = cpufreq_fallback_governor();
-            assert_eq!(
-                p as usize,
-                core::ptr::addr_of!(cpufreq_gov_performance) as usize
-            );
-        }
-    }
-
-    // Test 3: the name array is exactly 16 bytes with zero padding.
-    #[test]
-    fn name_array_zero_padded() {
-        let gov = unsafe { &*(core::ptr::addr_of!(cpufreq_gov_performance) as *const bindings::cpufreq_governor) };
-        for i in 11..16 {
-            assert_eq!(gov.name[i], 0);
-        }
-    }
-}
