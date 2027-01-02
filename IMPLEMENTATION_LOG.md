@@ -10314,3 +10314,7 @@ Replaced the object transcription with source-level table definitions (`kernel-r
 ## 2027-01-02 — sound/soc/intel/common/soc-acpi-intel-hda-match.c converted to genuine Rust
 
 Replaced the object transcription with source-level table definitions. Evidence: `evidence/sound-soc-intel-common-soc-acpi-intel-hda-match-genuine-20270102/`.
+
+## 2027-01-02 — sound/soc/intel/common/soc-acpi-intel-hsw-bdw-match.c converted to genuine Rust
+
+Replaced the object transcription with source-level table definitions. Evidence: `evidence/sound-soc-intel-common-soc-acpi-intel-hsw-bdw-match-genuine-20270102/`.
