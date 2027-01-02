@@ -10534,3 +10534,7 @@ Replaced the object transcription with a source-level implementation (`kernel-ru
 ## 2027-01-02 — drivers/input/touch-overlay.c converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/drivers/input/touch-overlay.c.rs`, patch `0433-drivers-input-touch-overlay-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined parity; export/addressable/modinfo metadata parity; zero panic/unwrap relocations. Evidence: `evidence/drivers-input-touch-overlay-genuine-20270102/`.
+
+## 2027-01-02 — drivers/base/syscore.c converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation (`kernel-rust/drivers/base/syscore.c.rs`, patch `0434-drivers-base-syscore-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined parity; export/addressable metadata parity; zero panic/unwrap relocations. Evidence: `evidence/drivers-base-syscore-genuine-20270102/`.
