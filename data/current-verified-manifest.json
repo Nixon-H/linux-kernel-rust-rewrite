@@ -757,10 +757,13 @@
    "artifact_path": "kernel-rust/lib/debug_locks.c.rs",
    "integrated_path": "lib/debug_locks_rust.rs",
    "kind": "bulk-transcription",
-   "paradigm": "object-level-transcription",
-   "sha256": "621a9ebe516384bd17110c7ab3571c3c02f46ccb6e7370690aa665b1538f44c7",
+   "paradigm": "source-level-rust",
+   "sha256": "c4a1aadf1626e09fce9ceb70cae0d703be8053a53099dbde29983b2378c4fda2",
    "source_path": "lib/debug_locks.c",
-   "validation_level": "byte-exact-transcription"
+   "validation_level": "byte-exact-transcription",
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02"
   },
   {
    "artifact_path": "kernel-rust/lib/dec_and_lock.c.rs",
@@ -1256,7 +1259,7 @@
   },
   {
    "artifact_path": "kernel-rust/lib/memcat_p.c.rs",
-   "integrated_path": "lib/memcat_p_rust.rs",
+   "integrated_path": "memcat_p_rust.rs",
    "kind": "bulk-transcription",
    "paradigm": "source-level-rust",
    "sha256": "c4fc40778c7cd97324010c2d2019f6202d91dd6ce4e7e9ad0098326b6865de3f",
@@ -294797,6 +294800,7 @@
   "0364-lib-crypto-mpi-generic_mpih-rshift-genuine-rust.patch",
   "0366-lib-crypto-arc4-genuine-rust.patch",
   "0365-lib-crypto-mpi-mpi-sub-ui-genuine-rust.patch",
+  "0368-lib-debug_locks-genuine-rust.patch",
   "0367-lib-memcat_p-genuine-rust.patch"
  ],
  "patch_touched_missing": [
