@@ -10206,3 +10206,7 @@ Replaced the object transcription with a source-level implementation (`kernel-ru
 ## 2027-01-02 — fs/jffs2/ioctl.c converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/fs/jffs2/ioctl.c.rs`, patch `0351-fs-jffs2-ioctl-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined parity; zero panic/unwrap relocations. Evidence: `evidence/fs-jffs2-ioctl-genuine-20270102/`.
+
+## 2027-01-02 — lib/crypto/mpi/mpi-mod.c converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation (`kernel-rust/lib/crypto/mpi/mpi-mod.c.rs`, patch `0352-lib-crypto-mpi-mpi-mod-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined parity; zero panic/unwrap relocations. Evidence: `evidence/lib-crypto-mpi-mpi-mod-genuine-20270102/`.
