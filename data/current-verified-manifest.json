@@ -114778,14 +114778,17 @@
   },
   {
    "artifact_path": "kernel-rust/drivers/media/usb/pwc/pwc-dec1.c.rs",
-   "integrated_path": null,
+   "integrated_path": "drivers/media/usb/pwc/pwc-dec1_rust.rs",
    "kind": "bulk-transcription",
    "reference_obj": "drivers/media/usb/pwc/pwc-dec1.o",
    "reference_obj_sha256": "ee1704bc4353d0d5d00d8407d12ec22eda43a2ddc25dcf0cdc5dd7f5be288ec6",
-   "sha256": "193ea5e2262cce677f87ce058986b394183a8a914acea73b92c63c093a5daa01",
+   "sha256": "447e9d8db72267998e9f61d3878735e12658ddb60f702fc5ecd4743d1eb52f92",
    "source_path": "drivers/media/usb/pwc/pwc-dec1.c",
-   "verification": "verify_artifact positional deep gate PASS",
-   "wave": "c-drivers-media-8"
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations",
+   "wave": "c-drivers-media-8",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02",
+   "paradigm": "source-level-rust"
   },
   {
    "artifact_path": "kernel-rust/drivers/media/usb/pwc/pwc-dec23.c.rs",
@@ -294601,6 +294604,7 @@
   "0315-lib-fdt-empty-tree-genuine-rust.patch",
   "0316-kernel-bpf-bpf_lsm_proto-genuine-rust.patch",
   "0317-drivers-net-ovpn-stats-genuine-rust.patch",
+  "0318-drivers-media-usb-pwc-pwc-dec1-genuine-rust.patch",
   "0319-kernel-trace-trace_selftest_dynamic-genuine-rust.patch"
  ],
  "patch_touched_missing": [
