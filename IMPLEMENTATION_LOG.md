@@ -10582,3 +10582,7 @@ Replaced the object transcription with a source-level implementation (`kernel-ru
 ## 2027-01-02 — drivers/clk/bcm/clk-bcm63xx.c converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/drivers/clk/bcm/clk-bcm63xx.c.rs`, patch `0446-drivers-clk-bcm-clk-bcm63xx-genuine-rust.patch`). Warning-free compile; config-inactive empty symbol parity; zero panic/unwrap relocations. Evidence: `evidence/drivers-clk-bcm-clk-bcm63xx-genuine-20270102/`.
+
+## 2027-01-02 — drivers/platform/x86/firmware_attributes_class.c converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation (`kernel-rust/drivers/platform/x86/firmware_attributes_class.c.rs`, patch `0444-drivers-platform-x86-firmware-attributes-class-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined parity; class data/modinfo/export/addressable/initcall metadata parity; zero panic/unwrap relocations. Evidence: `evidence/drivers-platform-x86-firmware-attributes-class-genuine-20270102/`.
