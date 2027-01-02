@@ -1116,12 +1116,15 @@
   },
   {
    "artifact_path": "kernel-rust/lib/math/int_log.c.rs",
-   "integrated_path": "lib/math/int_log_rust.rs",
+   "integrated_path": "int_log_rust.rs",
    "kind": "bulk-transcription",
-   "paradigm": "object-level-transcription",
-   "sha256": "39fa915bbcf8b0f4375ad79647d9187caf5122898e86f1b630ecc817ea30c0c7",
+   "paradigm": "source-level-rust",
+   "sha256": "9b7fb1c98d14c730c7218fe3787e7858974f99609a986564adffdef8341e5f64",
    "source_path": "lib/math/int_log.c",
-   "validation_level": "byte-exact-transcription"
+   "validation_level": "byte-exact-transcription",
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02"
   },
   {
    "artifact_path": "kernel-rust/lib/math/int_pow.c.rs",
@@ -294813,7 +294816,8 @@
   "0367-lib-memcat_p-genuine-rust.patch",
   "0373-lib-crypto-mpi-mpi-add-genuine-rust.patch",
   "0372-lib-math-rational-genuine-rust.patch",
-  "0370-lib-math-reciprocal_div-genuine-rust.patch"
+  "0370-lib-math-reciprocal_div-genuine-rust.patch",
+  "0371-lib-math-int_log-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
