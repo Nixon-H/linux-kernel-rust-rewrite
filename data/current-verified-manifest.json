@@ -250948,14 +250948,17 @@
   },
   {
    "artifact_path": "kernel-rust/sound/firewire/dice/dice-weiss.c.rs",
-   "integrated_path": null,
+   "integrated_path": "sound/firewire/dice/dice-weiss_rust.rs",
    "kind": "bulk-transcription",
    "reference_obj": "sound/firewire/dice/dice-weiss.o",
    "reference_obj_sha256": "5fb1207032f08df2f56c0f39a6eeea651c8bf6e296c7a3ad7132af599524d6f0",
-   "sha256": "928c77710c19a66354c963e6e638537101adfe429a0df00e532aad538e32a783",
+   "sha256": "aacfa6f8fb654f29e4d9277b72f341524fda06c8e8f0b4714a06fcee6171c74f",
    "source_path": "sound/firewire/dice/dice-weiss.c",
-   "verification": "verify_artifact positional deep gate PASS",
-   "wave": "c-sound-0"
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations",
+   "wave": "c-sound-0",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02",
+   "paradigm": "source-level-rust"
   },
   {
    "artifact_path": "kernel-rust/sound/firewire/dice/dice.c.rs",
@@ -294701,7 +294704,8 @@
   "0340-drivers-media-platform-dreamchip-rppx1-rppx1_awbg-genuine-rust.patch",
   "0341-drivers-media-dvb-frontends-cxd2880-integ-genuine-rust.patch",
   "0342-drivers-media-dvb-frontends-cxd2880-io-genuine-rust.patch",
-  "0343-drivers-gpu-drm-i915-display-intel_display_conversion-genuine-rust.patch"
+  "0343-drivers-gpu-drm-i915-display-intel_display_conversion-genuine-rust.patch",
+  "0344-sound-firewire-dice-dice-weiss-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
