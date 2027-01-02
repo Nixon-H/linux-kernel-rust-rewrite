@@ -293456,6 +293456,20 @@
    "tier": "source-level-genuine",
    "tier_upgrade_date": "2027-01-02",
    "paradigm": "source-level-rust"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/memweight.c.rs",
+   "integrated_path": "lib/memweight_rust.rs",
+   "kind": "bulk-transcription",
+   "reference_obj": "lib/memweight.o",
+   "reference_obj_sha256": "1c7cced0e8c227e2b5c821c956c522d8d66a4ce7b96749c7f48109c8c27f34f8",
+   "sha256": "05aacf6f26190242587a7f35450dc9a2d7f12afa7c184b1ce4a66371470e92f7",
+   "source_path": "lib/memweight.c",
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations",
+   "wave": "c-lib",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02",
+   "paradigm": "source-level-rust"
   }
  ],
  "control_files": {
@@ -295173,7 +295187,8 @@
   "0404-sound-soc-intel-common-sof-function-topology-lib-genuine-rust.patch",
   "0405-lib-net_utils-genuine-rust.patch",
   "0406-sound-core-seq-seq_lock-genuine-rust.patch",
-  "0407-lib-win_minmax-genuine-rust.patch"
+  "0407-lib-win_minmax-genuine-rust.patch",
+  "0408-lib-memweight-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
