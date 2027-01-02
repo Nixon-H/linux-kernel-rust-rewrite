@@ -250785,14 +250785,17 @@
   },
   {
    "artifact_path": "kernel-rust/sound/firewire/dice/dice-alesis.c.rs",
-   "integrated_path": null,
+   "integrated_path": "sound/firewire/dice/dice-alesis_rust.rs",
    "kind": "bulk-transcription",
    "reference_obj": "sound/firewire/dice/dice-alesis.o",
    "reference_obj_sha256": "441cd15be646bd9d3bbb8ae482301ce8b4aac89c0ffb5c1d48fa835fc474c338",
-   "sha256": "88a19e6816a45a8376d7981e575d761d1dd031e691879df8dfaab288187af992",
+   "sha256": "bafe753e961aa5c322461d01dfc38cf0efe84eb816d4933551fa0ece388aa9b1",
    "source_path": "sound/firewire/dice/dice-alesis.c",
-   "verification": "verify_artifact positional deep gate PASS",
-   "wave": "c-sound-0"
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations",
+   "wave": "c-sound-0",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02",
+   "paradigm": "source-level-rust"
   },
   {
    "artifact_path": "kernel-rust/sound/firewire/dice/dice-extension.c.rs",
@@ -294717,7 +294720,8 @@
   "0344-sound-firewire-dice-dice-weiss-genuine-rust.patch",
   "0345-sound-firewire-dice-dice-mytek-genuine-rust.patch",
   "0346-sound-firewire-dice-dice-presonus-genuine-rust.patch",
-  "0347-sound-firewire-dice-dice-tcelectronic-genuine-rust.patch"
+  "0347-sound-firewire-dice-dice-tcelectronic-genuine-rust.patch",
+  "0348-sound-firewire-dice-dice-alesis-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
