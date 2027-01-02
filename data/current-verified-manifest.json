@@ -293626,6 +293626,20 @@
    "paradigm": "source-level-rust"
   },
   {
+   "artifact_path": "kernel-rust/lib/is_single_threaded.c.rs",
+   "integrated_path": "lib/is_single_threaded_rust.rs",
+   "kind": "bulk-transcription",
+   "reference_obj": "lib/is_single_threaded.o",
+   "reference_obj_sha256": "d91d834d4f55cd63643a4e8f41756af7f761042bdbcf13bc3310cc7601c63a3b",
+   "sha256": "754118607991724ff2e7bae4ac29390721e79735959e9defdc232aa8b8470604",
+   "source_path": "lib/is_single_threaded.c",
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations",
+   "wave": "c-lib",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02",
+   "paradigm": "source-level-rust"
+  },
+  {
    "artifact_path": "kernel-rust/lib/ts_kmp.c.rs",
    "integrated_path": "lib/ts_kmp_rust.rs",
    "kind": "bulk-transcription",
@@ -295368,6 +295382,7 @@
   "0417-lib-packing-genuine-rust.patch",
   "0418-lib-ratelimit-genuine-rust.patch",
   "0419-lib-zlib-deflate-syms-genuine-rust.patch",
+  "0420-lib-is-single-threaded-genuine-rust.patch",
   "0421-lib-ts-kmp-genuine-rust.patch"
  ],
  "patch_touched_missing": [
