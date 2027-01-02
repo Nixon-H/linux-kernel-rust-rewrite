@@ -10558,3 +10558,7 @@ Replaced the object transcription with a source-level implementation (`kernel-ru
 ## 2027-01-02 — drivers/base/topology.c converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/drivers/base/topology.c.rs`, patch `0439-drivers-base-topology-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined parity; per-CPU/device attribute/export/addressable/initcall metadata parity; zero panic/unwrap relocations. Evidence: `evidence/drivers-base-topology-genuine-20270102/`.
+
+## 2027-01-02 — init/version.c converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation (`kernel-rust/init/version.c.rs`, patch `0440-init-version-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined parity; export/addressable/setup/note metadata parity; zero panic/unwrap relocations. Evidence: `evidence/init-version-genuine-20270102/`.

@@ -293904,6 +293904,20 @@
    "tier": "source-level-genuine",
    "tier_upgrade_date": "2027-01-02",
    "paradigm": "source-level-rust"
+  },
+  {
+   "artifact_path": "kernel-rust/init/version.c.rs",
+   "integrated_path": "init/version_rust.rs",
+   "kind": "bulk-transcription",
+   "reference_obj": "init/version.o",
+   "reference_obj_sha256": "50bcf571058d2aaab61a10b850ba73b9c15597f6a9f895f4c36a8173dc50fc4b",
+   "sha256": "66ad43f3061b8bfdc8aedda16f0d1f4d3bcc4675f21f9c18c18732626b547514",
+   "source_path": "init/version.c",
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; export/addressable/setup/note metadata parity; zero panic/unwrap relocations",
+   "wave": "c-init",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02",
+   "paradigm": "source-level-rust"
   }
  ],
  "control_files": {
@@ -295653,7 +295667,8 @@
   "0436-drivers-base-transport-class-genuine-rust.patch",
   "0437-drivers-base-faux-genuine-rust.patch",
   "0438-drivers-input-ff-core-genuine-rust.patch",
-  "0439-drivers-base-topology-genuine-rust.patch"
+  "0439-drivers-base-topology-genuine-rust.patch",
+  "0440-init-version-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
