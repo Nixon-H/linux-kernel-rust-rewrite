@@ -10050,3 +10050,7 @@ Replaced the object transcription with a source-level implementation (`kernel-ru
 ## 2027-01-02 — net/atm/atm_misc.c converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/net/atm/atm_misc.c.rs`, patch `0312-net-atm-atm_misc-genuine-rust.patch`). Warning-free compile; undefined symbols match the C oracle; zero panic/unwrap relocations. Evidence: `evidence/net-atm-atm_misc-genuine-20270102/`.
+
+## 2027-01-02 — drivers/net/phy/stubs.c converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation (`kernel-rust/drivers/net/phy/stubs.c.rs`, patch `0313-drivers-net-phy-stubs-genuine-rust.patch`). Warning-free compile; no undefined symbols; zero panic/unwrap relocations. Evidence: `evidence/drivers-net-phy-stubs-genuine-20270102/`.

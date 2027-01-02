@@ -130534,14 +130534,17 @@
   },
   {
    "artifact_path": "kernel-rust/drivers/net/phy/stubs.c.rs",
-   "integrated_path": null,
+   "integrated_path": "drivers/net/phy/stubs_rust.rs",
    "kind": "bulk-transcription",
    "reference_obj": "drivers/net/phy/stubs.o",
    "reference_obj_sha256": "4c548a8279ff26159404e45ed6d62b67858b9b0bcdb4da274615dc38a7d8b780",
-   "sha256": "af058f61203a489398733063bea6afa2e21ba8d57a82b5823856b56d03b40fe5",
+   "sha256": "6ce4eb22d138ddcf792755038c607e074532229b83acd50961e4c35feed35b6c",
    "source_path": "drivers/net/phy/stubs.c",
-   "verification": "verify_artifact positional deep gate PASS",
-   "wave": "c-drivers-net-11"
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations",
+   "wave": "c-drivers-net-11",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02",
+   "paradigm": "source-level-rust"
   },
   {
    "artifact_path": "kernel-rust/drivers/net/phy/swphy.c.rs",
@@ -294577,7 +294580,8 @@
   "0308-drivers-gpu-drm-i915-mmio-range-genuine-rust.patch",
   "0310-drivers-firmware-efi-libstub-systable-genuine-rust.patch",
   "0311-drivers-net-ethernet-mediatek-mtk-wed-ops-genuine-rust.patch",
-  "0312-net-atm-atm_misc-genuine-rust.patch"
+  "0312-net-atm-atm_misc-genuine-rust.patch",
+  "0313-drivers-net-phy-stubs-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
