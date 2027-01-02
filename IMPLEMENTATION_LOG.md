@@ -10646,3 +10646,7 @@ Compiled the pristine `net/core/hotdata.o` oracle under the extended network con
 ## 2027-01-02 — net/ipv6/xfrm6_state.c converted to genuine Rust (extended CONFIG_XFRM oracle)
 
 Compiled the pristine `net/ipv6/xfrm6_state.o` oracle with CONFIG_XFRM=y and replaced the transcription with a source-level port. Warning-free compile; exact symbols, code, data layout and relocations; zero panic/unwrap relocations. Evidence: `evidence/net-ipv6-xfrm6-state-genuine-20270102/`.
+
+## 2027-01-02 — net/ipv6/exthdrs_offload.c converted to genuine Rust (extended CONFIG_IPV6 oracle)
+
+Compiled pristine `net/ipv6/exthdrs_offload.o` with CONFIG_IPV6=y and replaced the transcription with a source-level port. Warning-free compile; matching symbols, rodata layout, relocations and rollback semantics; zero panic/unwrap relocations. Evidence: `evidence/net-ipv6-exthdrs-offload-genuine-20270102/`.
