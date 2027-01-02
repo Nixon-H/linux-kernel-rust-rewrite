@@ -10067,6 +10067,6 @@ Replaced the object transcription with a source-level implementation (`kernel-ru
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/drivers/net/ovpn/stats.c.rs`, patch `0317-drivers-net-ovpn-stats-genuine-rust.patch`). Warning-free compile; no undefined symbols; zero panic/unwrap relocations. Evidence: `evidence/drivers-net-ovpn-stats-genuine-20270102/`.
 
-## 2027-01-02 — net/dsa/stubs.c converted to genuine Rust
+## 2027-01-02 — kernel/trace/trace_selftest_dynamic.c converted to genuine Rust
 
-Replaced the object transcription with a source-level implementation (`kernel-rust/net/dsa/stubs.c.rs`, patch `0314-net-dsa-stubs-genuine-rust.patch`). Warning-free compile; no undefined symbols; zero panic/unwrap relocations. Evidence: `evidence/net-dsa-stubs-genuine-20270102/`.
+Replaced the object transcription with a source-level implementation (`kernel-rust/kernel/trace/trace_selftest_dynamic.c.rs`, patch `0319-kernel-trace-trace_selftest_dynamic-genuine-rust.patch`). Warning-free compile; no undefined symbols; zero panic/unwrap relocations. Evidence: `evidence/kernel-trace-trace_selftest_dynamic-genuine-20270102/`.

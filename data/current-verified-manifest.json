@@ -231120,14 +231120,17 @@
   },
   {
    "artifact_path": "kernel-rust/kernel/trace/trace_selftest_dynamic.c.rs",
-   "integrated_path": null,
+   "integrated_path": "kernel/trace/trace_selftest_dynamic_rust.rs",
    "kind": "bulk-transcription",
    "reference_obj": "kernel/trace/trace_selftest_dynamic.o",
    "reference_obj_sha256": "05e3e9e64de7a64a4eca047af5710679762de00cd537b34768f0e0fd85db0d9d",
-   "sha256": "d118931d07b8179faa5e201fcfa266b8f0c6e748d876b3b7a2543a005e8aed76",
+   "sha256": "1945403014317f34387575071046d0e5e25c10ef73a4322dbf6870687e69bc8f",
    "source_path": "kernel/trace/trace_selftest_dynamic.c",
-   "verification": "verify_artifact positional deep gate PASS",
-   "wave": "c-kernel-1"
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations",
+   "wave": "c-kernel-1",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02",
+   "paradigm": "source-level-rust"
   },
   {
    "artifact_path": "kernel-rust/kernel/trace/trace_seq.c.rs",
@@ -294597,7 +294600,8 @@
   "0314-net-dsa-stubs-genuine-rust.patch",
   "0315-lib-fdt-empty-tree-genuine-rust.patch",
   "0316-kernel-bpf-bpf_lsm_proto-genuine-rust.patch",
-  "0317-drivers-net-ovpn-stats-genuine-rust.patch"
+  "0317-drivers-net-ovpn-stats-genuine-rust.patch",
+  "0319-kernel-trace-trace_selftest_dynamic-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
