@@ -856,6 +856,10 @@ unsafe fn insert_page_in_batch_locked(vma: *mut bindings::vm_area_struct, pte: *
 
 pub(crate) const PTRS_PER_PTE: c_ulong = 512;
 pub(crate) const ENXIO: c_int = 6;
+#[inline(always)]
+pub(crate) unsafe fn pte_write_copy(pte: bindings::pte_t) -> bool {
+    native_pte_val(pte) & PAGE_RW != 0
+}
 
 #[inline(always)]
 pub(crate) unsafe fn vm_page_prot(vma: *const bindings::vm_area_struct) -> c_ulong {
