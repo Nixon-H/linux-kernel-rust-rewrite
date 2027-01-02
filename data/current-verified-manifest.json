@@ -2657,9 +2657,11 @@
    "integrated_path": "crypto/crypto_null_rust.rs",
    "kind": "bulk-transcription",
    "paradigm": "object-level-transcription",
-   "sha256": "5c4d6bd80f04927a16c8cb0aa6b6657ae0c21b1cf58b1cf6482332631ab70de6",
+   "sha256": "c041fc098f50837a016cdc4b4373e84d6ecb0c8e4661777b8f8bc24f16ba14d5",
    "source_path": "crypto/crypto_null.c",
-   "validation_level": "byte-exact-transcription"
+   "validation_level": "byte-exact-transcription",
+   "verification": "source-level Rust port; extended CONFIG_CRYPTO_NULL oracle parity; warning-free kbuild compile; oracle undefined symbol and initcall/addressable/modinfo metadata parity; zero panic/unwrap relocations",
+   "tier_upgrade_date": "2027-01-02"
   },
   {
    "artifact_path": "kernel-rust/crypto/lskcipher.c.rs",
@@ -295772,6 +295774,7 @@
   "0452-fs-binfmt-script-genuine-rust.patch",
   "0453-fs-bad-inode-genuine-rust.patch",
   "0454-crypto-cbc-genuine-rust.patch",
+  "0455-crypto-crypto-null-genuine-rust.patch",
   "0456-drivers-tty-tty-baudrate-genuine-rust.patch"
  ],
  "patch_touched_missing": [
