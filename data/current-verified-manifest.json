@@ -231898,14 +231898,17 @@
   },
   {
    "artifact_path": "kernel-rust/lib/fdt_empty_tree.c.rs",
-   "integrated_path": null,
+   "integrated_path": "lib/fdt_empty_tree_rust.rs",
    "kind": "bulk-transcription",
    "reference_obj": "lib/fdt_empty_tree.o",
    "reference_obj_sha256": "4e41a7c24d45292e67b1cbdc951b2909b1adfb8d43f570291f8a3d52317f3346",
-   "sha256": "7d51bb623b5f424dbb02c035d6b2bc1ea51978776578c3149c1bc712e9d7b2d3",
+   "sha256": "448c057070d6f28a212e3d1f6b5ea95314a5a87a7bfbbaaf6375d9a831e93312",
    "source_path": "lib/fdt_empty_tree.c",
-   "verification": "verify_artifact positional deep gate PASS",
-   "wave": "c-lib-0"
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations",
+   "wave": "c-lib-0",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02",
+   "paradigm": "source-level-rust"
   },
   {
    "artifact_path": "kernel-rust/lib/fdt_ro.c.rs",
@@ -294585,6 +294588,7 @@
   "0311-drivers-net-ethernet-mediatek-mtk-wed-ops-genuine-rust.patch",
   "0312-net-atm-atm_misc-genuine-rust.patch",
   "0313-drivers-net-phy-stubs-genuine-rust.patch",
+  "0315-lib-fdt-empty-tree-genuine-rust.patch",
   "0314-net-dsa-stubs-genuine-rust.patch"
  ],
  "patch_touched_missing": [

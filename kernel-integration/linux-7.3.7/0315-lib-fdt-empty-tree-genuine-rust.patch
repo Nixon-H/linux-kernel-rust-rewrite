@@ -1,0 +1,388 @@
+--- /dev/null
++++ b/lib/fdt_empty_tree_rust.rs
+@@ -0,0 +1,41 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++//! Source-level Rust implementation of lib/fdt_empty_tree.c.
++#![allow(unsafe_op_in_unsafe_fn)]
++
++#![allow(missing_docs)]
++
++use core::ffi::{c_char, c_int, c_void};
++
++unsafe extern "C" {
++    fn fdt_create(buf: *mut c_void, bufsize: c_int) -> c_int;
++    fn fdt_finish_reservemap(buf: *mut c_void) -> c_int;
++    fn fdt_begin_node(buf: *mut c_void, name: *const c_char) -> c_int;
++    fn fdt_end_node(buf: *mut c_void) -> c_int;
++    fn fdt_finish(buf: *mut c_void) -> c_int;
++    fn fdt_open_into(buf: *mut c_void, dest: *mut c_void, bufsize: c_int) -> c_int;
++}
++
++#[no_mangle]
++pub unsafe extern "C" fn fdt_create_empty_tree(buf: *mut c_void, bufsize: c_int) -> c_int {
++    let mut err = fdt_create(buf, bufsize);
++    if err != 0 {
++        return err;
++    }
++    err = fdt_finish_reservemap(buf);
++    if err != 0 {
++        return err;
++    }
++    err = fdt_begin_node(buf, b"\0".as_ptr() as *const c_char);
++    if err != 0 {
++        return err;
++    }
++    err = fdt_end_node(buf);
++    if err != 0 {
++        return err;
++    }
++    err = fdt_finish(buf);
++    if err != 0 {
++        return err;
++    }
++    fdt_open_into(buf, buf, bufsize)
++}
+--- a/lib/Makefile
++++ b/lib/Makefile
+@@ -19,7 +19,7 @@
+ KCOV_INSTRUMENT_debugobjects.o := n
+ KCOV_INSTRUMENT_dynamic_debug.o := n
+ KCOV_INSTRUMENT_fault-inject.o := n
+-KCOV_INSTRUMENT_find_bit.o := n
++KCOV_INSTRUMENT_find_bit_rust.o := n
+ 
+ # string.o implements standard library functions like memset/memcpy etc.
+ # Use -ffreestanding to ensure that the compiler does not try to "optimize"
+@@ -33,36 +33,40 @@
+ CFLAGS_string.o += -fno-stack-protector
+ endif
+ 
+-lib-y := ctype.o string.o vsprintf.o cmdline.o \
+-	 rbtree.o radix-tree.o timerqueue.o xarray.o \
+-	 maple_tree.o idr.o extable.o irq_regs.o argv_split.o \
+-	 flex_proportions.o ratelimit.o \
+-	 is_single_threaded.o plist.o decompress.o kobject_uevent.o \
+-	 earlycpio.o seq_buf.o siphash.o dec_and_lock.o \
+-	 nmi_backtrace.o win_minmax.o memcat_p.o \
+-	 buildid.o objpool.o iomem_copy.o sys_info.o
+-
+-lib-$(CONFIG_UNION_FIND) += union_find.o
+-lib-$(CONFIG_PRINTK) += dump_stack.o
+-lib-$(CONFIG_SMP) += cpumask.o
+-lib-$(CONFIG_MIN_HEAP) += min_heap.o
++lib-y := ctype_rust.o string_rust.o vsprintf_rust.o cmdline_rust.o \
++	 rbtree_rust.o radix_tree_rust.o radix_tree_support_rust.o timerqueue_rust.o xarray_rust.o \
++	 maple_tree_rust.o idr_rust.o extable_rust.o irq_regs_rust.o argv_split_rust.o \
++	 flex_proportions_rust.o ratelimit_rust.o \
++	 is_single_threaded_rust.o plist_rust.o decompress_rust.o kobject_uevent_rust.o \
++	 earlycpio_rust.o seq_buf_rust.o siphash_rust.o dec_and_lock_rust.o \
++	 nmi_backtrace_rust.o win_minmax_rust.o memcat_p_rust.o \
++	 buildid_rust.o objpool_rust.o iomem_copy_rust.o sys_info_rust.o
++
++lib-$(CONFIG_UNION_FIND) += union_find_rust.o
++lib-$(CONFIG_PRINTK) += dump_stack_rust.o
++lib-$(CONFIG_SMP) += cpumask_rust.o
++lib-$(CONFIG_MIN_HEAP) += min_heap_rust.o
+ 
+-lib-y	+= kobject.o klist.o
+-obj-y	+= lockref.o
++lib-y	+= kobject_rust.o klist_rust.o
++obj-y	+= lockref_rust.o
+ 
+ CONTEXT_ANALYSIS_rhashtable.o := y
+ 
+-obj-y += bcd.o sort.o parser.o debug_locks.o random32.o \
+-	 bust_spinlocks.o kasprintf.o bitmap.o scatterlist.o \
+-	 list_sort.o uuid.o iov_iter.o clz_ctz.o \
+-	 bsearch.o find_bit.o llist.o lwq.o memweight.o kfifo.o \
+-	 percpu-refcount.o rhashtable.o base64.o \
+-	 once.o refcount.o rcuref.o usercopy.o errseq.o bucket_locks.o \
+-	 generic-radix-tree.o bitmap-str.o
+-obj-y += string_helpers.o
+-obj-y += hexdump.o
+-obj-$(CONFIG_TEST_HEXDUMP) += test_hexdump.o
+-obj-y += kstrtox.o
++# Migrated generic sorting implementations. These objects are pure Rust; there is no C fallback.
++sort-y := sort_rust.o
++list_sort-y := list_sort_rust.o
++
++obj-y += bcd_rust.o parser_rust.o debug_locks_rust.o random32_rust.o \
++	 bust_spinlocks_rust.o kasprintf_rust.o bitmap_rust.o scatterlist_rust.o sort.o \
++	 uuid_rust.o iov_iter_rust.o clz_ctz_rust.o \
++	 bsearch_rust.o find_bit_rust.o llist.o lwq_rust.o memweight_rust.o kfifo_rust.o \
++	 percpu-refcount_rust.o rhashtable_rust.o base64_rust.o list_sort.o \
++	 once_rust.o refcount_rust.o rcuref_rust.o usercopy_rust.o errseq.o bucket_locks_rust.o \
++	 generic_radix_tree_rust.o bitmap-str_rust.o
++obj-y += string_helpers_rust.o
++obj-y += hexdump_rust.o
++obj-$(CONFIG_TEST_HEXDUMP) += test_hexdump_rust.o
++obj-y += kstrtox_rust.o
+ obj-$(CONFIG_FIND_BIT_BENCHMARK) += find_bit_benchmark.o
+ obj-$(CONFIG_REGION_ALLOC_BENCHMARK) += region_alloc_benchmark.o
+ obj-$(CONFIG_FIND_BIT_BENCHMARK_RUST) += find_bit_benchmark_rust.o
+@@ -73,38 +77,38 @@
+ obj-$(CONFIG_TEST_BITOPS) += test_bitops.o
+ CFLAGS_test_bitops.o += -Werror
+ obj-$(CONFIG_TEST_SYSCTL) += test_sysctl.o
+-obj-$(CONFIG_TEST_IDA) += test_ida.o
++obj-$(CONFIG_TEST_IDA) += test_ida_rust.o
+ obj-$(CONFIG_TEST_UBSAN) += test_ubsan.o
+ CFLAGS_test_ubsan.o += $(call cc-disable-warning, unused-but-set-variable)
+ UBSAN_SANITIZE_test_ubsan.o := y
+-obj-$(CONFIG_TEST_KSTRTOX) += test-kstrtox.o
++obj-$(CONFIG_TEST_KSTRTOX) += test_kstrtox_rust.o
+ obj-$(CONFIG_TEST_LKM) += test_module.o
+ obj-$(CONFIG_TEST_VMALLOC) += test_vmalloc.o
+ obj-$(CONFIG_TEST_WORKQUEUE) += test_workqueue.o
+-obj-$(CONFIG_TEST_RHASHTABLE) += test_rhashtable.o
++obj-$(CONFIG_TEST_RHASHTABLE) += test_rhashtable_rust.o
+ obj-$(CONFIG_TEST_STATIC_KEYS) += test_static_keys.o
+ obj-$(CONFIG_TEST_STATIC_KEYS) += test_static_key_base.o
+ obj-$(CONFIG_TEST_DYNAMIC_DEBUG) += test_dynamic_debug.o
+ 
+-obj-$(CONFIG_TEST_BITMAP) += test_bitmap.o
++obj-$(CONFIG_TEST_BITMAP) += test_bitmap_rust.o
+ ifeq ($(CONFIG_CC_IS_CLANG)$(CONFIG_KASAN),yy)
+ # FIXME: Clang breaks test_bitmap_const_eval when KASAN and GCOV are enabled
+ GCOV_PROFILE_test_bitmap.o := n
+ endif
+ 
+-obj-$(CONFIG_TEST_XARRAY) += test_xarray.o
++obj-$(CONFIG_TEST_XARRAY) += test_xarray_rust.o
+ obj-$(CONFIG_TEST_MAPLE_TREE) += test_maple_tree.o
+-obj-$(CONFIG_TEST_PARMAN) += test_parman.o
++obj-$(CONFIG_TEST_PARMAN) += test_parman_rust.o
+ obj-$(CONFIG_TEST_KMOD) += test_kmod.o
+ obj-$(CONFIG_TEST_DEBUG_VIRTUAL) += test_debug_virtual.o
+-obj-$(CONFIG_TEST_MEMCAT_P) += test_memcat_p.o
++obj-$(CONFIG_TEST_MEMCAT_P) += test_memcat_p_rust.o
+ obj-$(CONFIG_TEST_OBJAGG) += test_objagg.o
+ obj-$(CONFIG_TEST_MEMINIT) += test_meminit.o
+ obj-$(CONFIG_TEST_LOCKUP) += test_lockup.o
+ obj-$(CONFIG_TEST_HMM) += test_hmm.o
+ obj-$(CONFIG_TEST_FREE_PAGES) += test_free_pages.o
+ obj-$(CONFIG_TEST_REF_TRACKER) += test_ref_tracker.o
+-obj-$(CONFIG_TEST_OBJPOOL) += test_objpool.o
++obj-$(CONFIG_TEST_OBJPOOL) += test_objpool_rust.o
+ obj-$(CONFIG_TEST_KEXEC_HANDOVER) += test_kho.o
+ 
+ obj-$(CONFIG_TEST_FPU) += test_fpu.o
+@@ -124,33 +128,35 @@
+ 
+ obj-y += math/ crc/ crypto/ tests/ vdso/ raid/
+ 
+-obj-$(CONFIG_GENERIC_IOMAP) += iomap.o
+-obj-$(CONFIG_HAS_IOMEM) += iomap_copy.o devres.o
+-obj-$(CONFIG_CHECK_SIGNATURE) += check_signature.o
++obj-$(CONFIG_GENERIC_IOMAP) += iomap_rust.o
++obj-$(CONFIG_HAS_IOMEM) += iomap_copy_rust.o devres_rust.o
++obj-$(CONFIG_CHECK_SIGNATURE) += check_signature_rust.o
+ obj-$(CONFIG_DEBUG_LOCKING_API_SELFTESTS) += locking-selftest.o
+ 
+ obj-$(CONFIG_GENERIC_CPU_CACHE_MAINTENANCE) += cache_maint.o
+ 
+-lib-y += logic_pio.o
++lib-y += logic_pio_rust.o
+ 
+ lib-$(CONFIG_INDIRECT_IOMEM) += logic_iomem.o
+ 
+ obj-$(CONFIG_TRACE_MMIO_ACCESS) += trace_readwrite.o
+ 
+-obj-$(CONFIG_GENERIC_HWEIGHT) += hweight.o
++obj-$(CONFIG_GENERIC_HWEIGHT) += hweight_rust.o
+ 
+-obj-$(CONFIG_BTREE) += btree.o
+-obj-$(CONFIG_INTERVAL_TREE) += interval_tree.o
++obj-$(CONFIG_BTREE) += btree_rust.o
++obj-$(CONFIG_INTERVAL_TREE) += interval_tree_rust.o
+ obj-$(CONFIG_ASSOCIATIVE_ARRAY) += assoc_array.o
+ obj-$(CONFIG_DEBUG_PREEMPT) += smp_processor_id.o
+-obj-$(CONFIG_LIST_HARDENED) += list_debug.o
++obj-$(CONFIG_LIST_HARDENED) += list_debug_rust.o
+ obj-$(CONFIG_DEBUG_OBJECTS) += debugobjects.o
+ 
+ obj-$(CONFIG_GENERIC_BITREVERSE) += bitrev.o
+-obj-$(CONFIG_LINEAR_RANGES) += linear_ranges.o
++bitrev-y := bitrev_rust.o
++obj-$(CONFIG_LINEAR_RANGES) += linear_ranges_rust.o
+ obj-$(CONFIG_PACKING)	+= packing.o
+-obj-$(CONFIG_PACKING_KUNIT_TEST) += packing_test.o
+-obj-$(CONFIG_XXHASH)	+= xxhash.o
++packing-y := packing_rust.o
++obj-$(CONFIG_PACKING_KUNIT_TEST) += packing_test_rust.o
++obj-$(CONFIG_XXHASH)	+= xxhash_rust.o
+ obj-$(CONFIG_GENERIC_ALLOCATOR) += genalloc.o
+ 
+ obj-$(CONFIG_842_COMPRESS) += 842/
+@@ -169,23 +175,23 @@
+ obj-$(CONFIG_ZSTD_DECOMPRESS) += zstd/
+ obj-$(CONFIG_XZ_DEC) += xz/
+ 
+-lib-$(CONFIG_DECOMPRESS_GZIP) += decompress_inflate.o
+-lib-$(CONFIG_DECOMPRESS_BZIP2) += decompress_bunzip2.o
+-lib-$(CONFIG_DECOMPRESS_LZMA) += decompress_unlzma.o
+-lib-$(CONFIG_DECOMPRESS_XZ) += decompress_unxz.o
+-lib-$(CONFIG_DECOMPRESS_LZO) += decompress_unlzo.o
+-lib-$(CONFIG_DECOMPRESS_LZ4) += decompress_unlz4.o
+-lib-$(CONFIG_DECOMPRESS_ZSTD) += decompress_unzstd.o
+-
+-obj-$(CONFIG_TEXTSEARCH) += textsearch.o
+-obj-$(CONFIG_TEXTSEARCH_KMP) += ts_kmp.o
+-obj-$(CONFIG_TEXTSEARCH_BM) += ts_bm.o
+-obj-$(CONFIG_TEXTSEARCH_FSM) += ts_fsm.o
+-obj-$(CONFIG_SMP) += percpu_counter.o
++lib-$(CONFIG_DECOMPRESS_GZIP) += decompress_inflate_rust.o
++lib-$(CONFIG_DECOMPRESS_BZIP2) += decompress_bunzip2_rust.o
++lib-$(CONFIG_DECOMPRESS_LZMA) += decompress_unlzma_rust.o
++lib-$(CONFIG_DECOMPRESS_XZ) += decompress_unxz_rust.o
++lib-$(CONFIG_DECOMPRESS_LZO) += decompress_unlzo_rust.o
++lib-$(CONFIG_DECOMPRESS_LZ4) += decompress_unlz4_rust.o
++lib-$(CONFIG_DECOMPRESS_ZSTD) += decompress_unzstd_rust.o
++
++obj-$(CONFIG_TEXTSEARCH) += textsearch_rust.o
++obj-$(CONFIG_TEXTSEARCH_KMP) += ts_kmp_rust.o
++obj-$(CONFIG_TEXTSEARCH_BM) += ts_bm_rust.o
++obj-$(CONFIG_TEXTSEARCH_FSM) += ts_fsm_rust.o
++obj-$(CONFIG_SMP) += percpu_counter_rust.o
+ obj-$(CONFIG_AUDIT_GENERIC) += audit.o
+ obj-$(CONFIG_AUDIT_COMPAT_GENERIC) += compat_audit.o
+ 
+-obj-$(CONFIG_IOMMU_HELPER) += iommu-helper.o
++obj-$(CONFIG_IOMMU_HELPER) += iommu-helper_rust.o
+ obj-$(CONFIG_FAULT_INJECTION) += fault-inject.o
+ obj-$(CONFIG_FAULT_INJECTION_USERCOPY) += fault-inject-usercopy.o
+ obj-$(CONFIG_NOTIFIER_ERROR_INJECTION) += notifier-error-inject.o
+@@ -200,16 +206,16 @@
+ 
+ lib-$(CONFIG_GENERIC_BUG) += bug.o
+ 
+-obj-$(CONFIG_HAVE_ARCH_TRACEHOOK) += syscall.o
++obj-$(CONFIG_HAVE_ARCH_TRACEHOOK) += syscall_rust.o
+ obj-$(CONFIG_ARCH_NEED_CMPXCHG_1_EMU) += cmpxchg-emu.o
+ 
+ obj-$(CONFIG_DYNAMIC_DEBUG_CORE) += dynamic_debug.o
+ #ensure exported functions have prototypes
+ CFLAGS_dynamic_debug.o := -DDYNAMIC_DEBUG_MODULE
+ 
+-obj-$(CONFIG_SYMBOLIC_ERRNAME) += errname.o
++obj-$(CONFIG_SYMBOLIC_ERRNAME) += errname_rust.o
+ 
+-obj-$(CONFIG_NLATTR) += nlattr.o
++obj-$(CONFIG_NLATTR) += nlattr_rust.o
+ 
+ obj-$(CONFIG_LRU_CACHE) += lru_cache.o
+ 
+@@ -225,21 +231,21 @@
+ 
+ obj-$(CONFIG_DQL) += dynamic_queue_limits.o
+ 
+-obj-$(CONFIG_GLOB) += glob.o
++obj-$(CONFIG_GLOB) += glob_rust.o
+ 
+ obj-$(CONFIG_DIMLIB) += dim/
+ obj-$(CONFIG_SIGNATURE) += digsig.o
+ 
+-lib-$(CONFIG_CLZ_TAB) += clz_tab.o
++lib-$(CONFIG_CLZ_TAB) += clz_tab_rust.o
+ 
+-obj-$(CONFIG_GENERIC_STRNCPY_FROM_USER) += strncpy_from_user.o
+-obj-$(CONFIG_GENERIC_STRNLEN_USER) += strnlen_user.o
++obj-$(CONFIG_GENERIC_STRNCPY_FROM_USER) += strncpy_from_user_rust.o
++obj-$(CONFIG_GENERIC_STRNLEN_USER) += strnlen_user_rust.o
+ 
+-obj-$(CONFIG_GENERIC_NET_UTILS) += net_utils.o
++obj-$(CONFIG_GENERIC_NET_UTILS) += net_utils_rust.o
+ 
+-obj-$(CONFIG_SG_SPLIT) += sg_split.o
++obj-$(CONFIG_SG_SPLIT) += sg_split_rust.o
+ obj-$(CONFIG_SG_POOL) += sg_pool.o
+-obj-$(CONFIG_MEMREGION) += memregion.o
++obj-$(CONFIG_MEMREGION) += memregion_rust.o
+ obj-$(CONFIG_STMP_DEVICE) += stmp_device.o
+ obj-$(CONFIG_IRQ_POLL) += irq_poll.o
+ 
+@@ -258,7 +264,7 @@
+ obj-$(CONFIG_REF_TRACKER) += ref_tracker.o
+ 
+ libfdt_files = fdt.o fdt_ro.o fdt_wip.o fdt_rw.o fdt_sw.o fdt_strerror.o \
+-	       fdt_empty_tree.o fdt_addresses.o
++	       fdt_empty_tree_rust.o fdt_addresses.o
+ $(foreach file, $(libfdt_files), \
+ 	$(eval CFLAGS_$(file) = -I $(srctree)/scripts/dtc/libfdt))
+ lib-$(CONFIG_LIBFDT) += $(libfdt_files)
+@@ -289,20 +295,20 @@
+ $(obj)/embedded_cmdline.bin: $(obj)/default.bconf $(objtree)/tools/bootconfig/bootconfig FORCE
+ 	$(call if_changed,render_cmdline)
+ 
+-obj-$(CONFIG_RBTREE_TEST) += rbtree_test.o
+-obj-$(CONFIG_INTERVAL_TREE_TEST) += interval_tree_test.o
++obj-$(CONFIG_RBTREE_TEST) += rbtree_test_rust.o
++obj-$(CONFIG_INTERVAL_TREE_TEST) += interval_tree_test_rust.o
+ 
+ obj-$(CONFIG_PERCPU_TEST) += percpu_test.o
+ 
+-obj-$(CONFIG_ASN1) += asn1_decoder.o
+-obj-$(CONFIG_ASN1_ENCODER) += asn1_encoder.o
++obj-$(CONFIG_ASN1) += asn1_decoder_rust.o
++obj-$(CONFIG_ASN1_ENCODER) += asn1_encoder_rust.o
+ 
+ obj-$(CONFIG_FONT_SUPPORT) += fonts/
+ 
+ #
+ # Build a fast OID lookip registry from include/linux/oid_registry.h
+ #
+-obj-$(CONFIG_OID_REGISTRY) += oid_registry.o
++obj-$(CONFIG_OID_REGISTRY) += oid_registry_rust.o
+ 
+ $(obj)/oid_registry.o: $(obj)/oid_registry_data.c
+ 
+@@ -315,7 +321,7 @@
+ 
+ clean-files	+= oid_registry_data.c
+ 
+-obj-$(CONFIG_UCS2_STRING) += ucs2_string.o
++obj-$(CONFIG_UCS2_STRING) += ucs2_string_rust.o
+ obj-$(CONFIG_UBSAN) += ubsan.o
+ 
+ UBSAN_SANITIZE_ubsan.o := n
+@@ -326,23 +332,23 @@
+ 
+ obj-$(CONFIG_SBITMAP) += sbitmap.o
+ 
+-obj-$(CONFIG_PARMAN) += parman.o
++obj-$(CONFIG_PARMAN) += parman_rust.o
+ 
+-obj-y += group_cpus.o
++obj-y += group_cpus_rust.o
+ 
+ # GCC library routines
+-obj-$(CONFIG_GENERIC_LIB_ASHLDI3) += ashldi3.o
+-obj-$(CONFIG_GENERIC_LIB_ASHRDI3) += ashrdi3.o
+-obj-$(CONFIG_GENERIC_LIB_LSHRDI3) += lshrdi3.o
+-obj-$(CONFIG_GENERIC_LIB_MULDI3) += muldi3.o
+-obj-$(CONFIG_GENERIC_LIB_CMPDI2) += cmpdi2.o
+-obj-$(CONFIG_GENERIC_LIB_UCMPDI2) += ucmpdi2.o
++obj-$(CONFIG_GENERIC_LIB_ASHLDI3) += ashldi3_rust.o
++obj-$(CONFIG_GENERIC_LIB_ASHRDI3) += ashrdi3_rust.o
++obj-$(CONFIG_GENERIC_LIB_LSHRDI3) += lshrdi3_rust.o
++obj-$(CONFIG_GENERIC_LIB_MULDI3) += muldi3_rust.o
++obj-$(CONFIG_GENERIC_LIB_CMPDI2) += cmpdi2_rust.o
++obj-$(CONFIG_GENERIC_LIB_UCMPDI2) += ucmpdi2_rust.o
+ obj-$(CONFIG_OBJAGG) += objagg.o
+ 
+ # pldmfw library
+ obj-$(CONFIG_PLDMFW) += pldmfw/
+ 
+-obj-$(CONFIG_GENERIC_LIB_DEVMEM_IS_ALLOWED) += devmem_is_allowed.o
++obj-$(CONFIG_GENERIC_LIB_DEVMEM_IS_ALLOWED) += devmem_is_allowed_rust.o
+ 
+ obj-$(CONFIG_FIRMWARE_TABLE) += fw_table.o
+ 
+@@ -350,3 +356,7 @@
+ obj-$(CONFIG_CONTEXT_ANALYSIS_TEST) += test_context-analysis.o
+ 
+ subdir-$(CONFIG_FORTIFY_SOURCE) += test_fortify
++
++llist-y := llist_rust.o
++errseq-y := errseq_rust.o
++
