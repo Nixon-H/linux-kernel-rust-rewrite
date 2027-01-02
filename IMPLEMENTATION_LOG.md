@@ -10012,3 +10012,7 @@ Replaced the object transcription with a source-level implementation (`kernel-ru
 ## 2027-01-02 — lib/ucmpdi2.c converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/lib/ucmpdi2.c.rs`, patch `0302-lib-ucmpdi2-genuine-rust.patch`). Warning-free compile; zero panic/unwrap relocations. Evidence: `evidence/lib-ucmpdi2-genuine-20270102/`.
+
+## 2027-01-02 — drivers/virtio/virtio_anchor.c converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation (`kernel-rust/drivers/virtio/virtio_anchor.c.rs`, patch `0303-drivers-virtio-virtio_anchor-genuine-rust.patch`). Warning-free compile; zero panic/unwrap relocations. Evidence: `evidence/drivers-virtio-virtio_anchor-genuine-20270102/`.
