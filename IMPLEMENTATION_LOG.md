@@ -9894,3 +9894,11 @@ Replaced the object transcription with source-level `firmware_init()` and export
 ## 2027-01-02 — net/core/netevent.c transcription converted to genuine Rust
 
 Replaced the object transcription with source-level notifier wrappers (`kernel-rust/net/core/netevent.c.rs`, patch `0269-netevent-genuine-rust.patch`, `net/netevent.h` added to bindings). Warning-free compile; exports/undefined set/export metadata match the C oracle; zero panic references. Evidence: `evidence/netevent-genuine-20270102/`.
+
+## 2027-01-02 — drivers/base/container.c transcription converted to genuine Rust
+
+Replaced the object transcription with a source-level `container_subsys` bus type, `trivial_online`/`container_offline` callbacks and `container_dev_init()` in `kernel-rust/drivers/base/container.c.rs`, patch `0270-container-genuine-rust.patch` (adds `<linux/container.h>` to the bindings helper). Warning-free kbuild compile; defined symbols, undefined set (`_printk`, `subsys_system_register`) and GPL-free export state match the C oracle; `offline` at the exact `container_dev` offset 0x1d0; zero panic/unwrap relocations. Evidence: `evidence/container-genuine-20270102/`.
+
+## 2027-01-02 — drivers/input/input-compat.c transcription converted to genuine Rust
+
+Replaced the object transcription with source-level `input_event_from_user()`, `input_event_to_user()`, `input_ff_effect_from_user()` and `input_bits_to_string()` native-word wrappers (`kernel-rust/drivers/input/input-compat.c.rs`, patch `0271-input-compat-genuine-rust.patch`, adds the driver header to the bindings helper). Warning-free compile under `CONFIG_COMPAT=n`; exported symbol/GPL metadata set and undefined set (`_copy_from_user`, `_copy_to_user`, `snprintf`) match the C oracle; zero panic/unwrap relocations. Evidence: `evidence/input-compat-genuine-20270102/`.
