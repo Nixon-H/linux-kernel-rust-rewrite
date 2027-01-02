@@ -10218,3 +10218,7 @@ Replaced the object transcription with a source-level implementation (`kernel-ru
 ## 2027-01-02 — drivers/xen/biomerge.c converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/drivers/xen/biomerge.c.rs`, patch `0354-drivers-xen-biomerge-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined parity; zero panic/unwrap relocations. Evidence: `evidence/drivers-xen-biomerge-genuine-20270102/`.
+
+## 2027-01-02 — lib/crypto/mpi/mpih-cmp.c converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation (`kernel-rust/lib/crypto/mpi/mpih-cmp.c.rs`, patch `0356-lib-crypto-mpi-mpih-cmp-genuine-rust.patch`). Warning-free compile; oracle symbol parity; zero panic/unwrap relocations. Evidence: `evidence/lib-crypto-mpi-mpih-cmp-genuine-20270102/`.
