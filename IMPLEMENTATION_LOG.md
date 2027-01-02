@@ -10378,3 +10378,7 @@ Replaced the object transcription with source-level table definitions and DMI qu
 ## 2027-01-02 — sound/soc/intel/common/soc-acpi-intel-sdw-mockup-match.c converted to genuine Rust
 
 Replaced the object transcription with source-level table definitions (`kernel-rust/sound/soc/intel/common/soc-acpi-intel-sdw-mockup-match.c.rs`, patch `0394-sound-soc-intel-common-soc-acpi-intel-sdw-mockup-match-genuine-rust.patch`). Warning-free compile; oracle symbol size/undefined parity; zero panic/unwrap relocations. Evidence: `evidence/sound-soc-intel-common-soc-acpi-intel-sdw-mockup-match-genuine-20270102/`.
+
+## 2027-01-02 — sound/soc/intel/common/soc-acpi-intel-cml-match.c converted to genuine Rust
+
+Replaced the object transcription with source-level table definitions (`kernel-rust/sound/soc/intel/common/soc-acpi-intel-cml-match.c.rs`, patch `0395-sound-soc-intel-common-soc-acpi-intel-cml-match-genuine-rust.patch`). Warning-free compile; oracle symbol size/undefined parity; zero panic/unwrap relocations. Evidence: `evidence/sound-soc-intel-common-soc-acpi-intel-cml-match-genuine-20270102/`.
