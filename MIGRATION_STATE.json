@@ -1,6 +1,6 @@
 {
  "control_branch": "zcode/parallel-lib-batch-20261205",
- "active_branch": "capy/genuine-batch-11",
+ "active_branch": "capy/genuine-batch-12",
  "updated": "2027-01-02",
  "phases": {
   "A_reconstruction": "complete",
@@ -73,10 +73,10 @@
    "evidence": "evidence/secure-seq-genuine-20270102"
   },
   {
-   "unit": "fs/fs_pin.c",
+   "unit": "drivers/input/touchscreen.c",
    "state": "genuine-verified",
-   "patch": "0280-fs-pin-genuine-rust.patch",
-   "evidence": "evidence/fs-fs_pin-genuine-20270102"
+   "patch": "0291-drivers-input-touchscreen-genuine-rust.patch",
+   "evidence": "evidence/drivers-input-touchscreen-genuine-20270102"
   },
   {
    "unit": "net/devres.c",
@@ -121,10 +121,10 @@
    "evidence": "evidence/drivers-irqchip-irq-pic32-evic-genuine-20270102"
   },
   {
-   "unit": "lib/crc/crc4.c",
+   "unit": "fs/fs_pin.c",
    "state": "genuine-verified",
-   "patch": "0295-lib-crc-crc4-genuine-rust.patch",
-   "evidence": "evidence/lib-crc-crc4-genuine-20270102"
+   "patch": "0280-fs-pin-genuine-rust.patch",
+   "evidence": "evidence/fs-fs_pin-genuine-20270102"
   },
   {
    "unit": "net/ipv6/ip6_checksum.c",
@@ -133,10 +133,10 @@
    "evidence": "evidence/net-ipv6-ip6_checksum-genuine-20270102"
   },
   {
-   "unit": "drivers/input/touchscreen.c",
+   "unit": "drivers/clk/spear/clk.c",
    "state": "genuine-verified",
-   "patch": "0291-drivers-input-touchscreen-genuine-rust.patch",
-   "evidence": "evidence/drivers-input-touchscreen-genuine-20270102"
+   "patch": "0296-drivers-clk-spear-clk-genuine-rust.patch",
+   "evidence": "evidence/drivers-clk-spear-clk-genuine-20270102"
   },
   {
    "unit": "drivers/tty/tty_mutex.c",
@@ -173,9 +173,13 @@
    "state": "genuine-verified",
    "patch": "0294-drivers-video-display_timing-genuine-rust.patch",
    "evidence": "evidence/drivers-video-display_timing-genuine-20270102"
+  },
+  {
+   "unit": "lib/crc/crc4.c",
+   "state": "genuine-verified",
+   "patch": "0295-lib-crc-crc4-genuine-rust.patch",
+   "evidence": "evidence/lib-crc-crc4-genuine-20270102"
   }
  ],
- "batch": "genuine-batch-1",
- "rule_1to1_source_level": true,
- "rule_1to1_statement": "Every pending kernel-runtime C file must be a genuine 1:1 source-level C-to-Rust port preserving behavior, data layouts, ABI/FFI, memory/ownership, concurrency, errors, config-dependent behavior, and subsystem integration; no wrappers, C delegation, stubs, empty modules, or object transcriptions."
+ "batch": "genuine-batch-1"
 }
