@@ -10462,3 +10462,7 @@ Replaced the object transcription with a source-level implementation (`kernel-ru
 ## 2027-01-02 — lib/crypto/simd.c converted to genuine Rust
 
 Replaced the object transcription with a source-level per-CPU flag definition (`kernel-rust/lib/crypto/simd.c.rs`, patch `0415-lib-crypto-simd-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined/export parity. Evidence: `evidence/lib-crypto-simd-genuine-20270102/`.
+
+## 2027-01-02 — lib/packing.c converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation (`kernel-rust/lib/packing.c.rs`, patch `0417-lib-packing-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined parity; zero panic/unwrap relocations. Evidence: `evidence/lib-packing-genuine-20270102/`.

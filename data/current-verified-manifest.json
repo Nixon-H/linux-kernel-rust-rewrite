@@ -293568,6 +293568,20 @@
    "tier": "source-level-genuine",
    "tier_upgrade_date": "2027-01-02",
    "paradigm": "source-level-rust"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/packing.c.rs",
+   "integrated_path": "lib/packing_rust.rs",
+   "kind": "bulk-transcription",
+   "reference_obj": "lib/packing.o",
+   "reference_obj_sha256": "7ecb35eb5f8fd63fca88b0a024cb74c87dbf42c3b6dcaa724a8ded46b27e36d6",
+   "sha256": "3b29132a0e4d0fb201a7f51c4dc3e8805b382b22b2aa14dc66db0e5d10759ce7",
+   "source_path": "lib/packing.c",
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations",
+   "wave": "c-lib",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02",
+   "paradigm": "source-level-rust"
   }
  ],
  "control_files": {
@@ -295293,7 +295307,8 @@
   "0412-lib-oid_registry-genuine-rust.patch",
   "0413-lib-bitmap-str-genuine-rust.patch",
   "0414-lib-parser-genuine-rust.patch",
-  "0415-lib-crypto-simd-genuine-rust.patch"
+  "0415-lib-crypto-simd-genuine-rust.patch",
+  "0417-lib-packing-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
