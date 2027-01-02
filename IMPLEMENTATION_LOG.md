@@ -9724,3 +9724,110 @@ freedom, and alternate-config correctness.
   population boot and soak.
 
 Full compact evidence is in `evidence/source-reupgrade-workqueue-20270101/`.
+
+## 2027-01-02 — kernel/sched/build_policy.c source-level regrade: audit completion, integration, controlled-experiment fault adjudication
+
+`kernel/sched/build_policy.c` (the composite unit textually including
+cpudeadline.c, deadline.c, idle.c, pelt.c, cputime.c, rt.c, syscalls.c,
+sched classes) completed the source-level regrade pipeline through
+integration and deep-boot validation; end-to-end userspace stress/soak is
+environmentally blocked by an unrelated concurrent-wave defect, proven by
+controlled experiment.
+
+### Artifact shape
+
+- crate root `kernel-rust/kernel/sched/build_policy.c.rs` plus ten modules
+  (`build_policy_abi`, `build_policy_sched`, `build_policy_cpudeadline`,
+  `build_policy_pelt`, `build_policy_cputime`, `build_policy_idle`,
+  `build_policy_rt`, `build_policy_deadline`, `build_policy_syscalls`,
+  `build_policy_classes`), integrated byte-identically as
+  `kernel/sched/build_policy_rust.rs` + sibling module files;
+- no C fallback, no C export shim; undefined symbol surface identical to the
+  oracle, 117/117 global definitions with exact binding classes after
+  localization through `rust-localize/build_policy_rust.list` (178
+  oracle-local symbols — without the list 35 upstream-static helpers
+  leaked global);
+- `.export_symbol` table identical: same 11 entries (play_idle_precise,
+  get_cpu_idle_time_us, get_cpu_iowait_time_us, task_cputime_adjusted,
+  set_user_nice, sched_setattr_nocheck, sched_set_fifo, sched_set_fifo_low,
+  sched_set_normal, yield, yield_to) in the same order at the same offsets;
+  `.data..percpu` geometry exact (six objects at identical offsets);
+  `.rodata`/`.data..once`/`.data..read_mostly` layouts exact.
+
+### Audit-driven defect repairs (cumulative through this segment)
+
+- `yield_to` p->sched_class composition (donor-class selection);
+- `do_sched_yield` missing idle-rq `ttwu && !nr_running` conjunction;
+- `task_non_contending`/`task_pi_lock` ordering composition;
+- rq interrupt-lock helpers: upstream `raw_spin_rq_lock_irq` is exactly
+  `cli;raw_spin_rq_lock` and `raw_spin_rq_unlock_irq` is exactly
+  `_raw_spin_unlock;sti` — the port had incorrectly reused the monolithic
+  pi-lock `_raw_spin_lock_irq`/`_raw_spin_unlock_irq` externs, which order
+  interrupt restoration against preempt-count decrement differently.
+  Repaired in `build_policy_abi.rs`; post-repair disassembly at
+  dequeue_task_idle/do_sched_yield/sched_init_dl_servers matches the oracle
+  composition instruction-for-instruction.
+
+### Extern-reference scan resolution
+
+`relcmp3.py` per-function extern comparison flagged 26 functions; all
+adjudicated (`evidence/source-reupgrade-wave22g-20270102/AUDIT_RESOLUTION.md`):
+one real composition defect (the rq irq locking above), the rest proven
+representation classes — GCC/rustc inlining-outlining movement (extern
+references migrate between caller and out-of-line helper clones), the
+CONFIG_MULTIUSER=n dead-privilege elimination (uid_eq/ns_capable constant
+true — GCC folds away the entire check_same_owner block, LLVM retains a
+dead cred load), config-inactive machinery evaporation (vtime/irqtime/
+paravirt/RT-groups/schedstats), and one objdump raw-target decode artifact.
+Targeted source audit covered cpudl heap operations, PELT wrapping
+arithmetic including x86 mulq+shrd composition, the deferrable-server
+state machine, dl timer triple, offline-migration bandwidth transfer,
+push/pull RT/DL, select_task_rq_rt, __sched_setscheduler admission-control
+ordering, sched_copy_attr copy_struct_from_user ordering, syscall uaccess,
+account_process_tick, and enqueue/dequeue RT/DL — all exact.
+
+### ud2/trap classification
+
+Oracle 12 ud2 vs port 22 — exactly 2x at every site.  Root cause: rust
+`asm!("ud2", options(noreturn))` is not a control-flow terminator in LLVM
+IR, so the trailing `unreachable` lowers to a second adjacent ud2.  First
+ud2 traps at identical program points; the second is dead padding.  No
+rust panic paths exist (zero core::panicking references; undefined surface
+identical to the C oracle).
+
+### Runtime evidence and fault adjudication
+
+- In-tree compile under the parallel-wave lock warning-free
+  (REBUILD_RC=0); integrated object interface-exact (117/117 globals,
+  zero binding mismatches).
+- SMP2 KVM boot progressed through 77 KUnit top-level suites / 603+
+  passing tests with threaded context-switch, timer, wakeup, RT-elevation
+  and idle paths heavily exercised — then a deterministic crash in PID 16
+  `rcu_exp_gp_kthr` (`call *0x10(%rbx)` in kthread_worker_fn jumping into
+  rcu data — expedited-GP work-item func-pointer corruption).
+- Controlled experiment: byte-transcription-scheduler control kernel built
+  byte-identically otherwise and booted under the identical harness crashes
+  IDENTICALLY (same PID, thread, signature, boot phase).  The defect is
+  independent of the scheduler — it belongs to the concurrent
+  rcu/kthread genuine-port state synced into the shared tree the same
+  morning.  The scheduler is exonerated; the byte-transcription offers no
+  regression either way.
+- The 1-CPU enumeration symptom under the rootless TCG harness is a harness
+  artifact: the identical kernel enumerates both CPUs and runs SMP2 under
+  the KVM stress harness; topology enumeration also precedes all scheduler
+  execution in setup_arch.
+- Genuine port restored byte-identical in the tree after the control
+  experiment; build-policy object rebuilt coherent (81,544 bytes vs
+  byte-transcription 70,040).
+
+### Scope limits
+
+End-to-end SMP2 userspace stress/soak validation could not run: the boot
+does not survive to init with EITHER scheduler build because of the
+unrelated concurrent defect.  Validation up to the crash point is
+substantial (603+ KUnit tests across threaded SMP2 boot) but is not the
+full battery.  Full quick+soak validation should be executed as soon as
+the shared tree boots clean; the tree already carries the genuine port so
+any combined validation exercises it.  `.data` element order and a
+4-byte `.bss` ordering-alignment difference remain open object-layout items
+(no semantic impact — same sizes/contents); the ud2 doubling is cosmetic.

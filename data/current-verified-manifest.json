@@ -4644,12 +4644,15 @@
   {
    "artifact_path": "kernel-rust/kernel/sched/build_policy.c.rs",
    "integrated_path": "kernel/sched/build_policy_rust.rs",
-   "kind": "bulk-transcription",
-   "sha256": "2f05e13c571749d4ea9b548fff1a952ff834f0148950c853d8284643d6f0af77",
+   "kind": "genuine-source-port",
+   "sha256": "39a5dfe35c196475426ddd10f7d258890ab7a6bf16898be977d9e4ef3d273718",
    "source_path": "kernel/sched/build_policy.c",
-   "paradigm": "object-level-transcription",
+   "paradigm": "source-level-port",
    "reclassified": "content-audit-2026-12-28",
-   "validation_level": "byte-exact-transcription"
+   "validation_level": "interface-oracle-match+integrated-warning-free-build+deep-smp2-kunit-boot+stress-soak-blocked-by-unrelated-concurrent-rcu-defect",
+   "wave": "wave-22",
+   "evidence": "evidence/source-reupgrade-wave22g-20270102/",
+   "validation_detail": "undefined surface identical; 117/117 global defs exact binding classes; export table identical 11/11 order+offsets; percpu/rodata/once/read-mostly layouts exact; audit-driven rq irq-locking composition repair; controlled experiment exonerates scheduler from deterministic rcu_exp_gp_kthr crash (byte-transcription control crashes identically); end-to-end SMP2 stress/soak environmentally blocked by concurrent rcu/kthread wave defect \u2014 re-validate when shared tree boots clean"
   },
   {
    "artifact_path": "kernel-rust/kernel/sched/build_utility.c.rs",
