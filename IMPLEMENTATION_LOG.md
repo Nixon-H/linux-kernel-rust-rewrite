@@ -10438,3 +10438,7 @@ Replaced the object transcription with a source-level implementation (`kernel-ru
 ## 2027-01-02 — lib/crc/crc-ccitt.c converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/lib/crc/crc-ccitt.c.rs`, patch `0409-lib-crc-crc-ccitt-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined parity; zero panic/unwrap relocations. Evidence: `evidence/lib-crc-crc-ccitt-genuine-20270102/`.
+
+## 2027-01-02 — lib/crc/crc-itu-t.c converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation (`kernel-rust/lib/crc/crc-itu-t.c.rs`, patch `0410-lib-crc-crc-itu-t-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined parity; zero panic/unwrap relocations. Evidence: `evidence/lib-crc-crc-itu-t-genuine-20270102/`.
