@@ -293624,6 +293624,20 @@
    "tier": "source-level-genuine",
    "tier_upgrade_date": "2027-01-02",
    "paradigm": "source-level-rust"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/ts_kmp.c.rs",
+   "integrated_path": "lib/ts_kmp_rust.rs",
+   "kind": "bulk-transcription",
+   "reference_obj": "lib/ts_kmp.o",
+   "reference_obj_sha256": "40cf9884b9434a7d01f29871c81ab582cd719707e74b4460d237174ba503c145",
+   "sha256": "1b30e165b0aa4a57571d9779f42bb9568e2edfa745c13a96ae775afb47aa6d49",
+   "source_path": "lib/ts_kmp.c",
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations",
+   "wave": "c-lib",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02",
+   "paradigm": "source-level-rust"
   }
  ],
  "control_files": {
@@ -295353,7 +295367,8 @@
   "0416-lib-irq-regs-genuine-rust.patch",
   "0417-lib-packing-genuine-rust.patch",
   "0418-lib-ratelimit-genuine-rust.patch",
-  "0419-lib-zlib-deflate-syms-genuine-rust.patch"
+  "0419-lib-zlib-deflate-syms-genuine-rust.patch",
+  "0421-lib-ts-kmp-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",

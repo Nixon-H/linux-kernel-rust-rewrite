@@ -10478,3 +10478,7 @@ Replaced the object transcription with a source-level implementation (`kernel-ru
 ## 2027-01-02 — lib/zlib_deflate/deflate_syms.c converted to genuine Rust
 
 Replaced the object transcription with source-level extern declarations and export metadata (`kernel-rust/lib/zlib_deflate/deflate_syms.c.rs`, patch `0419-lib-zlib-deflate-syms-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined/export parity. Evidence: `evidence/lib-zlib-deflate-syms-genuine-20270102/`.
+
+## 2027-01-02 — lib/ts_kmp.c converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation (`kernel-rust/lib/ts_kmp.c.rs`, patch `0421-lib-ts-kmp-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined parity; zero panic/unwrap relocations. Evidence: `evidence/lib-ts-kmp-genuine-20270102/`.
