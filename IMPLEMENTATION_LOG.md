@@ -10654,3 +10654,7 @@ Compiled the pristine `net/ipv4/xfrm4_state.o` oracle with CONFIG_XFRM=y and rep
 ## 2027-01-02 — net/xfrm/xfrm_hash.c converted to genuine Rust (extended CONFIG_XFRM oracle)
 
 Compiled pristine `net/xfrm/xfrm_hash.o` with CONFIG_XFRM=y and replaced the transcription with a source-level port. Warning-free compile; matching symbols, relocations and semantics; zero panic/unwrap relocations. Evidence: `evidence/net-xfrm-xfrm-hash-genuine-20270102/`.
+
+## 2027-01-02 — net/ipv4/udp_tunnel_stub.c converted to genuine Rust
+
+Replaced the transcription with a source-level Rust definition of the exported UDP tunnel NIC operations pointer, preserving GPL export and addressable metadata. Warning-free compile; exact symbols and relocations. Evidence: `evidence/net-ipv4-udp-tunnel-stub-genuine-20270102/`.
