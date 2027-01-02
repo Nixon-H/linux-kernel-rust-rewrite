@@ -1,65 +1,36 @@
 // SPDX-License-Identifier: GPL-2.0
+//! Source-level Rust implementation of drivers/media/platform/dreamchip/rppx1/rppx1_rmapmeas.c.
+
 #![allow(missing_docs)]
-//! fs/rppx1_rmapmeas — byte-exact object-level Rust transcription.
-//!
-//! Executable and allocated data payloads are emitted sequentially at their
-//! pristine byte positions; symbol metadata and relocation records are
-//! re-applied explicitly. No fixed-position layout is used, and all
-//! alignment bytes are part of the pristine sequential payload.
+#![allow(unsafe_op_in_unsafe_fn)]
 
-core::arch::global_asm!(
-    ".pushsection .text,\"ax\",@progbits",
-    ".p2align 6",
-    ".byte 0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90",
-    ".byte 0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90",
-    ".byte 0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90",
-    ".byte 0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90",
-    ".type rppx1_rmapmeas_probe,@function",
-    "rppx1_rmapmeas_probe:",
-    ".size rppx1_rmapmeas_probe,0x2b",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0xe8,0x00,0x00,0x00,0x00,0x31,0xf6,0xe8,0x00,0x00,0x00,0x00",
-    ".byte 0xba,0xea,0xff,0xff,0xff,0x83,0xf8,0x03,0xb8,0x00,0x00,0x00,0x00,0x0f,0x45,0xc2",
-    ".byte 0x31,0xd2,0x31,0xf6,0x31,0xff,0xe9,0x00,0x00,0x00,0x00",
-    ".reloc 0x45,R_X86_64_PLT32,__fentry__-0x4",
-    ".reloc 0x4c,R_X86_64_PLT32,rpp_module_read-0x4",
-    ".reloc 0x67,R_X86_64_PLT32,__x86_return_thunk-0x4",
-    ".popsection",
-);
+use core::ffi::{c_int, c_void};
 
-core::arch::global_asm!(
-    ".pushsection .data,\"wa\",@progbits",
-    ".popsection",
-);
+unsafe extern "C" {
+    fn rpp_module_read(module: *mut c_void, offset: u32) -> u32;
+}
 
-core::arch::global_asm!(
-    ".pushsection .bss,\"wa\",@nobits",
-    ".popsection",
-);
+#[repr(C)]
+pub struct RppModuleOps {
+    probe: Option<unsafe extern "C" fn(module: *mut c_void) -> c_int>,
+    start: *const c_void,
+    fill_params: *const c_void,
+    fill_stats: *const c_void,
+}
 
-core::arch::global_asm!(
-    ".pushsection __patchable_function_entries,\"wa\",@progbits",
-    ".p2align 3",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".reloc 0x0,R_X86_64_64,.text+0x0",
-    ".popsection",
-);
+unsafe impl Sync for RppModuleOps {}
 
-core::arch::global_asm!(
-    ".pushsection __mcount_loc,\"a\",@progbits",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".reloc 0x0,R_X86_64_64,.text+0x44",
-    ".popsection",
-);
+unsafe extern "C" fn rppx1_rmapmeas_probe(module: *mut c_void) -> c_int {
+    if rpp_module_read(module, 0) != 3 {
+        return -22;
+    }
+    0
+}
 
-core::arch::global_asm!(
-    ".pushsection .rodata,\"a\",@progbits",
-    ".p2align 5",
-    ".globl rppx1_rmapmeas_ops",
-    ".type rppx1_rmapmeas_ops,@object",
-    "rppx1_rmapmeas_ops:",
-    ".size rppx1_rmapmeas_ops,0x20",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".reloc 0x0,R_X86_64_64,.text+0x40",
-    ".popsection",
-);
+#[no_mangle]
+pub static rppx1_rmapmeas_ops: RppModuleOps = RppModuleOps {
+    probe: Some(rppx1_rmapmeas_probe),
+    start: core::ptr::null(),
+    fill_params: core::ptr::null(),
+    fill_stats: core::ptr::null(),
+};
