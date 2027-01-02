@@ -250905,14 +250905,17 @@
   },
   {
    "artifact_path": "kernel-rust/sound/firewire/dice/dice-teac.c.rs",
-   "integrated_path": null,
+   "integrated_path": "sound/firewire/dice/dice-teac_rust.rs",
    "kind": "bulk-transcription",
    "reference_obj": "sound/firewire/dice/dice-teac.o",
    "reference_obj_sha256": "f6a71c7defe9ffd134d00d2b4146bf037d9fa6b37849e2b2f5640ed804703bc2",
-   "sha256": "16c713b903e7ea57bdebc9e256afa6d4ddb9f6ae918d44d642e05577c43790ac",
+   "sha256": "a133339fceeec74415e77880ee8faed8c93add1514478ed3c7d9a480062bedb4",
    "source_path": "sound/firewire/dice/dice-teac.c",
-   "verification": "verify_artifact positional deep gate PASS",
-   "wave": "c-sound-0"
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; generated code matches oracle; zero panic/unwrap relocations",
+   "wave": "c-sound-0",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02",
+   "paradigm": "source-level-rust"
   },
   {
    "artifact_path": "kernel-rust/sound/firewire/dice/dice-transaction.c.rs",
@@ -294673,7 +294676,8 @@
   "0333-drivers-media-platform-dreamchip-rppx1-rppx1_dpcc-genuine-rust.patch",
   "0334-drivers-media-platform-dreamchip-rppx1-rppx1_outregs-genuine-rust.patch",
   "0335-drivers-media-dvb-frontends-cxd2880-common-genuine-rust.patch",
-  "0336-drivers-block-drbd-drbd_buildtag-genuine-rust.patch"
+  "0336-drivers-block-drbd-drbd_buildtag-genuine-rust.patch",
+  "0339-sound-firewire-dice-dice-teac-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
