@@ -10198,3 +10198,7 @@ Replaced the object transcription with a source-level implementation (`kernel-ru
 ## 2027-01-02 — drivers/media/dvb-frontends/cxd2880/cxd2880_devio_spi.c converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/drivers/media/dvb-frontends/cxd2880/cxd2880_devio_spi.c.rs`, patch `0349-drivers-media-dvb-frontends-cxd2880-devio-spi-genuine-rust.patch`). Warning-free compile; oracle parity verified; zero panic/unwrap relocations. Evidence: `evidence/drivers-media-dvb-frontends-cxd2880-cxd2880_devio_spi-genuine-20270102/`.
+
+## 2027-01-02 — kernel/trace/trace_kprobe_selftest.c converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation (`kernel-rust/kernel/trace/trace_kprobe_selftest.c.rs`, patch `0350-kernel-trace-trace_kprobe_selftest-genuine-rust.patch`). Warning-free compile; no undefined symbols; zero panic/unwrap relocations. Evidence: `evidence/kernel-trace-trace_kprobe_selftest-genuine-20270102/`.
