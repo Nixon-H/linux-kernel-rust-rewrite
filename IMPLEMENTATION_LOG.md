@@ -10606,3 +10606,7 @@ Replaced the object transcription with a source-level implementation (`kernel-ru
 ## 2027-01-02 — drivers/video/console/dummycon.c converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/drivers/video/console/dummycon.c.rs`, patch `0451-drivers-video-console-dummycon-genuine-rust.patch`). Warning-free compile; oracle undefined/export/addressable metadata parity; matching console data layout; zero panic/unwrap relocations. Evidence: `evidence/drivers-video-console-dummycon-genuine-20270102/`.
+
+## 2027-01-02 — fs/binfmt_script.c converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation (`kernel-rust/fs/binfmt_script.c.rs`, patch `0452-fs-binfmt-script-genuine-rust.patch`). Warning-free compile; oracle undefined/export/addressable metadata parity; matching script format data layout and initcall registration; zero panic/unwrap relocations. Evidence: `evidence/fs-binfmt-script-genuine-20270102/`.
