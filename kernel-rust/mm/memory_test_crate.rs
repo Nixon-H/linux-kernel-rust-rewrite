@@ -15,3 +15,6 @@ mod memory_init;
 mod memory_copy;
 #[path = "/home/nixon/linux-kernel-rust-rewrite/kernel-rust/mm/memory_access.rs"]
 mod memory_access;
+
+#[path = "/home/nixon/linux-kernel-rust-rewrite/kernel-rust/mm/memory_zap.rs"]
+mod memory_zap;
