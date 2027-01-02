@@ -262837,14 +262837,17 @@
   },
   {
    "artifact_path": "kernel-rust/sound/soc/intel/common/soc-acpi-intel-cfl-match.c.rs",
-   "integrated_path": null,
+   "integrated_path": "sound/soc/intel/common/soc-acpi-intel-cfl-match_rust.rs",
    "kind": "bulk-transcription",
    "reference_obj": "sound/soc/intel/common/soc-acpi-intel-cfl-match.o",
    "reference_obj_sha256": "1eabc5ae80c0801f670e5015054f0a2c33aeb0b425aefcf80ff7b9ef6d01736d",
-   "sha256": "9140e410d46bfa6b2e1d0f6e75f4047342529816e93f4e062bcf4853d291dc00",
+   "sha256": "16c0f1800967271af2345d3e08fcbd8bab28bbf81beac3373b493bdcda1ff42a",
    "source_path": "sound/soc/intel/common/soc-acpi-intel-cfl-match.c",
-   "verification": "verify_artifact positional deep gate PASS",
-   "wave": "c-sound-6"
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations",
+   "wave": "c-sound-6",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02",
+   "paradigm": "source-level-rust"
   },
   {
    "artifact_path": "kernel-rust/sound/soc/intel/common/soc-acpi-intel-cht-match.c.rs",
@@ -262881,7 +262884,7 @@
   },
   {
    "artifact_path": "kernel-rust/sound/soc/intel/common/soc-acpi-intel-ehl-match.c.rs",
-   "integrated_path": "sound/soc/intel/common/soc-acpi-intel-ehl-match_rust.rs",
+   "integrated_path": "soc-acpi-intel-ehl-match_rust.rs",
    "kind": "bulk-transcription",
    "reference_obj": "sound/soc/intel/common/soc-acpi-intel-ehl-match.o",
    "reference_obj_sha256": "b3b61e2fa68651fd13028d9ec8a6ee7d2eb2cca1740cd84ba8d327ee0795186f",
@@ -294825,6 +294828,7 @@
   "0370-lib-math-reciprocal_div-genuine-rust.patch",
   "0371-lib-math-int_log-genuine-rust.patch",
   "0374-lib-stmp_device-genuine-rust.patch",
+  "0375-sound-soc-intel-common-soc-acpi-intel-cfl-match-genuine-rust.patch",
   "0376-sound-soc-intel-common-soc-acpi-intel-ehl-match-genuine-rust.patch"
  ],
  "patch_touched_missing": [
