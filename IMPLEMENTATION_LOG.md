@@ -10194,3 +10194,7 @@ Replaced the object transcription with a source-level implementation (`kernel-ru
 ## 2027-01-02 — sound/firewire/dice/dice-alesis.c converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/sound/firewire/dice/dice-alesis.c.rs`, patch `0348-sound-firewire-dice-dice-alesis-genuine-rust.patch`). Warning-free compile; oracle parity verified; zero panic/unwrap relocations. Evidence: `evidence/sound-firewire-dice-dice-alesis-genuine-20270102/`.
+
+## 2027-01-02 — drivers/media/dvb-frontends/cxd2880/cxd2880_devio_spi.c converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation (`kernel-rust/drivers/media/dvb-frontends/cxd2880/cxd2880_devio_spi.c.rs`, patch `0349-drivers-media-dvb-frontends-cxd2880-devio-spi-genuine-rust.patch`). Warning-free compile; oracle parity verified; zero panic/unwrap relocations. Evidence: `evidence/drivers-media-dvb-frontends-cxd2880-cxd2880_devio_spi-genuine-20270102/`.
