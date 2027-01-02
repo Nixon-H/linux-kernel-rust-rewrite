@@ -18,3 +18,4 @@ mod memory_access;
 
 #[path = "/home/nixon/linux-kernel-rust-rewrite/kernel-rust/mm/memory_zap.rs"]
 mod memory_zap;
+pub mod memory_fault;

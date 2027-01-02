@@ -283,11 +283,11 @@ pub unsafe extern "C" fn generic_access_phys_impl(
 /* access_remote_vm family — GUP-driven, exact upstream shape. */
 unsafe extern "C" {
     #[link_name = "get_user_pages_remote"]
-    fn get_user_pages_remote_impl(mm: *mut bindings::mm_struct, start: c_ulong, nr_pages: c_ulong, gup_flags: c_uint, pages: *mut *mut bindings::page, vmas: *mut c_void) -> c_long;
+    fn get_user_pages_remote_impl(mm: *mut bindings::mm_struct, start: c_ulong, nr_pages: c_ulong, gup_flags: c_uint, pages: *mut *mut bindings::page, vmas: *mut *mut bindings::vm_area_struct, locked: *mut c_int) -> c_long;
     #[link_name = "vma_lookup"]
     fn vma_lookup_impl(mm: *mut bindings::mm_struct, addr: c_ulong) -> *mut bindings::vm_area_struct;
     #[link_name = "expand_stack"]
-    fn expand_stack_impl(mm: *mut bindings::mm_struct, addr: c_ulong) -> c_int;
+    fn expand_stack_impl(vma: *mut bindings::vm_area_struct, addr: c_ulong) -> c_int;
     #[link_name = "mmap_read_lock_killable"]
     fn mmap_read_lock_killable_impl(mm: *mut bindings::mm_struct) -> c_int;
     #[link_name = "mmap_read_unlock"]
@@ -304,7 +304,8 @@ unsafe fn __access_remote_vm(mm: *mut bindings::mm_struct, mut addr: c_ulong, bu
             return 0;
         }
         addr = untagged_addr_remote_mem(mm, addr);
-        if vma_lookup_impl(mm, addr).is_null() && expand_stack_impl(mm, addr) == 0 {
+        let vma0 = vma_lookup_impl(mm, addr);
+        if vma0.is_null() || expand_stack_impl(vma0, addr) != 0 {
             return 0;
         }
         let mut nbytes;
@@ -315,7 +316,7 @@ unsafe fn __access_remote_vm(mm: *mut bindings::mm_struct, mut addr: c_ulong, bu
             if bytes > PAGE_SIZE - offset {
                 bytes = PAGE_SIZE - offset;
             }
-            let nr = get_user_pages_remote_impl(mm, addr, 1, gup_flags, &mut page, ptr::null_mut());
+            let nr = get_user_pages_remote_impl(mm, addr, 1, gup_flags, &mut page, ptr::null_mut(), ptr::null_mut());
             if nr <= 0 {
                 break;
             }

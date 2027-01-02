@@ -335,6 +335,81 @@ correct on x86.
    __pte_alloc, __pte_alloc_kernel, __p4d/pud/pmd_alloc. Source 425-480 +
    6958-7023. pgtbl_mod_mask/ARCH_PAGE_TABLE_SYNC_MASK compositions needed.
 
+## SESSION-4 PROGRESS (fault core implemented — compile-verified rc=0)
+
+### CONFIG SURFACE DISCOVERED (oracle .config — decisive for the whole unit)
+- USERFAULTFD **off** — ALL uffd branches fold to nop (vmf_orig_pte_uffd_wp false,
+  zap uffd-wp reinstall dead, copy uffd dead, cow uffd dead)
+- MEMCG off (charge folds), NUMA off, KSM off, THP off, HUGETLBFS off,
+  DEBUG_FS off, MMU_NOTIFIER off (brackets fold to nop — explains zero
+  notifier externs in oracle), PER_VMA_LOCK **on**
+- CONFIG_SWAP/MIGRATION/DEVICE_PRIVATE do not appear in .config at all;
+  oracle do_swap_page is a **221-byte classification-only shell** (0xdd) —
+  no swap-core interaction, no swap externs. Implement as shell, not the
+  upstream swap orchestration.
+
+### ORACLE UNDEFINED-SYMBOL TRUTH (109 externs — the authoritative list)
+Captured in /tmp/oracle_undef.txt (regenerate: nm build/mm/memory.o | grep " U ").
+Critical corrections versus earlier guesses:
+- ptep_set_access_flags / ptep_clear_flush / pte_mkwrite are EXTERNS, not
+  compositions — call them, don't implement cmpxchg versions.
+- percpu_counter_add_batch is an EXTERN — the percpu-counter inline folds
+  to it; rewire memory_zap/copy compositions to call the extern.
+- pfnmap_setup_cachemode/pfnmap_track/pfnmap_untrack/pfn_modify_allowed are
+  EXTERNS — insert-module stubs diverge; rewire.
+- folio_put inline → __folio_put extern; copy_mc_user_highpage inlines to
+  copy_mc_to_kernel + memcpy compositions.
+- NO mmu_notifier/mmap_read_lock/vma_lookup/print_bad externs — all inline
+  compositions that fold given the config surface.
+- fault dirty-tracking externs present: vma_wants_writenotify,
+  can_change_pte_writable, file_update_time, balance_dirty_pages_ratelimited.
+- Invented extern names that must be REMOVED from zap/copy/access:
+  mmu_notifier_invalidate_range_start_protect/_unmap/_end (fold to nop),
+  access_process_vm_mm, folio_pte_batch_flags, folio_throttle_swaprate,
+  ksm_might_unmap_zero_page, mem_cgroup_charge, mm_prepare_for_swap_entries.
+
+### ORACLE FUNCTION SIZES (nm --print-size — implementation targets)
+- do_swap_page 0xdd (shell — see above), finish_fault 0x274,
+  __do_fault 0x70, handle_mm_fault 0x164, __handle_mm_fault 0xfca (contains
+  inlined handle_pte_fault/do_anonymous_page/do_fault/wp family — statics
+  inlined). No separate do_wp_page/wp_page_copy/do_anonymous_page symbols.
+
+### NEW MODULE: memory_fault.rs (~1000 lines, COMPILE-VERIFIED rc=0)
+- set_pte_range, finish_fault, do_anonymous_page (both zero-page-read and
+  alloc-write paths), do_fault family (read/cow/shared), do_swap_page shell,
+  do_wp_page+wp_page_reuse+wp_page_copy essence (covers the memory_cow.rs
+  scope — consolidation documented: separate cow file unnecessary since the
+  oracle inlines all wp statics into __handle_mm_fault anyway),
+  handle_pte_fault exact-per-source, __handle_mm_fault walker,
+  handle_mm_fault export entry with droppable/sanitize composition.
+- 8 modules now compile together rc=0; 135 warnings remain — classes:
+  44 unreachable-pub (harness artifact), 32 never-used (draft items pending
+  integration), 19 unnecessary-unsafe, 10 extern-redeclare-signature-drift
+  (REAL issue — cross-module extern decls disagree; fix at integration),
+  rest trivial. Warning-free gate NOT yet met.
+
+### SESSION-4 TAIL: extern canonicalization (committed separately)
+- folio_add_new_anon_rmap canonical (folio, vma, addr, flags) — abi fixed,
+  fault/callers pass RMAP_NONE=0. folio_move_anon_rmap canonical 2-arg.
+  pte_offset_map_rw_nolock canonical 5-arg (abi was missing pmdval).
+  get_user_pages_remote canonical 7-arg with locked param. expand_stack
+  canonical (vma, addr) — access had a REAL BUG passing mm as vma.
+  Redeclare warnings 10→4.
+- AUDIT-FLAG: memory_access.rs follow_pfnmap expand branch was restructured
+  (`vma0 null || expand != 0`); polarity vs upstream `if (!vma ||
+  expand_stack(vma, addr) < 0)` needs verification — do not trust before audit.
+
+### REMAINING FOR SESSION 5 (priority order)
+1. Fix the 10 extern-redeclare signature drifts (real correctness issue).
+2. Rewire percpu_counter/ptep_set_access_flags/pfnmap externs per oracle truth.
+3. Strip invented externs from zap/copy/access; fold mmu-notifier to nop.
+4. free_pgtables, zap print_bad internals, mmap-action wiring audit.
+5. Validation ladder: interface gate, relcmp3, byteverify, layout audit,
+   integrated build, boot 651/0 + 240s soak under PARALLEL_WAVE.lock.
+6. Compile-harness replication: /tmp/compile_loop.sh pattern — harvest via
+   compile_genuine_port.py internals; env.sh + RUSTC_BOOTSTRAP=1 +
+   RUSTUP_TOOLCHAIN=1.100.1; full diagnostics to /tmp/rustc_full.txt.
+
 ## BUILD/VALIDATION PIPELINE STATE
 - Compile harness: manual rustc command replication (compile_genuine_port.py
   exists at kernel-rust/../../tools? — actual invocation pattern in session;
