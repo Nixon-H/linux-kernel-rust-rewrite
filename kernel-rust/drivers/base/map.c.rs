@@ -224,7 +224,7 @@ pub unsafe extern "C" fn kobj_map_init(
     // SAFETY: same zero-initialised cached kmalloc sizes as upstream kzalloc_obj.
     let p = unsafe {
         bindings::__kmalloc_cache_noprof(
-            bindings::kmalloc_caches[0][10],
+            bindings::kmalloc_caches[0][11],
             GFP_KERNEL_ZERO,
             core::mem::size_of::<KobjMap>(),
         )
@@ -233,7 +233,7 @@ pub unsafe extern "C" fn kobj_map_init(
     // SAFETY: same zero-initialised cached kmalloc size as upstream kzalloc_obj.
     let base = unsafe {
         bindings::__kmalloc_cache_noprof(
-            bindings::kmalloc_caches[0][5],
+            bindings::kmalloc_caches[0][6],
             GFP_KERNEL_ZERO,
             core::mem::size_of::<Probe>(),
         )

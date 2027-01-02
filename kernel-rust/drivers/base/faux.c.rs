@@ -121,7 +121,7 @@ pub unsafe extern "C" fn faux_device_create_with_groups(
         }
 
         let faux_obj = bindings::__kmalloc_cache_noprof(
-            bindings::kmalloc_caches[0][8],
+            bindings::kmalloc_caches[0][9],
             GFP_KERNEL_ZERO,
             core::mem::size_of::<FauxObject>(),
         )

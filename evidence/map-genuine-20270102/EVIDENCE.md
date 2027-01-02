@@ -11,5 +11,5 @@ Verified against the reconstructed Linux 7.3.7 tree with baseline-137 configurat
 - defined symbols `kobj_map`, `kobj_unmap`, `kobj_lookup`, `kobj_map_init` (T) match the C oracle
 - undefined symbols identical: `__kmalloc_cache_noprof`, `__kmalloc_noprof`,
   `kfree`, `kmalloc_caches`, `mutex_lock`, `mutex_unlock`
-- `kzalloc` cache indices (10 for 0x800, 5 for 0x38) and GFP flags match the oracle
+- `kzalloc` cache indices (11 for 0x800, 6 for 0x38) and GFP flags match the oracle
 - zero panic/unwrap relocations
