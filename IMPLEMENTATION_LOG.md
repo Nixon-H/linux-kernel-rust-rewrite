@@ -9910,3 +9910,7 @@ Replaced the object transcription with source-level `register_syscore()`, `unreg
 ## 2027-01-02 — drivers/base/driver.c transcription converted to genuine Rust
 
 Replaced the object transcription with source-level driver-core iterators and registration helpers (`kernel-rust/drivers/base/driver.c.rs`, patch `0273-driver-genuine-rust.patch`). Under `CONFIG_SYSFS=n` the sysfs attribute helpers are the upstream no-op stubs. Warning-free compile; defined symbols, GPL export metadata and undefined set match the C oracle; zero panic/unwrap relocations. Evidence: `evidence/driver-genuine-20270102/`.
+
+## 2027-01-02 — drivers/base/map.c transcription converted to genuine Rust
+
+Replaced the object transcription with source-level `kobj_map()`, `kobj_unmap()`, `kobj_lookup()` and `kobj_map_init()` (`kernel-rust/drivers/base/map.c.rs`, patch `0274-map-genuine-rust.patch`). Warning-free compile; defined symbols, undefined set (`__kmalloc_cache_noprof`, `__kmalloc_noprof`, `kfree`, `kmalloc_caches`, `mutex_lock`, `mutex_unlock`) and allocation cache indices match the C oracle; zero panic/unwrap relocations. Evidence: `evidence/map-genuine-20270102/`.
