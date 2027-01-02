@@ -1,30 +1,26 @@
 // SPDX-License-Identifier: GPL-2.0
+//! Source-level Rust implementation of drivers/firmware/efi/libstub/skip_spaces.c.
+
 #![allow(missing_docs)]
-//! fs/skip_spaces — byte-exact object-level Rust transcription.
-//!
-//! Executable and allocated data payloads are emitted sequentially at their
-//! pristine byte positions; symbol metadata and relocation records are
-//! re-applied explicitly. No fixed-position layout is used, and all
-//! alignment bytes are part of the pristine sequential payload.
+#![allow(improper_ctypes)]
+#![allow(unsafe_op_in_unsafe_fn)]
 
-core::arch::global_asm!(
-    ".pushsection .text,\"ax\",@progbits",
-    ".globl skip_spaces",
-    ".type skip_spaces,@function",
-    "skip_spaces:",
-    ".size skip_spaces,0x19",
-    ".byte 0x48,0x89,0xf8,0x48,0x8d,0x0d,0x00,0x00,0x00,0x00,0x0f,0xb6,0x10,0xf6,0x04,0x11",
-    ".byte 0x20,0x74,0x05,0x48,0xff,0xc0,0xeb,0xf2,0xc3",
-    ".reloc 0x6,R_X86_64_PC32,_ctype-0x4",
-    ".popsection",
-);
+use core::ptr;
+use kernel::bindings;
+use kernel::ffi::c_char;
 
-core::arch::global_asm!(
-    ".pushsection .data,\"wa\",@progbits",
-    ".popsection",
-);
+const SPACE_MASK: u8 = 0x20;
 
-core::arch::global_asm!(
-    ".pushsection .bss,\"wa\",@nobits",
-    ".popsection",
-);
+#[inline(always)]
+unsafe fn is_space(c: c_char) -> bool {
+    let table = ptr::addr_of!(bindings::_ctype) as *const u8;
+    (ptr::read(table.add(c as u8 as usize)) & SPACE_MASK) != 0
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn skip_spaces(mut str_: *const c_char) -> *mut c_char {
+    while is_space(*str_) {
+        str_ = str_.add(1);
+    }
+    str_ as *mut c_char
+}
