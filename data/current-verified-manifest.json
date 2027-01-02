@@ -293176,6 +293176,20 @@
    "source_path": "drivers/firmware/thead,th1520-aon.c",
    "verification": "verify_artifact positional deep gate PASS",
    "wave": "comma-test3"
+  },
+  {
+   "artifact_path": "kernel-rust/sound/soc/intel/common/soc-acpi-intel-ssp-common.c.rs",
+   "integrated_path": "sound/soc/intel/common/soc-acpi-intel-ssp-common_rust.rs",
+   "kind": "bulk-transcription",
+   "reference_obj": "sound/soc/intel/common/soc-acpi-intel-ssp-common.o",
+   "reference_obj_sha256": "456075173be71a246eae28455c0a7a0620aa36c46fea747128ca3aee00dff2ee",
+   "sha256": "ca981b0dfc1626c22c212aaf06d1ebfc189a275161c90dba72242d2530cf8272",
+   "source_path": "sound/soc/intel/common/soc-acpi-intel-ssp-common.c",
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations",
+   "wave": "c-sound-6",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02",
+   "paradigm": "source-level-rust"
   }
  ],
  "control_files": {
@@ -294873,7 +294887,8 @@
   "0384-drivers-video-nomodeset-genuine-rust.patch",
   "0385-drivers-memory-emif-asm-offsets-genuine-rust.patch",
   "0386-drivers-input-mouse-touchkit_ps2-genuine-rust.patch",
-  "0387-sound-soc-intel-common-soc-acpi-intel-bxt-match-genuine-rust.patch"
+  "0387-sound-soc-intel-common-soc-acpi-intel-bxt-match-genuine-rust.patch",
+  "0388-sound-soc-intel-common-soc-acpi-intel-ssp-common-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
