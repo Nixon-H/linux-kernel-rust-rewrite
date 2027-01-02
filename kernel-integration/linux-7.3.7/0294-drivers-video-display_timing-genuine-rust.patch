@@ -1,0 +1,46 @@
+--- /dev/null
++++ b/drivers/video/display_timing_rust.rs
+@@ -0,0 +1,32 @@
++// SPDX-License-Identifier: GPL-2.0-only
++//! Source-level Rust implementation of drivers/video/display_timing.c.
++
++#![allow(missing_docs)]
++#![allow(improper_ctypes)]
++#![allow(unsafe_op_in_unsafe_fn)]
++
++use core::ffi::c_void;
++use kernel::bindings;
++
++#[repr(C)]
++pub struct DisplayTimings {
++    pub num_timings: u32,
++    pub native_mode: u32,
++    pub timings: *mut *mut c_void,
++}
++
++#[no_mangle]
++pub unsafe extern "C" fn display_timings_release(disp: *mut DisplayTimings) {
++    if !(*disp).timings.is_null() {
++        let num = (*disp).num_timings;
++        let mut i = 0;
++        while i < num {
++            bindings::kfree(*(*disp).timings.add(i as usize) as *const c_void);
++            i += 1;
++        }
++        bindings::kfree((*disp).timings as *const c_void);
++    }
++    bindings::kfree(disp as *const c_void);
++}
++
++kernel::export_c_symbol_gpl!(display_timings_release);
+--- a/drivers/video/Makefile
++++ b/drivers/video/Makefile
+@@ -17,7 +17,7 @@
+ 
+ obj-y				  += fbdev/
+ 
+-obj-$(CONFIG_VIDEOMODE_HELPERS) += display_timing.o videomode.o
++obj-$(CONFIG_VIDEOMODE_HELPERS) += display_timing_rust.o videomode.o
+ ifeq ($(CONFIG_OF),y)
+ obj-$(CONFIG_VIDEOMODE_HELPERS) += of_display_timing.o of_videomode.o
+ endif
