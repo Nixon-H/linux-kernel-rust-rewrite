@@ -10082,3 +10082,7 @@ Replaced the object transcription with a source-level implementation (`kernel-ru
 ## 2027-01-02 — drivers/media/platform/dreamchip/rppx1/rppx1_db.c converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/drivers/media/platform/dreamchip/rppx1/rppx1_db.c.rs`, patch `0321-drivers-media-platform-dreamchip-rppx1-rppx1_db-genuine-rust.patch`). Warning-free compile; oracle parity verified; zero panic/unwrap relocations. Evidence: `evidence/drivers-media-platform-dreamchip-rppx1-rppx1_db-genuine-20270102/`.
+
+## 2027-01-02 — drivers/media/platform/dreamchip/rppx1/rppx1_ltm.c converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation (`kernel-rust/drivers/media/platform/dreamchip/rppx1/rppx1_ltm.c.rs`, patch `0326-drivers-media-platform-dreamchip-rppx1-rppx1_ltm-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined parity; zero panic/unwrap relocations. Evidence: `evidence/drivers-media-platform-dreamchip-rppx1-rppx1_ltm-genuine-20270102/`.
