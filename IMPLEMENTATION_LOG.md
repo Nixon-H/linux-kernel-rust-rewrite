@@ -10008,3 +10008,7 @@ Replaced the object transcription with a source-level implementation (`kernel-ru
 ## 2027-01-02 — fs/ceph/ceph_frag.c converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/fs/ceph/ceph_frag.c.rs`, patch `0301-fs-ceph-ceph_frag-genuine-rust.patch`). Warning-free compile; zero panic/unwrap relocations. Evidence: `evidence/fs-ceph-ceph_frag-genuine-20270102/`.
+
+## 2027-01-02 — lib/ucmpdi2.c converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation (`kernel-rust/lib/ucmpdi2.c.rs`, patch `0302-lib-ucmpdi2-genuine-rust.patch`). Warning-free compile; zero panic/unwrap relocations. Evidence: `evidence/lib-ucmpdi2-genuine-20270102/`.
