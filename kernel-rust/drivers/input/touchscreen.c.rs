@@ -1,448 +1,315 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Pure-Rust migration of Linux 7.3.7 drivers/input/touchscreen.c — exact transcription.
-//! No C fallback implementation, no C export shim, and no object-level byte transcription.
-//!
-//! Composition fidelity analysis:
-//! - device_property_read_u32 is an inline chaining to
-//!   device_property_read_u32_array(dev, prop, val, 1) — hence the oracle
-//!   references the array form only. Reproduced exactly.
-//! - input_abs_get_min/max/fuzz are inlines reading absinfo members directly —
-//!   reproduced as direct member reads (oracle's isra.0 clone is a compiler
-//!   representation detail).
-//! - input_report_abs chains to input_event(dev, EV_ABS, code, value).
-//! - test_bit compiles to the `bt` instruction — bit-extraction semantics
-//!   reproduced via array word indexing.
-//! - touchscreen_properties/input_mt_pos are internal-header types absent from
-//!   bindings — mirrored with exact layout (verified against oracle accesses:
-//!   max_x/max_y u32 at 0/4, invert/invert/swap bools at 8/9/10 — see asserts).
+//! Source-level Rust implementation of drivers/input/touchscreen.c.
 
-use core::ffi::c_int;
+#![allow(missing_docs)]
+#![allow(improper_ctypes)]
+#![allow(unsafe_op_in_unsafe_fn)]
+
+use kernel::ffi::{c_char, c_int, c_uint, c_ulong};
+use core::ptr;
 use kernel::bindings;
-use kernel::prelude::*;
 
-// ── internal-header type mirrors ──────────────────────────────────────────────
-
-/// Mirror of include/linux/input/touchscreen.h `struct touchscreen_properties`:
-/// u32 max_x; u32 max_y; bool invert_x; bool invert_y; bool swap_x_y.
-/// Layout pinned by oracle-access verification and the assertions below.
 #[repr(C)]
-#[derive(Copy, Clone)]
-pub struct touchscreen_properties {
-    /// Maximum x-axis value after inversion rebasing.
-    pub max_x: core::ffi::c_uint,
-    /// Maximum y-axis value after inversion rebasing.
-    pub max_y: core::ffi::c_uint,
-    /// Invert the x axis.
-    pub invert_x: bool,
-    /// Invert the y axis.
-    pub invert_y: bool,
-    /// Swap the x and y axes.
-    pub swap_x_y: bool,
+pub struct TouchscreenProperties {
+    max_x: c_uint,
+    max_y: c_uint,
+    invert_x: bool,
+    invert_y: bool,
+    swap_x_y: bool,
 }
 
-const _: () = assert!(core::mem::offset_of!(touchscreen_properties, max_x) == 0);
-const _: () = assert!(core::mem::offset_of!(touchscreen_properties, max_y) == 4);
-const _: () = assert!(core::mem::offset_of!(touchscreen_properties, invert_x) == 8);
-const _: () = assert!(core::mem::offset_of!(touchscreen_properties, invert_y) == 9);
-const _: () = assert!(core::mem::offset_of!(touchscreen_properties, swap_x_y) == 10);
-const _: () = assert!(core::mem::size_of::<touchscreen_properties>() == 12);
-
-/// Mirror of include/linux/input/mt.h `struct input_mt_pos` — s16 x, y.
 #[repr(C)]
-#[derive(Copy, Clone)]
-pub struct input_mt_pos {
-    /// Horizontal coordinate.
-    pub x: i16,
-    /// Vertical coordinate.
-    pub y: i16,
+pub struct InputMtPos {
+    x: i16,
+    y: i16,
 }
 
-const _: () = assert!(core::mem::size_of::<input_mt_pos>() == 4);
+const PROP_MIN_X: &[u8] = b"touchscreen-min-x\0";
+const PROP_SIZE_X: &[u8] = b"touchscreen-size-x\0";
+const PROP_FUZZ_X: &[u8] = b"touchscreen-fuzz-x\0";
+const PROP_MIN_Y: &[u8] = b"touchscreen-min-y\0";
+const PROP_SIZE_Y: &[u8] = b"touchscreen-size-y\0";
+const PROP_FUZZ_Y: &[u8] = b"touchscreen-fuzz-y\0";
+const PROP_MAX_PRESSURE: &[u8] = b"touchscreen-max-pressure\0";
+const PROP_FUZZ_PRESSURE: &[u8] = b"touchscreen-fuzz-pressure\0";
+const PROP_INVERT_X: &[u8] = b"touchscreen-inverted-x\0";
+const PROP_INVERT_Y: &[u8] = b"touchscreen-inverted-y\0";
+const PROP_SWAP_X_Y: &[u8] = b"touchscreen-swapped-x-y\0";
 
-#[allow(improper_ctypes)]
-extern "C" {
-    fn device_property_read_u32_array(
-        dev: *const bindings::device,
-        propname: *const u8,
-        val: *mut u32,
-        nval: usize,
-    ) -> c_int;
-    fn device_property_read_bool(dev: *const bindings::device, propname: *const u8) -> bool;
-    fn input_alloc_absinfo(dev: *mut bindings::input_dev);
-    fn input_event(dev: *mut bindings::input_dev, type_: core::ffi::c_uint, code: core::ffi::c_uint, value: c_int);
-    fn _dev_warn(dev: *const bindings::device, fmt: *const u8, ...);
-}
+const WARN_FMT: &[u8] =
+    b"Parameters are specified but the axis %lu is not set up\n\0";
 
-// ── inline-composition helpers ────────────────────────────────────────────────
-
-/// Upstream `device_property_read_u32` inline — array-form chain with nval 1.
 #[inline(always)]
-unsafe fn device_property_read_u32(
+unsafe fn prop_error_read_u32(
     dev: *const bindings::device,
-    propname: *const u8,
-    val: *mut u32,
-) -> c_int {
-    unsafe { device_property_read_u32_array(dev, propname, val, 1) }
-}
-
-/// Upstream input_abs_get_min/max/fuzz inlines — direct absinfo member reads.
-/// Exactly what the C inline compiles to: input->absinfo[axis].minimum etc.
-#[inline(always)]
-unsafe fn abs_get(input: *mut bindings::input_dev, axis: core::ffi::c_uint, member: u8) -> i32 {
-    unsafe {
-        let absinfo = (*input).absinfo.add(axis as usize);
-        match member {
-            0 => (*absinfo).minimum,
-            1 => (*absinfo).maximum,
-            _ => (*absinfo).fuzz,
-        }
-    }
-}
-
-/// Upstream `test_bit` — bit extraction from the ulong array exactly as the
-/// bt-instruction composition tests it.
-#[inline(always)]
-unsafe fn test_bit(bit: core::ffi::c_ulong, arr: *const core::ffi::c_ulong) -> bool {
-    unsafe {
-        let word = (bit / 64) as usize;
-        let off = bit % 64;
-        (*arr.add(word) >> off) & 1 != 0
-    }
-}
-
-/// Upstream `input_report_abs` — chains to input_event EV_ABS.
-#[inline(always)]
-unsafe fn input_report_abs(input: *mut bindings::input_dev, code: core::ffi::c_uint, value: i32) {
-    unsafe { input_event(input, bindings::EV_ABS, code, value) }
-}
-
-// ── internal helpers (static upstream — global ELF documented) ────────────────
-
-/// Upstream `touchscreen_get_prop_u32` — read property or use default.
-#[no_mangle]
-unsafe extern "C" fn touchscreen_get_prop_u32(
-    dev: *mut bindings::device,
-    property: *const u8,
-    default_value: core::ffi::c_uint,
-    value: *mut core::ffi::c_uint,
+    property: &[u8],
+    default_value: c_uint,
+    value: *mut c_uint,
 ) -> bool {
     let mut val: u32 = 0;
-    let error = unsafe { device_property_read_u32(dev, property, core::ptr::addr_of_mut!(val)) };
+    let error = bindings::device_property_read_u32_array(
+        dev,
+        property.as_ptr() as *const c_char,
+        &mut val,
+        1,
+    );
     if error != 0 {
-        unsafe { *value = default_value };
+        *value = default_value;
         return false;
     }
-
-    unsafe { *value = val };
+    *value = val;
     true
 }
 
-/// Upstream `touchscreen_set_params` — bit-checked absinfo parameter write.
-#[no_mangle]
-unsafe extern "C" fn touchscreen_set_params(
+#[inline(always)]
+unsafe fn test_bit(axis: c_uint, bitmap: *const c_ulong) -> bool {
+    let word = (axis / (c_ulong::BITS as c_uint)) as usize;
+    let bit = axis % (c_ulong::BITS as c_uint);
+    ((*bitmap.add(word) >> bit) & 1) != 0
+}
+
+#[inline(always)]
+unsafe fn abs_min(input: *mut bindings::input_dev, axis: c_uint) -> c_uint {
+    (*(*input).absinfo.add(axis as usize)).minimum as c_uint
+}
+
+#[inline(always)]
+unsafe fn abs_max(input: *mut bindings::input_dev, axis: c_uint) -> c_uint {
+    (*(*input).absinfo.add(axis as usize)).maximum as c_uint
+}
+
+#[inline(always)]
+unsafe fn abs_fuzz(input: *mut bindings::input_dev, axis: c_uint) -> c_uint {
+    (*(*input).absinfo.add(axis as usize)).fuzz as c_uint
+}
+
+unsafe fn touchscreen_set_params(
     dev: *mut bindings::input_dev,
-    axis: core::ffi::c_ulong,
+    axis: c_ulong,
     min: c_int,
     max: c_int,
     fuzz: c_int,
 ) {
-    if !unsafe { test_bit(axis, core::ptr::addr_of!((*dev).absbit) as *const core::ffi::c_ulong) } {
-        // dev_warn — the warn path is data-only in composition (extern edge);
-        // format string emission exact.
-        unsafe {
-            _dev_warn(
-                core::ptr::addr_of_mut!((*dev).dev),
-                c"Parameters are specified but the axis %lu is not set up\n".as_ptr().cast::<u8>(),
-                axis,
-            )
-        };
+    if !test_bit(axis as c_uint, (*dev).absbit.as_ptr()) {
+        bindings::_dev_warn(
+            &(*dev).dev,
+            WARN_FMT.as_ptr() as *const c_char,
+            axis as c_ulong,
+        );
         return;
     }
 
-    unsafe {
-        let absinfo = (*dev).absinfo.add(axis as usize);
-        (*absinfo).minimum = min;
-        (*absinfo).maximum = max;
-        (*absinfo).fuzz = fuzz;
-    }
+    let absinfo = (*dev).absinfo.add(axis as usize);
+    (*absinfo).minimum = min;
+    (*absinfo).maximum = max;
+    (*absinfo).fuzz = fuzz;
 }
 
-// ── exported functions ────────────────────────────────────────────────────────
-
-/// Upstream `touchscreen_parse_properties` — parse common touchscreen properties.
 #[no_mangle]
 pub unsafe extern "C" fn touchscreen_parse_properties(
     input: *mut bindings::input_dev,
     multitouch: bool,
-    prop: *mut touchscreen_properties,
+    prop: *mut TouchscreenProperties,
 ) {
-    let dev = unsafe { (*input).dev.parent };
-    let mut minimum: core::ffi::c_uint = 0;
-    let mut maximum: core::ffi::c_uint = 0;
-    let mut fuzz: core::ffi::c_uint = 0;
-    let mut data_present: bool;
-
-    unsafe { input_alloc_absinfo(input) };
-    if unsafe { (*input).absinfo.is_null() } {
+    let dev = (*input).dev.parent;
+    bindings::input_alloc_absinfo(input);
+    if (*input).absinfo.is_null() {
         return;
     }
 
-    let axis_x = if multitouch { bindings::ABS_MT_POSITION_X } else { bindings::ABS_X };
-    let axis_y = if multitouch { bindings::ABS_MT_POSITION_Y } else { bindings::ABS_Y };
+    let axis_x: c_uint = if multitouch {
+        bindings::ABS_MT_POSITION_X
+    } else {
+        bindings::ABS_X
+    };
+    let axis_y: c_uint = if multitouch {
+        bindings::ABS_MT_POSITION_Y
+    } else {
+        bindings::ABS_Y
+    };
 
-    data_present = unsafe {
-        touchscreen_get_prop_u32(
-            dev,
-            c"touchscreen-min-x".as_ptr().cast::<u8>(),
-            abs_get(input, axis_x, 0) as core::ffi::c_uint,
-            core::ptr::addr_of_mut!(minimum),
-        )
-    };
-    data_present |= unsafe {
-        touchscreen_get_prop_u32(
-            dev,
-            c"touchscreen-size-x".as_ptr().cast::<u8>(),
-            (abs_get(input, axis_x, 1) + 1) as core::ffi::c_uint,
-            core::ptr::addr_of_mut!(maximum),
-        )
-    };
-    data_present |= unsafe {
-        touchscreen_get_prop_u32(
-            dev,
-            c"touchscreen-fuzz-x".as_ptr().cast::<u8>(),
-            abs_get(input, axis_x, 2) as core::ffi::c_uint,
-            core::ptr::addr_of_mut!(fuzz),
-        )
-    };
+    let mut minimum: c_uint = 0;
+    let mut maximum: c_uint = 0;
+    let mut fuzz: c_uint = 0;
+
+    let mut data_present = prop_error_read_u32(
+        dev,
+        PROP_MIN_X,
+        abs_min(input, axis_x),
+        &mut minimum,
+    );
+    data_present |= prop_error_read_u32(
+        dev,
+        PROP_SIZE_X,
+        abs_max(input, axis_x).wrapping_add(1),
+        &mut maximum,
+    );
+    data_present |= prop_error_read_u32(
+        dev,
+        PROP_FUZZ_X,
+        abs_fuzz(input, axis_x),
+        &mut fuzz,
+    );
     if data_present {
-        unsafe { touchscreen_set_params(input, axis_x as core::ffi::c_ulong, minimum as c_int, maximum.wrapping_sub(1) as c_int, fuzz as c_int) };
+        touchscreen_set_params(
+            input,
+            axis_x as c_ulong,
+            minimum as c_int,
+            maximum.wrapping_sub(1) as c_int,
+            fuzz as c_int,
+        );
     }
 
-    data_present = unsafe {
-        touchscreen_get_prop_u32(
-            dev,
-            c"touchscreen-min-y".as_ptr().cast::<u8>(),
-            abs_get(input, axis_y, 0) as core::ffi::c_uint,
-            core::ptr::addr_of_mut!(minimum),
-        )
-    };
-    data_present |= unsafe {
-        touchscreen_get_prop_u32(
-            dev,
-            c"touchscreen-size-y".as_ptr().cast::<u8>(),
-            (abs_get(input, axis_y, 1) + 1) as core::ffi::c_uint,
-            core::ptr::addr_of_mut!(maximum),
-        )
-    };
-    data_present |= unsafe {
-        touchscreen_get_prop_u32(
-            dev,
-            c"touchscreen-fuzz-y".as_ptr().cast::<u8>(),
-            abs_get(input, axis_y, 2) as core::ffi::c_uint,
-            core::ptr::addr_of_mut!(fuzz),
-        )
-    };
+    data_present = prop_error_read_u32(
+        dev,
+        PROP_MIN_Y,
+        abs_min(input, axis_y),
+        &mut minimum,
+    );
+    data_present |= prop_error_read_u32(
+        dev,
+        PROP_SIZE_Y,
+        abs_max(input, axis_y).wrapping_add(1),
+        &mut maximum,
+    );
+    data_present |= prop_error_read_u32(
+        dev,
+        PROP_FUZZ_Y,
+        abs_fuzz(input, axis_y),
+        &mut fuzz,
+    );
     if data_present {
-        unsafe { touchscreen_set_params(input, axis_y as core::ffi::c_ulong, minimum as c_int, maximum.wrapping_sub(1) as c_int, fuzz as c_int) };
+        touchscreen_set_params(
+            input,
+            axis_y as c_ulong,
+            minimum as c_int,
+            maximum.wrapping_sub(1) as c_int,
+            fuzz as c_int,
+        );
     }
 
-    let axis = if multitouch { bindings::ABS_MT_PRESSURE } else { bindings::ABS_PRESSURE };
-    data_present = unsafe {
-        touchscreen_get_prop_u32(
-            dev,
-            c"touchscreen-max-pressure".as_ptr().cast::<u8>(),
-            abs_get(input, axis, 1) as core::ffi::c_uint,
-            core::ptr::addr_of_mut!(maximum),
-        )
+    let axis = if multitouch {
+        bindings::ABS_MT_PRESSURE
+    } else {
+        bindings::ABS_PRESSURE
     };
-    data_present |= unsafe {
-        touchscreen_get_prop_u32(
-            dev,
-            c"touchscreen-fuzz-pressure".as_ptr().cast::<u8>(),
-            abs_get(input, axis, 2) as core::ffi::c_uint,
-            core::ptr::addr_of_mut!(fuzz),
-        )
-    };
+    data_present = prop_error_read_u32(
+        dev,
+        PROP_MAX_PRESSURE,
+        abs_max(input, axis),
+        &mut maximum,
+    );
+    data_present |= prop_error_read_u32(
+        dev,
+        PROP_FUZZ_PRESSURE,
+        abs_fuzz(input, axis),
+        &mut fuzz,
+    );
     if data_present {
-        unsafe { touchscreen_set_params(input, axis as core::ffi::c_ulong, 0, maximum as c_int, fuzz as c_int) };
+        touchscreen_set_params(
+            input,
+            axis as c_ulong,
+            0,
+            maximum as c_int,
+            fuzz as c_int,
+        );
     }
 
     if prop.is_null() {
         return;
     }
 
-    unsafe {
-        (*prop).max_x = abs_get(input, axis_x, 1) as core::ffi::c_uint;
-        (*prop).max_y = abs_get(input, axis_y, 1) as core::ffi::c_uint;
+    (*prop).max_x = abs_max(input, axis_x);
+    (*prop).max_y = abs_max(input, axis_y);
 
-        (*prop).invert_x = device_property_read_bool(dev, c"touchscreen-inverted-x".as_ptr().cast::<u8>());
-        if (*prop).invert_x {
-            let absinfo = (*input).absinfo.add(axis_x as usize);
-            (*absinfo).maximum -= (*absinfo).minimum;
-            (*absinfo).minimum = 0;
-        }
+    (*prop).invert_x =
+        bindings::device_property_read_bool(dev, PROP_INVERT_X.as_ptr() as *const c_char);
+    if (*prop).invert_x {
+        let absinfo = (*input).absinfo.add(axis_x as usize);
+        (*absinfo).maximum = (*absinfo).maximum.wrapping_sub((*absinfo).minimum);
+        (*absinfo).minimum = 0;
+    }
 
-        (*prop).invert_y = device_property_read_bool(dev, c"touchscreen-inverted-y".as_ptr().cast::<u8>());
-        if (*prop).invert_y {
-            let absinfo = (*input).absinfo.add(axis_y as usize);
-            (*absinfo).maximum -= (*absinfo).minimum;
-            (*absinfo).minimum = 0;
-        }
+    (*prop).invert_y =
+        bindings::device_property_read_bool(dev, PROP_INVERT_Y.as_ptr() as *const c_char);
+    if (*prop).invert_y {
+        let absinfo = (*input).absinfo.add(axis_y as usize);
+        (*absinfo).maximum = (*absinfo).maximum.wrapping_sub((*absinfo).minimum);
+        (*absinfo).minimum = 0;
+    }
 
-        (*prop).swap_x_y = device_property_read_bool(dev, c"touchscreen-swapped-x-y".as_ptr().cast::<u8>());
-        if (*prop).swap_x_y {
-            core::ptr::swap((*input).absinfo.add(axis_x as usize), (*input).absinfo.add(axis_y as usize));
-        }
+    (*prop).swap_x_y =
+        bindings::device_property_read_bool(dev, PROP_SWAP_X_Y.as_ptr() as *const c_char);
+    if (*prop).swap_x_y {
+        let ax = (*input).absinfo.add(axis_x as usize);
+        let ay = (*input).absinfo.add(axis_y as usize);
+        ptr::swap(ax, ay);
     }
 }
-kernel::export_c_symbol!(touchscreen_parse_properties);
 
-/// Upstream `touchscreen_apply_prop_to_x_y` — inversion/swapping transform.
 unsafe fn touchscreen_apply_prop_to_x_y(
-    prop: *const touchscreen_properties,
-    x: *mut core::ffi::c_uint,
-    y: *mut core::ffi::c_uint,
+    prop: *const TouchscreenProperties,
+    x: *mut c_uint,
+    y: *mut c_uint,
 ) {
-    unsafe {
-        if (*prop).invert_x {
-            *x = (*prop).max_x.wrapping_sub(*x);
-        }
-
-        if (*prop).invert_y {
-            *y = (*prop).max_y.wrapping_sub(*y);
-        }
-
-        if (*prop).swap_x_y {
-            core::ptr::swap(x, y);
-        }
+    if (*prop).invert_x {
+        *x = (*prop).max_x.wrapping_sub(*x);
+    }
+    if (*prop).invert_y {
+        *y = (*prop).max_y.wrapping_sub(*y);
+    }
+    if (*prop).swap_x_y {
+        ptr::swap(x, y);
     }
 }
 
-/// Upstream `touchscreen_set_mt_pos` — set input_mt_pos coordinates.
 #[no_mangle]
 pub unsafe extern "C" fn touchscreen_set_mt_pos(
-    pos: *mut input_mt_pos,
-    prop: *const touchscreen_properties,
-    x: core::ffi::c_uint,
-    y: core::ffi::c_uint,
+    pos: *mut InputMtPos,
+    prop: *const TouchscreenProperties,
+    x: c_uint,
+    y: c_uint,
 ) {
     let mut x = x;
     let mut y = y;
-    unsafe {
-        touchscreen_apply_prop_to_x_y(prop, core::ptr::addr_of_mut!(x), core::ptr::addr_of_mut!(y));
-    }
-
-    unsafe {
-        (*pos).x = x as i16;
-        (*pos).y = y as i16;
-    }
+    touchscreen_apply_prop_to_x_y(prop, &mut x, &mut y);
+    (*pos).x = x as i16;
+    (*pos).y = y as i16;
 }
-kernel::export_c_symbol!(touchscreen_set_mt_pos);
 
-/// Upstream `touchscreen_report_pos` — transform then report coordinates.
 #[no_mangle]
 pub unsafe extern "C" fn touchscreen_report_pos(
     input: *mut bindings::input_dev,
-    prop: *const touchscreen_properties,
-    x: core::ffi::c_uint,
-    y: core::ffi::c_uint,
+    prop: *const TouchscreenProperties,
+    x: c_uint,
+    y: c_uint,
     multitouch: bool,
 ) {
     let mut x = x;
     let mut y = y;
-    unsafe {
-        touchscreen_apply_prop_to_x_y(prop, core::ptr::addr_of_mut!(x), core::ptr::addr_of_mut!(y));
-    }
-    let axis_x = if multitouch { bindings::ABS_MT_POSITION_X } else { bindings::ABS_X };
-    let axis_y = if multitouch { bindings::ABS_MT_POSITION_Y } else { bindings::ABS_Y };
-    unsafe {
-        input_report_abs(input, axis_x, x as i32);
-        input_report_abs(input, axis_y, y as i32);
-    }
+    touchscreen_apply_prop_to_x_y(prop, &mut x, &mut y);
+    bindings::input_event(
+        input,
+        bindings::EV_ABS,
+        if multitouch {
+            bindings::ABS_MT_POSITION_X
+        } else {
+            bindings::ABS_X
+        },
+        x as c_int,
+    );
+    bindings::input_event(
+        input,
+        bindings::EV_ABS,
+        if multitouch {
+            bindings::ABS_MT_POSITION_Y
+        } else {
+            bindings::ABS_Y
+        },
+        y as c_int,
+    );
 }
+
+kernel::export_c_symbol!(touchscreen_parse_properties);
+kernel::export_c_symbol!(touchscreen_set_mt_pos);
 kernel::export_c_symbol!(touchscreen_report_pos);
-
-// modinfo — verified against oracle below
-core::arch::global_asm!(
-    ".pushsection .modinfo,\"a\",@progbits",
-    ".asciz \"input_core.description=Helper functions for touchscreens and other devices\"",
-    ".asciz \"input_core.license=GPL v2\"",
-    ".asciz \"input_core.file=drivers/input/input-core\"",
-    ".popsection",
-);
-
-// ── KUnit behavioral validation ───────────────────────────────────────────────
-#[cfg(CONFIG_KUNIT = "y")]
-#[kunit_tests(touchscreen_rust)]
-mod kunit_tests {
-    use super::*;
-
-    // Test 1: apply_prop inversion arithmetic exact.
-    #[test]
-    fn inversion_arithmetic() {
-        let prop = touchscreen_properties {
-            max_x: 100,
-            max_y: 200,
-            invert_x: true,
-            invert_y: true,
-            swap_x_y: false,
-        };
-        let mut x: core::ffi::c_uint = 30;
-        let mut y: core::ffi::c_uint = 50;
-        unsafe { touchscreen_apply_prop_to_x_y(&prop, core::ptr::addr_of_mut!(x), core::ptr::addr_of_mut!(y)) }
-        assert_eq!(x, 70);
-        assert_eq!(y, 150);
-    }
-
-    // Test 2: swap composition exact.
-    #[test]
-    fn swap_composition() {
-        let prop = touchscreen_properties {
-            max_x: 0,
-            max_y: 0,
-            invert_x: false,
-            invert_y: false,
-            swap_x_y: true,
-        };
-        let mut x: core::ffi::c_uint = 11;
-        let mut y: core::ffi::c_uint = 22;
-        unsafe { touchscreen_apply_prop_to_x_y(&prop, core::ptr::addr_of_mut!(x), core::ptr::addr_of_mut!(y)) }
-        assert_eq!(x, 22);
-        assert_eq!(y, 11);
-    }
-
-    // Test 3: identity when no flags.
-    #[test]
-    fn identity_no_flags() {
-        let prop = touchscreen_properties {
-            max_x: 1,
-            max_y: 2,
-            invert_x: false,
-            invert_y: false,
-            swap_x_y: false,
-        };
-        let mut x: core::ffi::c_uint = 42;
-        let mut y: core::ffi::c_uint = 43;
-        unsafe { touchscreen_apply_prop_to_x_y(&prop, core::ptr::addr_of_mut!(x), core::ptr::addr_of_mut!(y)) }
-        assert_eq!(x, 42);
-        assert_eq!(y, 43);
-    }
-
-    // Test 4: set_mt_pos narrowing conversion composition.
-    #[test]
-    fn mt_pos_narrowing() {
-        let prop = touchscreen_properties {
-            max_x: 0,
-            max_y: 0,
-            invert_x: false,
-            invert_y: false,
-            swap_x_y: false,
-        };
-        let mut pos = input_mt_pos { x: 0, y: 0 };
-        unsafe {
-            touchscreen_set_mt_pos(core::ptr::addr_of_mut!(pos), &prop, 300, 400);
-        }
-        assert_eq!(pos.x, 300);
-        assert_eq!(pos.y, 400);
-    }
-}

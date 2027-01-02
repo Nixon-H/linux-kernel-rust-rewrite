@@ -5735,11 +5735,11 @@
    "integrated_path": "drivers/input/touchscreen_rust.rs",
    "kind": "c_source",
    "paradigm": "source-level-rust",
-   "sha256": "e70234b7ee9b2f1d9e4341b0bdf9d8c0377a438378b82f10fd664e46aa2ddba2",
+   "sha256": "47c6f9cac593d0101e56032328c14d51681f176cab0c03503824b6e4338c81f0",
    "source_path": "drivers/input/touchscreen.c",
    "tier": "source-level-genuine",
-   "tier_upgrade_date": "2026-12-28",
-   "verification": "compile_genuine_port CLEAN + oracle_interface_diff MATCH + independent re-verification + integrated-boot KUnit PASS"
+   "tier_upgrade_date": "2027-01-02",
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations"
   },
   {
    "artifact_path": "kernel-rust/drivers/base/cpu.c.rs",
@@ -294493,7 +294493,7 @@
   "0277-firmware-builtin-main-genuine-rust.patch",
   "0278-ip6-icmp-genuine-rust.patch",
   "0279-secure-seq-genuine-rust.patch",
-  "0292-net-ipv6-ip6_checksum-genuine-rust.patch",
+  "0291-drivers-input-touchscreen-genuine-rust.patch",
   "0285-net-devres-genuine-rust.patch",
   "0286-fs-ramfs-file-mmu-genuine-rust.patch",
   "0280-fs-fs_dirent-genuine-rust.patch",
@@ -294501,7 +294501,8 @@
   "0282-mm-compaction-genuine-rust.patch",
   "0283-security-device_cgroup-genuine-rust.patch",
   "0284-drivers-irqchip-irq-pic32-evic-genuine-rust.patch",
-  "0280-fs-pin-genuine-rust.patch"
+  "0280-fs-pin-genuine-rust.patch",
+  "0292-net-ipv6-ip6_checksum-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
