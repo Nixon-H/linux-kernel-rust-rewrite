@@ -292386,14 +292386,17 @@
   },
   {
    "artifact_path": "kernel-rust/net/ipv6/xfrm6_state.c.rs",
-   "integrated_path": null,
-   "kind": "bulk-transcription",
+   "integrated_path": "net/ipv6/xfrm6_state_rust.rs",
+   "kind": "c_source",
    "reference_obj": "net/ipv6/xfrm6_state.o",
    "reference_obj_sha256": "2799904773b4761a701fc0cd8ba071ccd91c27296fc3ec1eb88f2b3977ac122e",
-   "sha256": "0a4a9cd3e051b0b1d6ff6e104368dff97199f1c3d68001a6332e70e6cf2fa6d0",
+   "sha256": "8adb01b3b5e5b97154332dc3bc62c3b0c3ca9d7b87d046dc1325ddd4c907d41b",
    "source_path": "net/ipv6/xfrm6_state.c",
-   "verification": "verify_artifact positional deep gate PASS",
-   "wave": "c-net-0"
+   "verification": "source-level Rust port; extended CONFIG_XFRM oracle parity; warning-free kbuild compile; matching symbols, section sizes, data bytes, and relocations; zero panic/unwrap relocations",
+   "wave": "c-net-0",
+   "paradigm": "source-level-rust",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02"
   },
   {
    "artifact_path": "kernel-rust/net/ipv6/xfrm6_tunnel.c.rs",
@@ -295783,6 +295786,7 @@
   "0458-drivers-tty-vt-ucs-genuine-rust.patch",
   "0459-net-ipv6-exthdrs-core-genuine-rust.patch",
   "0460-net-core-hotdata-genuine-rust.patch",
+  "0461-net-ipv6-xfrm6-state-genuine-rust.patch",
   "0462-net-ipv4-xfrm4-state-genuine-rust.patch"
  ],
  "patch_touched_missing": [
