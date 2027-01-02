@@ -10575,6 +10575,14 @@ Replaced the object transcription with a source-level implementation (`kernel-ru
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/net/6lowpan/nhc_fragment.c.rs`, patch `0443-net-6lowpan-nhc-fragment-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined parity; modinfo/initcall/addressable metadata parity; zero panic/unwrap relocations. Evidence: `evidence/net-6lowpan-nhc-fragment-genuine-20270102/`.
 
+## 2027-01-02 — drivers/clk/bcm/clk-hr2.c converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation (`kernel-rust/drivers/clk/bcm/clk-hr2.c.rs`, patch `0445-drivers-clk-bcm-clk-hr2-genuine-rust.patch`). Warning-free compile; config-inactive empty symbol parity; zero panic/unwrap relocations. Evidence: `evidence/drivers-clk-bcm-clk-hr2-genuine-20270102/`.
+
+## 2027-01-02 — drivers/clk/bcm/clk-bcm63xx.c converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation (`kernel-rust/drivers/clk/bcm/clk-bcm63xx.c.rs`, patch `0446-drivers-clk-bcm-clk-bcm63xx-genuine-rust.patch`). Warning-free compile; config-inactive empty symbol parity; zero panic/unwrap relocations. Evidence: `evidence/drivers-clk-bcm-clk-bcm63xx-genuine-20270102/`.
+
 ## 2027-01-02 — sound/ac97/codec.c converted to genuine Rust
 
 Replaced the object transcription with a source-level Rust translation (`kernel-rust/sound/ac97/codec.c.rs`, patch `0447-sound-ac97-codec-genuine-rust.patch`). Warning-free compile; empty oracle symbol parity; zero panic/unwrap relocations. Evidence: `evidence/sound-ac97-codec-genuine-20270102/`.
