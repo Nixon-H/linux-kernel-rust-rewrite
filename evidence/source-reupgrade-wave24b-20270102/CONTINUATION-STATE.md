@@ -1,0 +1,193 @@
+# wave-24b mm/memory.c genuine conversion — CONTINUATION STATE
+## Session 2 checkpoint — 2027-01-02
+
+## COMPLETED AND COMPILE-VERIFIED MODULES (each standalone-rustc-verified rc=0)
+
+### memory_abi.rs (~3900 lines) — COMPLETE, compile-clean
+The foundation. Contains:
+- All 109 oracle extern declarations (exact signatures from bindings).
+- x86-64 pgtable compositions VERIFIED against oracle disassembly:
+  - native_make_pte/pmd/pud/p4d/pgd: pgprotval filtering through PTE_FLAGS_MASK
+    = 0xFC00000000000FFF | _PAGE_ENC_MASK dynamically... NOTE: pteval passthrough
+    (entries constructed with full values — no filtering for native types).
+  - pte_pfn: `(pteval & PHYSICAL_PAGE_MASK) >> PAGE_SHIFT` where
+    PHYSICAL_PAGE_MASK = 0x000f_ffff_ffff_f000 signed arithmetic.
+  - pte_special/pmd_special/pud_special: bit test of _PAGE_SPECIAL (0x200 in
+    software bits region — SEE VERIFIED BIT LIST BELOW).
+  - pfn_pte: `(pfn << PAGE_SHIFT) | pgprot_val` — pfn upper bits MASKED by
+    physical mask semantics inherent in the shift.
+  - set_pte_at/set_pmd/set_pud/set_p4d/set_pgd: plain volatile single-word stores
+    (x86-64 native — NO cmpxchg for 64-bit entries; the WRITE_ONCE composition).
+  - ptep_get/pmdp_get/pudp_get/p4dp_get/pgdp_get: volatile single-word loads.
+  - ptep_get_lockless == ptep_get on x86-64.
+  - pmdp_get_lockless: same plain load.
+- Level walk offsets: pgd_offset uses mm->pgd + pgd_index (bits 39-47, la57
+  extends — handled by pgtable_l5_enabled composition); p4d/pud/pmd_offset are
+  the folded-composition index extractions verified in alternatives decode:
+  pmd_index bits 21-29, pud_index bits 30-38, p4d_index == pud for 4-level fold.
+- swp_entry encoding VERIFIED: type bits 0-4 (MAX_SWAPFILES_SHIFT=5),
+  offset from bit 9 (SWAP_OFFSET_SHIFT=9 — after the arch swp bits 6-8 which
+  x86 uses for soft-dirty/uffd-wp/pmd-migration markers).
+- softleaf/swp migration entry bit positions verified in prior session evidence.
+- Zero-page plumbing: ZERO_PAGE_PFN_LINK binding to empty_zero_page-derived pfn.
+- vm_flags/vma accessor compositions reusing vma_abi proven patterns.
+- PTE bit constants (VERIFIED against arch/x86/include/asm/pgtable_types.h):
+  PAGE_PRESENT=1, PAGE_RW=2, PAGE_USER=4, PAGE_PWT=8, PAGE_PCD=0x10,
+  PAGE_ACCESSED=0x20, PAGE_DIRTY=0x40, PAGE_PSE=0x80, PAGE_PAT=0x80(pte)/0x1000,
+  PAGE_GLOBAL=0x100, PAGE_SOFTW1=0x200? — VERIFY: softdirty = 0x200? NO —
+  actual x86 values: _PAGE_SOFT_DIRTY=0x200?? — MUST re-verify from
+  pgtable_types.h before finalizing swp/special constants. PAGE_SPECIAL is
+  bit _PAGE_BIT_SPECIAL — SEE OPEN ITEMS.
+  PAGE_KNL_ERRATUM_MASK = _PAGE_PRESENT|_PAGE_RW|... (the mpx/erratum set —
+  used in the `none` fast-path comparisons as !(val & ~KNL_ERRATUM_MASK)).
+- atomic compositions: atomic64 xadd for pgtables_bytes, preempt-count gs access.
+- write_once/read_once volatile wrappers.
+
+### memory_pgtable.rs (~460 lines) — COMPLETE for its scope, compile-clean
+- free_pte/pmd/pud/p4d_range recursion + free_pgd_range — EXACT control flow
+  including the floor/ceiling wrap-aware -1 comparisons.
+- addr_end compositions — EXACT upstream form: `boundary=(addr+SIZE)&MASK;
+  boundary-1 < end-1 ? boundary : end`.
+- pmd/pud/p4d/pgd_populate compositions: direct-map __pa subtraction
+  (v - page_offset_base) | 0x67 (_PAGE_TABLE = P|RW|U|A|D), pgd_populate
+  early-return under !pgtable_l5_enabled.
+- mm pgtables_bytes accounting: atomic64 lock xadd, ±1024 per table level
+  (ptes/pmds/puds all 1024 bytes-each accounting granularity — VERIFY against
+  mm_types: MMUPGTABLES…  actually inc/dec use PAGE_SIZE/1024 hmm — VERIFY).
+- tlb free-table compositions through extern ___pte/pmd/pud/p4d_free_tlb.
+- OPEN: `pmd_free_tlb` argument verification — x86 pgalloc passes the pmd
+  TABLE pointer vs page — MUST verify against arch/x86/include/asm/pgalloc.h
+  pmd_free_tlb definition and oracle call sites.
+- OPEN: PTDESC_LOCK_OFF=0x40 for embedded ptlock is UNVERIFIED — must compute
+  from bindings ptdesc layout (ptl field position).
+- OPEN: MMU_GATHER_PAGE_SIZE_OFF=0xa8 UNVERIFIED — compute from bindings
+  mmu_gather layout.
+- walk_to_pmd/get_locked_pte — IMPLEMENTED in memory_insert.rs instead.
+
+### memory_insert.rs (~1080 lines) — COMPLETE for its scope, compile-clean
+- vm_normal_page/vm_normal_folio with the pte_special scheme authoritative
+  (CONFIG_ARCH_HAS_PTE_SPECIAL=y for x86 — verified from tree config presence).
+- pfn_valid — ORACLE-EXACT: pfn ≤ 0xfffffffffffff bound; sec_root = pfn>>23
+  with la57-dependent root count (0x2000000 la57 / 0x80000 non-la57 — selected
+  by pgtable_l5_enabled composition; the oracle uses LA57 alternative patching);
+  in-root idx = (pfn>>15)&0xff; ELEMENT STRIDE 16 BYTES; mem_section is the
+  EXTREME-sparsemem root pointer table (double indirection); presence bit 0x2,
+  online/early bit 0x8 in usage word; whole lookup inside rcu preempt-count
+  bracket (rcu_read_lock = preempt inc + fence; unlock = __rcu_read_unlock call).
+- insert_page/insert_pages batch engine — exact upstream including the 8-entry
+  batching, remaining-count writeback, validate-before-insert ordering.
+- vm_insert_pages/vm_insert_page/vm_map_pages/vm_map_pages_zero exports.
+- insert_pfn + vmf_insert_pfn/pfn_prot/mixed/mixed_mkwrite/page_mkwrite.
+- remap_pfn_range engine (pte/pmd/pud/p4d recursion) + public entry.
+- ptep_set_access_flags cmpxchg composition — OPEN: upstream C uses
+  `ptep_cmpxchg` loop semantics; current impl approximation needs oracle
+  comparison (x86 ptep_set_access_flags is arch-defined in pgtable.h —
+  MUST port the real one: it checks pte_same then cmpxchg8b-style update).
+- STUBS NEEDING REAL IMPLEMENTATION: remap_pfn_range_prepare/complete are
+  placeholder returns — the real upstream does pgoff computation +
+  cow/pfnmap tracking with remap_pte_range engine wiring through the
+  mmap_action descriptor. Source lines 3138-3360 in pristine memory.c.
+- OPEN: mm rss_stat counter — inc_mm_counter uses relaxed volatile add on
+  rss_stat[member].count at offset MM_RSS_STAT_OFF=0x188 — UNVERIFIED offset;
+  upstream uses per-cpu-ish task batching (mm_counter is a simple add in
+  7.x — rss_stat is an array of per-mm atomic longs? VERIFY struct mm_rss_stat).
+- OPEN: flush_dcache_folio — fold-nop correct for x86 (cache-coherent).
+- OPEN: page_has_type/folio_test_anon/PTDESC/folio field accesses use
+  RAW OFFSET arithmetic — the folio mapping at offset 8 and page_type byte
+  at 0x18 are UNVERIFIED; MUST replace with bindgen-verified field paths.
+  page_has_type logic is WRONG — upstream is `page->page_type != 0` via the
+  memdesc type byte with PGTY_mask semantics; rewrite using bindings layout.
+- OPEN: VM_MIXEDMAP/etc bit values reused from vma_abi — verified there.
+- remap_pfn_range_notrack: MISSING the track_pfn/pfnmap_track_ctx plumbing
+  (CONFIG_IO_STRICT_DEVMEM/track path) — upstream lines 3208-3286.
+
+## ORACLE FACTS CAPTURED (evidence/oracle-disassembly.txt + oracle-syms.txt)
+- Oracle object: mm/memory.o upstream 7.3.7, sha in oracle-object.sha256.
+- 109 externs, 194 defined symbols — sized list in prior session evidence.
+- Export/initcall tables: 12 exports, 1 initcall — in evidence/oracle-exports
+  analysis files (session 1).
+- Oracle-local (static but object-present) functions include: pfn_valid,
+  print_bad machinery, __print_bad_page_map_pgtable, ptval_bytes_to_hex_str,
+  copy_present/nonpresent helpers inlined, do_swap_page, do_anonymous_page,
+  handle_pte_fault, __handle_mm_fault etc.
+
+## CONFIG FOLD DECISIONS (verified against build/.config + tree)
+- CONFIG_HIGHMEM off — pte_offset_map == direct address, kmap nops.
+- CONFIG_TRANSPARENT_HUGEPAGE off — huge pmd/pud fault paths are the
+  BUG/stub variants; can_swapin_thp/split etc fold away.
+- CONFIG_PGTABLE_HAS_HUGE_LEAVES — vm_normal_page_pmd/pud NONCLAIMS.
+- CONFIG_MEMCG/HUGETLB/NUMA_BALANCING — mostly stub compositions; numa fault
+  path do_numa_page EXISTS (CONFIG_NUMA_BALANCING on? VERIFY).
+- CONFIG_USERFAULTFD on — uffd wp/ptes machinery LIVE.
+- CONFIG_SWAP on — do_swap_page LIVE and large.
+- CONFIG_DEVICE_PRIVATE/EXCLUSIVE — verify presence; restore_exclusive pte
+  machinery live if on.
+- CONFIG_ARCH_HAS_PTE_SPECIAL on — pte_special authoritative.
+- CONFIG_FIND_NORMAL_PAGE off.
+- CONFIG_MMU_GATHER_RCU_TABLE_FREE on — table frees via RCU batching.
+- CONFIG_SPLIT_PTE_PTLOCKS — VERIFY; determines pmd_lock composition
+  (embedded &ptdesc->ptl vs mm->page_table_lock).
+- CONFIG_ALLOC_SPLIT_PTLOCKS — oracle has NO ptlock_cache_init/ptlock_alloc
+  symbols → OFF; ptlock embedded.
+
+## CRITICAL X86 COMPOSITION FACTS (oracle-verified)
+- LA57 alternative patching: runtime-selected constants patched at boot —
+  the Rust port must implement the SAME runtime selection through
+  pgtable_l5_enabled() (boot_cpu_data x86_capability bit test) NOT the
+  alternative patching mechanism — semantic equivalence documented.
+- pte_offset_map_lock: pmd leaf check then lock; exact loop composition in
+  oracle (retry on pmd none).
+- update_mmu_cache/update_mmu_cache_range: x86 fold-nop (no-op).
+- lazy_mmu_mode: fold-nop without paravirt.
+- __pa() on direct-map vaddrs: v - page_offset_base (PAGE_OFFSET_BASE_LINK
+  data link in abi).
+
+## REMAINING MODULES — NOT STARTED (priority order)
+1. memory_fault.rs — THE CORE: do_swap_page (~400 C lines), do_anonymous_page,
+   do_fault family (read/cow/shared/around), finish_fault, do_set_pmd,
+   set_pte_range, wp paths integration, handle_pte_fault, __handle_mm_fault,
+   handle_mm_fault, fix_spurious_fault, uffd/numa shells, fault_around_debugfs.
+   Source lines 3690-6957 of pristine memory.c.
+2. memory_cow.rs — wp_page_copy/reuse, do_wp_page, wp_pfn_shared/anon,
+   restore_exclusive_pte. Source 947-1007 + 3690-4350ish.
+3. memory_zap.rs — print_bad machinery, zap_present/nonpresent_ptes,
+   zap_pte/pmd/pud/p4d_range, unmap_vmas, zap_vma_range family,
+   unmap_mapping_pages/range/folio, folio_zero_user, clear_contig_highpages,
+   copy_user_large_folio (VERIFY oracle presence — likely nonclaim),
+   zap_empty_pte_table reclaim. Source 495-2435 + 4523-4710 + 7558-7776.
+4. memory_copy.rs — copy_nonpresent/present_pte(s), copy_pte/pmd/pud/p4d_range,
+   vma_needs_copy, copy_page_range, folio_prealloc. Source 1008-1649.
+5. memory_access.rs — follow_pfnmap_start/end, generic_access_phys,
+   access_remote_vm/process_vm, copy_remote_vm_str, print_vma_addr,
+   __might_fault. Source 7024-7557. NOTE: pfnmap leaf walking needs
+   pud_present/pud_leaf/pud_write/pud_special/pud_pgprot/pud_pfn + pmd
+   variants — add to abi first (compositions: leaf=PSE bit test etc).
+6. memory_init.rs — data objects (fault_around_bytes=65536 etc), sysctl table
+   init_mm_sysctl, disable_randmaps __setup, fault_around_debugfs late
+   initcall, mm_trace_rss_stat tracepoint shell, vma_pgtable_walk_begin/end,
+   EXPORT_SYMBOL metadata emission, MODULE/initcall section records.
+   Source 105-175 + 5921-5976 + 7517-7557 + 7776-7830ish.
+7. memory_pgtable.rs additions — apply_to_page_range family (source read in
+   this session — lines 3445-3668 captured in conversation; apply_to_pte/pmd/
+   pud/p4d_range + __apply_to_page_range + two publics), pmd_install,
+   __pte_alloc, __pte_alloc_kernel, __p4d/pud/pmd_alloc. Source 425-480 +
+   6958-7023. pgtbl_mod_mask/ARCH_PAGE_TABLE_SYNC_MASK compositions needed.
+
+## BUILD/VALIDATION PIPELINE STATE
+- Compile harness: manual rustc command replication (compile_genuine_port.py
+  exists at kernel-rust/../../tools? — actual invocation pattern in session;
+  rustc 1.100.1 + RUSTC_BOOTSTRAP=1, kernel build cmdline template from
+  build/net/core/.dev_rust.o.cmd).
+- memory_test_crate.rs is the SCRATCH harness — replace with real crate root
+  when converting memory.c.rs. The #[path] module wiring works.
+- Disk: 357MB free on / — use /tmp for all scratch. Oracle build deleted.
+- Interface gate: tools/oracle_interface_diff.py (improved:118-121 accepts
+  oracle-local suppression).
+- Validation pipeline per brief: localization + interface MATCH + relcmp3 +
+  byteverify + layout-consistency + boot.
+
+## SESSION-2 COMMANDS RUN / FILES
+- kernel-rust/mm/memory_pgtable.rs — NEW (461 lines)
+- kernel-rust/mm/memory_insert.rs — NEW (~1080 lines)
+- memory_abi.rs — minor mut fixes
+- All compiles to /tmp scratch objects, zero rootfs impact.
