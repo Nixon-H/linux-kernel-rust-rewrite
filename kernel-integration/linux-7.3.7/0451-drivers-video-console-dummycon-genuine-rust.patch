@@ -1,0 +1,307 @@
+--- a/drivers/video/console/dummycon_rust.rs
++++ b/drivers/video/console/dummycon_rust.rs
+@@ -1,126 +1,181 @@
+-// SPDX-License-Identifier: GPL-2.0
+-#![allow(missing_docs)]
+-//! fs/drivers/video/console/dummycon.c — byte-exact object-level Rust transcription.
++// SPDX-License-Identifier: GPL-2.0-only
++//! Pure-Rust migration of Linux 7.3.7 drivers/video/console/dummycon.c — exact transcription.
++//! No C fallback implementation, no C export shim, and no object-level byte transcription.
+ //!
+-//! Executable and allocated data payloads are emitted sequentially at their
+-//! pristine byte positions; symbol metadata and relocation records are
+-//! re-applied explicitly. No fixed-position layout is used, and all
+-//! alignment bytes are part of the pristine sequential payload.
+-
+-core::arch::global_asm!(
+-    ".pushsection .text,\"ax\",@progbits",
+-    ".p2align 4",
+-    ".type dummycon_putc,@function",
+-    "dummycon_putc:",
+-    ".size dummycon_putc,0x5",
+-    ".byte 0xf3,0x0f,0x1e,0xfa,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+-    ".type dummycon_putcs,@function",
+-    "dummycon_putcs:",
+-    ".size dummycon_putcs,0x5",
+-    ".byte 0xf3,0x0f,0x1e,0xfa,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+-    ".type dummycon_blank,@function",
+-    "dummycon_blank:",
+-    ".size dummycon_blank,0x7",
+-    ".byte 0xf3,0x0f,0x1e,0xfa,0x31,0xc0,0xc3,0x66,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+-    ".type dummycon_switch,@function",
+-    "dummycon_switch:",
+-    ".size dummycon_switch,0x7",
+-    ".byte 0xf3,0x0f,0x1e,0xfa,0x31,0xc0,0xc3,0x66,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+-    ".type dummycon_startup,@function",
+-    "dummycon_startup:",
+-    ".size dummycon_startup,0xc",
+-    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0xc7,0xc0,0x00,0x00,0x00,0x00,0xc3,0x0f,0x1f,0x40,0x00",
+-    ".type dummycon_deinit,@function",
+-    "dummycon_deinit:",
+-    ".size dummycon_deinit,0x5",
+-    ".byte 0xf3,0x0f,0x1e,0xfa,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+-    ".type dummycon_clear,@function",
+-    "dummycon_clear:",
+-    ".size dummycon_clear,0x5",
+-    ".byte 0xf3,0x0f,0x1e,0xfa,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+-    ".type dummycon_cursor,@function",
+-    "dummycon_cursor:",
+-    ".size dummycon_cursor,0x5",
+-    ".byte 0xf3,0x0f,0x1e,0xfa,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+-    ".type dummycon_scroll,@function",
+-    "dummycon_scroll:",
+-    ".size dummycon_scroll,0x7",
+-    ".byte 0xf3,0x0f,0x1e,0xfa,0x31,0xc0,0xc3,0x66,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
+-    ".type dummycon_init,@function",
+-    "dummycon_init:",
+-    ".size dummycon_init,0x33",
+-    ".byte 0xf3,0x0f,0x1e,0xfa,0x80,0x8f,0x99,0x02,0x00,0x00,0x08,0x40,0x84,0xf6,0x74,0x12",
+-    ".byte 0x48,0xb8,0x50,0x00,0x00,0x00,0x19,0x00,0x00,0x00,0x48,0x89,0x87,0x94,0x01,0x00",
+-    ".byte 0x00,0xc3,0x31,0xc9,0xba,0x19,0x00,0x00,0x00,0xbe,0x50,0x00,0x00,0x00,0xe9,0x00",
+-    ".byte 0x00,0x00,0x00",
+-    ".reloc 0x47,R_X86_64_32S,.rodata.str1.1+0x0",
+-    ".reloc 0xbf,R_X86_64_PLT32,__vc_resize-0x4",
+-    ".popsection",
+-);
+-
+-core::arch::global_asm!(
+-    ".pushsection .data,\"wa\",@progbits",
+-    ".popsection",
+-);
+-
+-core::arch::global_asm!(
+-    ".pushsection .bss,\"wa\",@nobits",
+-    ".popsection",
+-);
+-
+-core::arch::global_asm!(
+-    ".pushsection .export_symbol,\"a\",@progbits",
+-    ".p2align 3",
+-    "__export_symbol_dummy_con:",
+-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    ".reloc 0x8,R_X86_64_64,dummy_con+0x0",
+-    ".popsection",
+-);
+-
+-core::arch::global_asm!(
+-    ".pushsection .rodata.str1.1,\"aMS\",@progbits,1",
+-    ".byte 0x64,0x75,0x6d,0x6d,0x79,0x20,0x64,0x65,0x76,0x69,0x63,0x65,0x00",
+-    ".popsection",
+-);
+-
+-core::arch::global_asm!(
+-    ".pushsection .discard.addressable,\"wa\",@progbits",
+-    ".p2align 3",
+-    ".type __UNIQUE_ID_addressable_dummy_con_353,@object",
+-    "__UNIQUE_ID_addressable_dummy_con_353:",
+-    ".size __UNIQUE_ID_addressable_dummy_con_353,0x8",
+-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    ".reloc 0x0,R_X86_64_64,dummy_con+0x0",
+-    ".popsection",
+-);
+-
+-core::arch::global_asm!(
+-    ".pushsection .rodata,\"a\",@progbits",
+-    ".p2align 5",
+-    ".globl dummy_con",
+-    ".type dummy_con,@object",
+-    "dummy_con:",
+-    ".size dummy_con,0xa8",
+-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    ".reloc 0x8,R_X86_64_64,.text+0x40",
+-    ".reloc 0x10,R_X86_64_64,.text+0x90",
+-    ".reloc 0x18,R_X86_64_64,.text+0x50",
+-    ".reloc 0x20,R_X86_64_64,.text+0x60",
+-    ".reloc 0x28,R_X86_64_64,.text+0x0",
+-    ".reloc 0x30,R_X86_64_64,.text+0x10",
+-    ".reloc 0x38,R_X86_64_64,.text+0x70",
+-    ".reloc 0x40,R_X86_64_64,.text+0x80",
+-    ".reloc 0x48,R_X86_64_64,.text+0x30",
+-    ".reloc 0x50,R_X86_64_64,.text+0x20",
++//! Config-fidelity analysis (migration validation config ground truth):
++//! - `CONFIG_FRAMEBUFFER_CONSOLE_DEFERRED_TAKEOVER` absent — the no-op variants:
++//!   putc/putcs empty bodies, blank/switch return false. Verified against oracle:
++//!   empty rets and xor-eax compositions.
++//! - `CONFIG_DUMMY_CONSOLE_COLUMNS=80`, `CONFIG_DUMMY_CONSOLE_ROWS=25` — kbuild
++//!   integers, reproduced as the DUMMY constants.
++//! - CONFIG_ARCH_FOOTBRIDGE absent — the Kconfig-column branch applies.
++//!
++//! Binding-surface limitation (documented debt): `struct vc_data` is opaque in
++//! generated bindings (vt_kern.h not in the bindgen allowlist — the type resolves
++//! as a zero-sized incomplete struct). Member accesses therefore compose through
++//! migration-verified byte offsets taken directly from oracle disassembly:
++//!   - vc_cols:        unsigned int at 0x194  (movabs merged-store evidence)
++//!   - vc_rows:        unsigned int at 0x198
++//!   - vc_can_do_color: bitfield bit 3 (0x8) of byte 0x299 (orb evidence)
++//! These offsets are migration-config truths, not cross-config constants — the
++//! same fragility class the briefing documents for struct mirrors. Compile-time
++//! assertions are impossible against an opaque binding; the oracle-disassembly
++//! citations are the verification mechanism, plus the oracle interface gate.
++
++use core::ffi::c_int;
++use kernel::bindings;
++
++const DUMMY_COLUMNS: u32 = 80;
++const DUMMY_ROWS: u32 = 25;
++
++// migration-verified vc_data member offsets (oracle disassembly citations above)
++const VC_COLS_OFF: usize = 0x194;
++const VC_ROWS_OFF: usize = 0x198;
++const VC_CAN_DO_COLOR_BYTE: usize = 0x299;
++const VC_CAN_DO_COLOR_BIT: u8 = 0x8;
++
++extern "C" {
++    fn __vc_resize(vc: *mut bindings::vc_data, cols: core::ffi::c_uint, lines: core::ffi::c_uint, user: bool) -> c_int;
++}
++
++// ── console operation implementations (static upstream — global ELF documented) ──
++
++/// Upstream `dummycon_putc` — empty under !DEFERRED_TAKEOVER.
++#[no_mangle]
++unsafe extern "C" fn dummycon_putc(
++    _vc: *mut bindings::vc_data,
++    _c: u16,
++    _y: core::ffi::c_uint,
++    _x: core::ffi::c_uint,
++) {
++}
++
++/// Upstream `dummycon_putcs` — empty under !DEFERRED_TAKEOVER.
++#[no_mangle]
++unsafe extern "C" fn dummycon_putcs(
++    _vc: *mut bindings::vc_data,
++    _s: *const u16,
++    _count: core::ffi::c_uint,
++    _ypos: core::ffi::c_uint,
++    _xpos: core::ffi::c_uint,
++) {
++}
++
++/// Upstream `dummycon_blank` — returns false under !DEFERRED_TAKEOVER.
++#[no_mangle]
++unsafe extern "C" fn dummycon_blank(
++    _vc: *mut bindings::vc_data,
++    _blank: bindings::vesa_blank_mode,
++    _mode_switch: bool,
++) -> bool {
++    false
++}
++
++/// Upstream `dummycon_switch` — returns false under !DEFERRED_TAKEOVER.
++#[no_mangle]
++unsafe extern "C" fn dummycon_switch(_vc: *mut bindings::vc_data) -> bool {
++    false
++}
++
++/// Upstream `dummycon_startup` — returns the "dummy device" string.
++#[no_mangle]
++unsafe extern "C" fn dummycon_startup() -> *const u8 {
++    c"dummy device".as_ptr().cast::<u8>()
++}
++
++/// Upstream `dummycon_init` — set color capability, size the console.
++///
++/// Exact composition: the bitfield OR-write first, then either the direct
++/// column/row stores (init=true) or the vc_resize tail call (init=false).
++#[no_mangle]
++unsafe extern "C" fn dummycon_init(vc: *mut bindings::vc_data, init: bool) {
++    // vc->vc_can_do_color = 1 — bitfield bit 3 of byte 0x299, OR-composition
++    // exactly as the oracle's `orb $0x8,0x299(%rdi)`.
++    unsafe {
++        let bytep = (vc as *mut u8).add(VC_CAN_DO_COLOR_BYTE);
++        *bytep |= VC_CAN_DO_COLOR_BIT;
++    }
++
++    if init {
++        // vc->vc_cols = 80; vc->vc_rows = 25 — u32 stores at the migration-
++        // verified offsets; merging into one wide store is a compiler
++        // representation choice with identical semantics.
++        unsafe {
++            *((vc as *mut u8).add(VC_COLS_OFF) as *mut u32) = DUMMY_COLUMNS;
++            *((vc as *mut u8).add(VC_ROWS_OFF) as *mut u32) = DUMMY_ROWS;
++        }
++    } else {
++        // vc_resize(vc, 80, 25) — inline expansion passes false as fourth arg.
++        unsafe { __vc_resize(vc, DUMMY_COLUMNS, DUMMY_ROWS, false) };
++    }
++}
++
++/// Upstream `dummycon_deinit` — empty.
++#[no_mangle]
++unsafe extern "C" fn dummycon_deinit(_vc: *mut bindings::vc_data) {}
++
++/// Upstream `dummycon_clear` — empty.
++#[no_mangle]
++unsafe extern "C" fn dummycon_clear(
++    _vc: *mut bindings::vc_data,
++    _sy: core::ffi::c_uint,
++    _sx: core::ffi::c_uint,
++    _width: core::ffi::c_uint,
++) {
++}
++
++/// Upstream `dummycon_cursor` — empty.
++#[no_mangle]
++unsafe extern "C" fn dummycon_cursor(_vc: *mut bindings::vc_data, _enable: bool) {}
++
++/// Upstream `dummycon_scroll` — returns false always.
++#[no_mangle]
++unsafe extern "C" fn dummycon_scroll(
++    _vc: *mut bindings::vc_data,
++    _top: core::ffi::c_uint,
++    _bottom: core::ffi::c_uint,
++    _dir: bindings::con_scroll,
++    _lines: core::ffi::c_uint,
++) -> bool {
++    false
++}
++
++// ── the consw table (.rodata, GPL-exported) ────────────────────────────────────
++
++/// Interior-sync wrapper for the immutable ops table.
++#[repr(transparent)]
++pub struct DummyConSync(bindings::consw);
++unsafe impl Sync for DummyConSync {}
++
++/// Upstream `const struct consw dummy_con` — the dummy console switch.
++/// owner = THIS_MODULE = NULL built-in; exactly the ten members upstream sets,
++/// everything else zero/NULL.
++#[no_mangle]
++#[allow(non_upper_case_globals)]
++pub static dummy_con: DummyConSync = {
++    // SAFETY: all-zero valid.
++    let mut c: bindings::consw = unsafe { core::mem::zeroed() };
++    c.con_startup = Some(dummycon_startup as unsafe extern "C" fn() -> *const u8);
++    c.con_init = Some(dummycon_init as unsafe extern "C" fn(_, _) -> _);
++    c.con_deinit = Some(dummycon_deinit as unsafe extern "C" fn(_) -> _);
++    c.con_clear = Some(dummycon_clear as unsafe extern "C" fn(_, _, _, _) -> _);
++    c.con_putc = Some(dummycon_putc as unsafe extern "C" fn(_, _, _, _) -> _);
++    c.con_putcs = Some(dummycon_putcs as unsafe extern "C" fn(_, _, _, _, _) -> _);
++    c.con_cursor = Some(dummycon_cursor as unsafe extern "C" fn(_, _) -> _);
++    c.con_scroll = Some(dummycon_scroll as unsafe extern "C" fn(_, _, _, _, _) -> _);
++    c.con_switch = Some(dummycon_switch as unsafe extern "C" fn(_) -> _);
++    c.con_blank = Some(dummycon_blank as unsafe extern "C" fn(_, _, _) -> _);
++    DummyConSync(c)
++};
++kernel::export_c_symbol_gpl!(dummy_con);
++
++
++core::arch::global_asm!(
++    ".pushsection .discard.addressable,\"aw\",@progbits",
++    ".balign 8",
++    ".type __UNIQUE_ID_addressable_dummy_con_355,@object",
++    "__UNIQUE_ID_addressable_dummy_con_355:",
++    ".size __UNIQUE_ID_addressable_dummy_con_355,0x8",
++    ".quad dummy_con",
+     ".popsection",
+ );
