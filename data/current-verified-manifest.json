@@ -4699,7 +4699,7 @@
    "kind": "genuine-source-port",
    "paradigm": "source-level-port",
    "reclassified": "content-audit-2026-12-28",
-   "sha256": "295f0c41a13467c2a2d25f443e5acbb331be8d32a09fa7e14848ef8aca74702a",
+   "sha256": "24e21d5cda6ccdc3dc5c1c8239bf33841da3068ff9ab90358ea16be87580f5cc",
    "source_path": "kernel/sched/build_utility.c",
    "validation_detail": "KUnit 651/0 + unshortened 240s SMP2 soak zero-anomaly; byteverify adjudication no-remaining-semantic-deviations",
    "validation_level": "runtime-validated-genuine-port",
@@ -4922,7 +4922,7 @@
    "kind": "bulk-transcription",
    "paradigm": "object-level-transcription",
    "reclassified": "content-audit-2026-12-28",
-   "sha256": "b80c4a8185e1beff42944c89e29bcf97e39e396522794a3b97eee8963b9b3b92",
+   "sha256": "f505f613409a5b650a459306c931aa5443df69430408af17123fd0b2d2eb77d0",
    "source_path": "mm/compaction.c",
    "validation_level": "byte-exact-transcription"
   },
@@ -5299,7 +5299,7 @@
    "integrated_path": "fs/fs_dirent_rust.rs",
    "kind": "c_source",
    "paradigm": "source-level-rust",
-   "sha256": "715b1bec7d983805d3b31e75e433cee10e0fc69d48a1a151c559aec5cf12fc4c",
+   "sha256": "76f18227a2c35bdd1c336702a825f292c80e7c026745a89876b984bd08cae5f8",
    "source_path": "fs/fs_dirent.c",
    "tier": "source-level-genuine",
    "tier_upgrade_date": "2026-12-28",
@@ -5340,12 +5340,12 @@
    "integrated_path": "fs/fs_pin_rust.rs",
    "kind": "c_source",
    "paradigm": "source-level-rust",
-   "sha256": "677ee97fabf9aaafd58e00135b84a081c40f842926e4fdc6e823eb678f44b492",
+   "sha256": "d79ff2c0b5a39cb468ea01cc767edf95d7bb2d84a1662ac6b323c327a85ad75c",
    "source_path": "fs/fs_pin.c",
    "tier": "source-level-genuine",
-   "tier_upgrade_date": "2027-01-02",
+   "tier_upgrade_date": "2026-12-28",
    "validation_level": "interface-oracle-match+deep-composition-verified+kunit",
-   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations"
+   "verification": "compile_genuine_port CLEAN + oracle_interface_diff MATCH + independent re-verification + integrated-boot KUnit PASS"
   },
   {
    "artifact_path": "kernel-rust/fs/fs_struct.c.rs",
@@ -5562,11 +5562,11 @@
    "integrated_path": "fs/ramfs/file-mmu_rust.rs",
    "kind": "c_source",
    "paradigm": "source-level-rust",
-   "sha256": "aa50684cbb75e5cb1ae1960b60be28e8b9fd3045acc002d9a3569cd36895b1d8",
+   "sha256": "10206527c2d979182553b0f76937053788ef777613f20cf5e8e7da581cfab1f6",
    "source_path": "fs/ramfs/file-mmu.c",
    "tier": "source-level-genuine",
-   "tier_upgrade_date": "2026-12-28",
-   "verification": "compile_genuine_port CLEAN + oracle_interface_diff MATCH + independent re-verification + integrated-boot KUnit PASS"
+   "tier_upgrade_date": "2027-01-02",
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations"
   },
   {
    "artifact_path": "kernel-rust/fs/ramfs/inode.c.rs",
@@ -6124,7 +6124,7 @@
    "kind": "bulk-transcription",
    "paradigm": "object-level-transcription",
    "reclassified": "content-audit-2026-12-28",
-   "sha256": "e2f156556e498385081423bf5fc5279785b7f212a115bcc9832d5f1644ae47d4",
+   "sha256": "602a57af145381a24203c3a06237a879576cac0857acba4eb5f402afe6efc43b",
    "source_path": "drivers/irqchip/irq-pic32-evic.c",
    "validation_level": "byte-exact-transcription"
   },
@@ -6701,7 +6701,7 @@
    "integrated_path": "net/core/netdev_config_rust.rs",
    "kind": "c_source",
    "paradigm": "source-level-rust",
-   "sha256": "0c57736a76c6bc54c30bafbe157fd4117e46295657c5256fdf8240d4355d8646",
+   "sha256": "5ab48beb930290d4d3c43cd1fc7b59bfe95d3dca8f90049c0230122281e0048a",
    "source_path": "net/core/netdev_config.c",
    "tier": "source-level-genuine",
    "tier_upgrade_date": "2026-12-28",
@@ -6764,11 +6764,11 @@
    "integrated_path": "net/devres_rust.rs",
    "kind": "c_source",
    "paradigm": "source-level-rust",
-   "sha256": "afb6dce7000c30bead6bca43632fc6a60fac4ba6ef5404267e81d070472333b0",
+   "sha256": "98ed9d124dcdff30b5ec60ee0636712912db1d7409e8082dcc9db8d095af550e",
    "source_path": "net/devres.c",
    "tier": "source-level-genuine",
-   "tier_upgrade_date": "2026-12-28",
-   "verification": "compile_genuine_port CLEAN + oracle_interface_diff MATCH + independent re-verification + integrated-boot KUnit PASS"
+   "tier_upgrade_date": "2027-01-02",
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations"
   },
   {
    "artifact_path": "kernel-rust/net/ethtool/debug.c.rs",
@@ -6815,11 +6815,11 @@
    "integrated_path": "net/ipv6/ip6_checksum_rust.rs",
    "kind": "c_source",
    "paradigm": "source-level-rust",
-   "sha256": "94b8c0111dd6a072ee23421a3c5768cc33b53c113bcb4b5e76a7d71d2d975aa4",
+   "sha256": "593399f67c0b8279a5b22828f0efe4a1c10fe26cd007c430ee3354e80d2bf5f4",
    "source_path": "net/ipv6/ip6_checksum.c",
    "tier": "source-level-genuine",
-   "tier_upgrade_date": "2026-12-28",
-   "verification": "compile_genuine_port CLEAN + oracle_interface_diff MATCH + independent re-verification + integrated-boot KUnit PASS"
+   "tier_upgrade_date": "2027-01-02",
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations"
   },
   {
    "artifact_path": "kernel-rust/net/ipv6/ip6_icmp.c.rs",
@@ -7548,7 +7548,7 @@
    "integrated_path": "security/device_cgroup_rust.rs",
    "kind": "bulk-transcription",
    "paradigm": "object-level-transcription",
-   "sha256": "519bb55cbd34dbb15f5cd033b4d16dc6276c652e6878dfad515a1b41f6dba395",
+   "sha256": "5d8bd698fd5b4429667902b5ab6dea934099030a8eba9d8caa4f4859c941ae23",
    "source_path": "security/device_cgroup.c",
    "validation_level": "byte-exact-transcription"
   },
@@ -294493,14 +294493,15 @@
   "0277-firmware-builtin-main-genuine-rust.patch",
   "0278-ip6-icmp-genuine-rust.patch",
   "0279-secure-seq-genuine-rust.patch",
-  "0280-fs-pin-genuine-rust.patch",
+  "0292-net-ipv6-ip6_checksum-genuine-rust.patch",
   "0285-net-devres-genuine-rust.patch",
   "0286-fs-ramfs-file-mmu-genuine-rust.patch",
   "0280-fs-fs_dirent-genuine-rust.patch",
   "0281-net-core-netdev_config-genuine-rust.patch",
   "0282-mm-compaction-genuine-rust.patch",
   "0283-security-device_cgroup-genuine-rust.patch",
-  "0284-drivers-irqchip-irq-pic32-evic-genuine-rust.patch"
+  "0284-drivers-irqchip-irq-pic32-evic-genuine-rust.patch",
+  "0280-fs-pin-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",

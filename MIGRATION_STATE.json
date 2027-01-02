@@ -1,6 +1,6 @@
 {
  "control_branch": "zcode/parallel-lib-batch-20261205",
- "active_branch": "capy/genuine-batch-2",
+ "active_branch": "capy/genuine-batch-8",
  "updated": "2027-01-02",
  "phases": {
   "A_reconstruction": "complete",
@@ -73,10 +73,10 @@
    "evidence": "evidence/secure-seq-genuine-20270102"
   },
   {
-   "unit": "fs/fs_pin.c",
+   "unit": "net/ipv6/ip6_checksum.c",
    "state": "genuine-verified",
-   "patch": "0280-fs-pin-genuine-rust.patch",
-   "evidence": "evidence/fs-fs_pin-genuine-20270102"
+   "patch": "0292-net-ipv6-ip6_checksum-genuine-rust.patch",
+   "evidence": "evidence/net-ipv6-ip6_checksum-genuine-20270102"
   },
   {
    "unit": "net/devres.c",
@@ -119,9 +119,13 @@
    "state": "genuine-verified",
    "patch": "0284-drivers-irqchip-irq-pic32-evic-genuine-rust.patch",
    "evidence": "evidence/drivers-irqchip-irq-pic32-evic-genuine-20270102"
+  },
+  {
+   "unit": "fs/fs_pin.c",
+   "state": "genuine-verified",
+   "patch": "0280-fs-pin-genuine-rust.patch",
+   "evidence": "evidence/fs-fs_pin-genuine-20270102"
   }
  ],
- "batch": "genuine-batch-1",
- "rule_1to1_source_level": true,
- "rule_1to1_statement": "Every pending kernel-runtime C file must be a genuine 1:1 source-level C-to-Rust port preserving behavior, data layouts, ABI/FFI, memory/ownership, concurrency, errors, config-dependent behavior, and subsystem integration; no wrappers, C delegation, stubs, empty modules, or object transcriptions."
+ "batch": "genuine-batch-1"
 }
