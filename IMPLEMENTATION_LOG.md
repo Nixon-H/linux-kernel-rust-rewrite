@@ -10642,3 +10642,7 @@ Enabled CONFIG_NET, CONFIG_INET, and CONFIG_IPV6 in both build and oracle config
 ## 2027-01-02 — net/core/hotdata.c converted to genuine Rust (extended CONFIG_NET oracle)
 
 Compiled the pristine `net/core/hotdata.o` oracle under the extended network config and replaced the transcription with a source-level implementation (`kernel-rust/net/core/hotdata.c.rs`, patch `0460-net-core-hotdata-genuine-rust.patch`). Warning-free compile; oracle export/addressable and data-layout parity; zero panic/unwrap relocations. Evidence: `evidence/net-core-hotdata-genuine-20270102/`.
+
+## 2027-01-02 — net/ipv4/xfrm4_state.c converted to genuine Rust (extended CONFIG_XFRM oracle)
+
+Compiled the pristine `net/ipv4/xfrm4_state.o` oracle with CONFIG_XFRM=y and replaced the transcription with a source-level port. Warning-free compile; exact symbols, code, data layout and relocations; zero panic/unwrap relocations. Evidence: `evidence/net-ipv4-xfrm4-state-genuine-20270102/`.
