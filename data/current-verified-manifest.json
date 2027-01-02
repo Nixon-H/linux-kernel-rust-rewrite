@@ -104724,14 +104724,17 @@
   },
   {
    "artifact_path": "kernel-rust/drivers/media/platform/dreamchip/rppx1/rppx1_bd.c.rs",
-   "integrated_path": null,
+   "integrated_path": "drivers/media/platform/dreamchip/rppx1/rppx1_bd_rust.rs",
    "kind": "bulk-transcription",
    "reference_obj": "drivers/media/platform/dreamchip/rppx1/rppx1_bd.o",
    "reference_obj_sha256": "23c2edaefcf347d7d2be3f3ce81938b8588f97b438159a047c257734bbf07a06",
-   "sha256": "0f9e7eb8699344fd6bfa32088f4ac400dfc420cebe60b0c6fafa1151d8b35e1b",
+   "sha256": "973553a1718618bd43783325b0ee4da8bec8771f5bfc42e5e6f65ee3b56144d6",
    "source_path": "drivers/media/platform/dreamchip/rppx1/rppx1_bd.c",
-   "verification": "verify_artifact positional deep gate PASS",
-   "wave": "c-drivers-media-3"
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations",
+   "wave": "c-drivers-media-3",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02",
+   "paradigm": "source-level-rust"
   },
   {
    "artifact_path": "kernel-rust/drivers/media/platform/dreamchip/rppx1/rppx1_bdrgb.c.rs",
@@ -294613,7 +294616,8 @@
   "0318-drivers-media-usb-pwc-pwc-dec1-genuine-rust.patch",
   "0319-kernel-trace-trace_selftest_dynamic-genuine-rust.patch",
   "0321-drivers-media-platform-dreamchip-rppx1-rppx1_db-genuine-rust.patch",
-  "0325-drivers-media-platform-dreamchip-rppx1-rppx1_ltmmeas-genuine-rust.patch"
+  "0325-drivers-media-platform-dreamchip-rppx1-rppx1_ltmmeas-genuine-rust.patch",
+  "0327-drivers-media-platform-dreamchip-rppx1-rppx1_bd-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
