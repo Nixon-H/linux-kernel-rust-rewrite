@@ -28,8 +28,9 @@ pub static mut randomize_va_space: c_int = 2;
 #[no_mangle]
 pub static mut highest_memmap_pfn: c_ulong = 0;
 
+/* fault_around_pages — upstream object is pages not bytes: 65536 >> 12 = 16. */
 #[link_section = ".data..read_mostly"]
-pub static mut fault_around_bytes: c_ulong = 65536;
+pub static mut fault_around_pages: c_ulong = 16;
 
 /* mm_trace_rss_stat — tracepoint shell; the trace_rss_stat extern is the
  * generated tracepoint entry. */

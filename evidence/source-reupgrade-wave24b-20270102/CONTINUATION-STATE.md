@@ -159,6 +159,91 @@ The foundation. Contains:
 - __pa() on direct-map vaddrs: v - page_offset_base (PAGE_OFFSET_BASE_LINK
   data link in abi).
 
+## SESSION-3 PROGRESS — 6 OF 9 MODULES NOW COMPILE-VERIFIED TOGETHER
+memory_copy.rs (~820 lines) and memory_access.rs (~430 lines) added and
+compile-verified as one crate with abi/pgtable/insert/init.  Contents:
+- copy: copy_nonpresent_pte full softleaf duplication (swap dup, migration
+  read-conversion, device-private/exclusive, markers), copy_present_ptes
+  with folio batching + prealloc protocol, copy_pte/pmd/pud/p4d_range,
+  vma_needs_copy, copy_page_range with mmu-notifier protection bracket +
+  write_protect_seq seqcount pairing.
+- access: follow_pfnmap_start/end exact leaf-walk lock/retry protocol at
+  pud/pmd/pte levels, generic_access_phys with the ioremap retry loop,
+  __access_remote_vm/access_remote_vm/access_process_vm GUP delegation.
+CRITICAL ORACLE VERIFICATIONS LANDED THIS SESSION:
+- pgtables_bytes increments are PAGE_SIZE (4096) NOT 1024 — lock addq
+  $0x1000 verified in __pmd_alloc disassembly. FIXED.
+- mm->page_table_lock at mm+0x8c; pgtables_bytes at mm+0x80 (oracle-verified).
+- pmd_alloc_one composition fully decoded: GFP_PGTABLE_USER=0x440dc0,
+  GFP_PGTABLE_KERNEL=0x40dc0, alloc_pages_node_noprof(0,gfp,0) — NUMA off
+  (node 0), __pagetable_ctor oracle-local at 0x9a0 (ptlock init at
+  ptdesc+0x30, NR_PAGETABLE=0x26 mod_node_page_state), kernel tables get
+  lock orb $4 on pt_flags byte (MEM_DESC kernel bit).
+- vmemmap translation: sizeof(struct page)=64 — page_to_virt:
+  (page-vmemmap_base) sar6 shl12 + page_offset_base. virt_to_page inverse.
+- pte_offset_map_lock and pte_offset_map_rw_nolock are EXTERNS (defined
+  outside memory.o — pgtable-generic), not compositions. Copy uses
+  pte_offset_map_rw_nolock extern.
+- set_ptes x86: contiguous pfn advance per slot.
+- wrprotect_ptes: lock andq $-3 per entry.
+- percpu_counter layout: lock@0(4B) count@8 list@16 counters@32 (s32 per-cpu!),
+  sizeof=40. this_cpu access = %gs:(offset) segment-override indirection.
+  inc/add path: preempt-off this_cpu add with batch fold under raw lock.
+- ptdesc.ptl accessed via bindgen union path __bindgen_anon_3.ptl — the
+  raw-offset hacks eliminated; oracle ctor confirms lock at ptdesc+0x30.
+- fault_around static is fault_around_pages=16 (pages!) not bytes — FIXED.
+- rss_stat is [percpu_counter; 4] — accessed via bindgen field path.
+- softleaf type enum (leafops.h): NONE0 SWAP1 MIG_READ2 MIG_READ_EXCL3
+  MIG_WRITE4 DEV_PRIV_READ5 DEV_PRIV_WRITE6 DEV_EXCL7 HWPOISON8 MARKER9.
+- pte write protect seqcount: write_protect_seq in mm inner struct,
+  bindgen path verified.
+
+## REMAINING — THE FINAL 3 MODULES (ordered by implementation complexity)
+1. memory_zap.rs — NEEDS mmu_gather field access (OPAQUE in bindgen —
+   struct has bitfields; layout: mm@0 batch@8 start@16 end@24 bitfields@32
+   (fullmm bit0), batch_count@36, active@40, local batch after that,
+   page_size near end — VERIFY offsets against oracle zap disassembly).
+   Functions: zap_present/nonpresent_ptes, zap_install_uffd_wp_if_needed,
+   zap_pte/pmd/pud/p4d_range walkers, unmap_vmas, zap_vma_range family,
+   unmap_mapping_pages/range, folio_zero_user, print_bad machinery.
+   Key compositions needed: get_and_clear_full_ptes (x86 full-word cmpxchg
+   clear), ptep_get_and_clear_full, tlb_remove_tlb_entry/ies inline
+   (mmu_gather page vec append), folio_remove_rmap externs, folio_mark_dirty/
+   accessed externs, ksm_might_unmap_zero_page, arch_check_zapped_pte extern.
+   Source captured in session: zap_present_folio_ptes/zap_present_ptes/
+   zap_nonpresent_ptes full text in session-3 conversation.
+2. memory_cow.rs — wp_page_copy/reuse, do_wp_page, restore_exclusive_pte
+   (try_restore_exclusive_pte_mem currently forwards to unresolved extern
+   try_restore_exclusive_pte_memsym — IMPLEMENT HERE). Source 947-1007 +
+   3690-4350.
+3. memory_fault.rs — the core. finish_fault/set_pte_range/do_set_pmd full
+   source captured session-3. do_anonymous_page full source captured.
+   Needs: vmf_anon_prepare extern chain, alloc_anon_folio, uffd externs
+   (userfaultfd_missing/handle_userfault), check_stable_address_space,
+   folio_test_pmd_mappable, pte_range_none, set_ptes composition (in copy),
+   shmem_mapping, folio_next_index. do_swap_page (~400 lines) is the
+   biggest single function — thp_swapin logic folds mostly off.
+
+## MEMORY-ORDERING REVIEW (brief requirement — preliminary findings)
+Publish/subscribe protocol verified in object and port:
+1. pmd_install/level-allocators: smp_wmb BEFORE populate — implemented as
+   atomic::fence(Ordering::Release) — correct pairing with lockless walkers
+   using data-dependent loads (x86 hardware ordering makes this sufficient;
+   alpha would need rmb — N/A on x86). CORRECT in port.
+2. write_protect_seq seqcount: begin = sequence+1 then fence, end = fence
+   then sequence+1 — write-side serialization correct in port.
+3. ptep_set_access_flags: cmpxchg loop is the correct atomic protocol;
+   the port's current approximation MUST be upgraded to the arch-exact
+   version (x86 ptep_set_access_flags does pte_same test then cmpxchg) —
+   OPEN ITEM, correctness-critical for accessed-bit semantics.
+4. percpu_counter batch fold: preempt-off this_cpu + lock fold — correct.
+5. folio_mark_uptodate release fence before uptodate bit — correct in port.
+6. TLB gather ordering: table frees are RCU-deferred (extern chain) — the
+   port must NOT free tables synchronously; verified it doesn't.
+OPEN RISK: pte_offset_map_lock extern is safe; the lockless pmd read in
+follow_pfnmap (pmdp_get_lockless) depends on data-dependent ordering —
+correct on x86.
+
 ## MEMORY_INIT.RS — NOW WRITTEN (compile-verified, object-verified)
 - .export_symbol emission VERIFIED byte-exact size: scratch object section
   is 0x150 == oracle 0x150. 21 records emitted.
