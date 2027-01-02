@@ -1,0 +1,15 @@
+
+Relocation section '.rela.text' at offset 0x370 contains 6 entries:
+    Offset             Info             Type               Symbol's Value  Symbol's Name + Addend
+0000000000000007  000000040000000b R_X86_64_32S           0000000000000000 serial_ctrl_driver + 0
+000000000000000c  0000000500000004 R_X86_64_PLT32         0000000000000000 serial_base_driver_unregister - 4
+0000000000000017  000000040000000b R_X86_64_32S           0000000000000000 serial_ctrl_driver + 0
+000000000000001c  0000000700000004 R_X86_64_PLT32         0000000000000000 serial_base_driver_register - 4
+000000000000002c  0000000a00000004 R_X86_64_PLT32         0000000000000000 serial_core_register_port - 4
+0000000000000035  0000000c00000004 R_X86_64_PLT32         0000000000000000 serial_core_unregister_port - 4
+
+Relocation section '.rela.data' at offset 0x400 contains 3 entries:
+    Offset             Info             Type               Symbol's Value  Symbol's Name + Addend
+0000000000000000  0000000200000001 R_X86_64_64            0000000000000000 .rodata.str1.1 + 0
+0000000000000038  0000000800000001 R_X86_64_64            0000000000000020 serial_ctrl_probe + 0
+0000000000000048  0000000800000001 R_X86_64_64            0000000000000020 serial_ctrl_probe + 0

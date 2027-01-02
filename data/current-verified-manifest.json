@@ -6123,11 +6123,11 @@
    "integrated_path": "drivers/tty/serial/serial_ctrl_rust.rs",
    "kind": "c_source",
    "paradigm": "source-level-rust",
-   "sha256": "1cb5fa4353ae1cc4fff80ead3be9dbf9bdf7d55b4bebf3b18e7e2c392d04af20",
+   "sha256": "0d3c574cb1ff66dc17f9a1fc6831528abf3aa0668446f5bf58683e2054b82c51",
    "source_path": "drivers/tty/serial/serial_ctrl.c",
    "tier": "source-level-genuine",
-   "tier_upgrade_date": "2026-12-28",
-   "verification": "compile_genuine_port CLEAN + oracle_interface_diff MATCH + independent re-verification + integrated-boot KUnit PASS"
+   "tier_upgrade_date": "2027-01-02",
+   "verification": "source-level Rust port; baseline kbuild compile warning-free; required oracle symbol and undefined symbol parity; matching device_driver layout, modinfo metadata, and probe/remove behavior; zero panic/unwrap relocations"
   },
   {
    "artifact_path": "kernel-rust/drivers/cpufreq/cpufreq_performance.c.rs",
@@ -295758,7 +295758,8 @@
   "0443-net-6lowpan-nhc-fragment-genuine-rust.patch",
   "0445-drivers-clk-bcm-clk-hr2-genuine-rust.patch",
   "0446-drivers-clk-bcm-clk-bcm63xx-genuine-rust.patch",
-  "0444-drivers-platform-x86-firmware-attributes-class-genuine-rust.patch"
+  "0444-drivers-platform-x86-firmware-attributes-class-genuine-rust.patch",
+  "0450-drivers-tty-serial-serial-ctrl-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",

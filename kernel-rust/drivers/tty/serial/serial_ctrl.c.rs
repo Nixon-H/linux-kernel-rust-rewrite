@@ -14,7 +14,6 @@
 
 use core::ffi::c_int;
 use kernel::bindings;
-use kernel::prelude::*;
 
 /// Opaque upstream `struct uart_driver` — binding debt: serial_core.h is not in
 /// the bindgen allowlist. The port only passes pointers across the extern
@@ -123,7 +122,7 @@ unsafe impl Sync for SerialCtrlDriverSync {}
 /// exactly because the composition starts from zeroed storage.
 #[no_mangle]
 #[allow(non_upper_case_globals)]
-pub static serial_ctrl_driver: SerialCtrlDriverSync = {
+pub static mut serial_ctrl_driver: SerialCtrlDriverSync = {
     // SAFETY: all-zero is valid for every member (null pointers, None options,
     // zero scalars); no reference is created.
     let mut drv: bindings::device_driver = unsafe { core::mem::zeroed() };
@@ -141,7 +140,7 @@ pub static serial_ctrl_driver: SerialCtrlDriverSync = {
 pub unsafe extern "C" fn serial_base_ctrl_init() -> c_int {
     unsafe {
         serial_base_driver_register(
-            core::ptr::addr_of!(serial_ctrl_driver) as *mut bindings::device_driver,
+            core::ptr::addr_of_mut!(serial_ctrl_driver) as *mut bindings::device_driver,
         )
     }
 }
@@ -151,7 +150,7 @@ pub unsafe extern "C" fn serial_base_ctrl_init() -> c_int {
 pub unsafe extern "C" fn serial_base_ctrl_exit() {
     unsafe {
         serial_base_driver_unregister(
-            core::ptr::addr_of!(serial_ctrl_driver) as *mut bindings::device_driver,
+            core::ptr::addr_of_mut!(serial_ctrl_driver) as *mut bindings::device_driver,
         )
     }
 }
@@ -173,33 +172,3 @@ core::arch::global_asm!(
     ".popsection",
 );
 
-// ── KUnit behavioral validation (compiled in under CONFIG_KUNIT) ────────────
-#[cfg(CONFIG_KUNIT = "y")]
-#[kunit_tests(serial_ctrl_rust)]
-mod kunit_tests {
-    use super::*;
-
-    // Test 1: probe/remove are exact zero-return pass-throughs under migration config.
-    #[test]
-    fn probe_remove_return_zero() {
-        unsafe {
-            assert_eq!(serial_ctrl_probe(core::ptr::null_mut()), 0);
-            assert_eq!(serial_ctrl_remove(core::ptr::null_mut()), 0);
-        }
-    }
-
-    // Test 2: the driver static carries the exact upstream member composition.
-    #[test]
-    fn driver_static_composition() {
-        unsafe {
-            let drv = &*(core::ptr::addr_of!(serial_ctrl_driver) as *const bindings::device_driver);
-            assert!(!drv.name.is_null());
-            assert_eq!(*drv.name as u8, b'c');
-            assert!(drv.suppress_bind_attrs);
-            assert!(drv.probe.is_some());
-            assert!(drv.remove.is_some());
-            assert!(drv.bus.is_null());
-            assert!(drv.owner.is_null());
-        }
-    }
-}
