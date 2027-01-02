@@ -1,214 +1,254 @@
 // SPDX-License-Identifier: GPL-2.0
-#![allow(missing_docs)]
-//! fs/drivers/base/transport_class.c — byte-exact object-level Rust transcription.
+
+//! Genuine source-level Rust port of Linux 7.3.7 `drivers/base/transport_class.c`.
 //!
-//! Executable and allocated data payloads are emitted sequentially at their
-//! pristine byte positions; symbol metadata and relocation records are
-//! re-applied explicitly. No fixed-position layout is used, and all
-//! alignment bytes are part of the pristine sequential payload.
+//! The migration configuration has `CONFIG_SYSFS` unset, so the sysfs group
+//! creation/removal helpers are the upstream no-op stubs.
 
-core::arch::global_asm!(
-    ".pushsection .text,\"ax\",@progbits",
-    ".p2align 4",
-    ".type anon_transport_dummy_function,@function",
-    "anon_transport_dummy_function:",
-    ".size anon_transport_dummy_function,0x7",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x31,0xc0,0xc3,0x66,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
-    ".type transport_setup_classdev,@function",
-    "transport_setup_classdev:",
-    ".size transport_setup_classdev,0x16",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x8b,0x47,0x38,0x48,0x8b,0x40,0x60,0x48,0x85,0xc0,0x74",
-    ".byte 0x02,0xff,0xd0,0x31,0xc0,0xc3,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
-    ".type transport_configure,@function",
-    "transport_configure:",
-    ".size transport_configure,0x16",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x8b,0x47,0x38,0x48,0x8b,0x40,0x68,0x48,0x85,0xc0,0x74",
-    ".byte 0x02,0xff,0xd0,0x31,0xc0,0xc3,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
-    ".globl transport_class_register",
-    ".type transport_class_register,@function",
-    "transport_class_register:",
-    ".size transport_class_register,0x9",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0xe9,0x00,0x00,0x00,0x00,0x0f,0x1f,0x80,0x00,0x00,0x00,0x00",
-    ".globl transport_class_unregister",
-    ".type transport_class_unregister,@function",
-    "transport_class_unregister:",
-    ".size transport_class_unregister,0x9",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0xe9,0x00,0x00,0x00,0x00,0x0f,0x1f,0x80,0x00,0x00,0x00,0x00",
-    ".globl anon_transport_class_register",
-    ".type anon_transport_class_register,@function",
-    "anon_transport_class_register:",
-    ".size anon_transport_class_register,0x32",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x53,0x48,0x89,0xfb,0x48,0x83,0x8f,0xd0,0x00,0x00,0x00,0x01",
-    ".byte 0x48,0x89,0xbf,0xb0,0x00,0x00,0x00,0x48,0x8d,0x7f,0x78,0xe8,0x00,0x00,0x00,0x00",
-    ".byte 0x48,0xc7,0x43,0x60,0x00,0x00,0x00,0x00,0x48,0xc7,0x43,0x70,0x00,0x00,0x00,0x00",
-    ".byte 0x5b,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x0f,0x1f,0x00",
-    ".globl anon_transport_class_unregister",
-    ".type anon_transport_class_unregister,@function",
-    "anon_transport_class_unregister:",
-    ".size anon_transport_class_unregister,0x14",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x83,0xc7,0x78,0xe8,0x00,0x00,0x00,0x00,0x85,0xc0,0x74",
-    ".byte 0x02,0x0f,0x0b,0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x90",
-    ".globl transport_setup_device",
-    ".type transport_setup_device,@function",
-    "transport_setup_device:",
-    ".size transport_setup_device,0x10",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0xc7,0xc6,0x00,0x00,0x00,0x00,0xe9,0x00,0x00,0x00,0x00",
-    ".globl transport_add_device",
-    ".type transport_add_device,@function",
-    "transport_add_device:",
-    ".size transport_add_device,0x17",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0xc7,0xc2,0x00,0x00,0x00,0x00,0x48,0xc7,0xc6,0x00,0x00",
-    ".byte 0x00,0x00,0xe9,0x00,0x00,0x00,0x00,0x66,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
-    ".type transport_remove_classdev,@function",
-    "transport_remove_classdev:",
-    ".size transport_remove_classdev,0x31",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x55,0x53,0x48,0x8b,0x6f,0x38,0x48,0x89,0xd3,0x48,0x8b,0x45",
-    ".byte 0x70,0x48,0x85,0xc0,0x75,0x0a,0x48,0x89,0xdf,0xe8,0x00,0x00,0x00,0x00,0xeb,0x0c",
-    ".byte 0xff,0xd0,0x48,0x81,0x7d,0x70,0x00,0x00,0x00,0x00,0x75,0xea,0x31,0xc0,0x5b,0x5d",
-    ".byte 0xc3,0x66,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00,0x0f,0x1f,0x40,0x00",
-    ".type transport_add_class_device,@function",
-    "transport_add_class_device:",
-    ".size transport_add_class_device,0x4c",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x56,0x55,0x48,0x89,0xfd,0x53,0x48,0x83,0xec,0x10,0x4c",
-    ".byte 0x8b,0x77,0x38,0x48,0x89,0xd7,0x48,0x89,0x74,0x24,0x08,0x48,0x89,0x14,0x24,0xe8",
-    ".byte 0x00,0x00,0x00,0x00,0x48,0x8b,0x14,0x24,0x48,0x8b,0x74,0x24,0x08,0x85,0xc0,0x89",
-    ".byte 0xc3,0x74,0x0e,0x49,0x8b,0x46,0x70,0x48,0x85,0xc0,0x74,0x05,0x48,0x89,0xef,0xff",
-    ".byte 0xd0,0x48,0x83,0xc4,0x10,0x89,0xd8,0x5b,0x5d,0x41,0x5e,0xc3,0x0f,0x1f,0x40,0x00",
-    ".globl transport_configure_device",
-    ".type transport_configure_device,@function",
-    "transport_configure_device:",
-    ".size transport_configure_device,0x10",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0xc7,0xc6,0x00,0x00,0x00,0x00,0xe9,0x00,0x00,0x00,0x00",
-    ".globl transport_remove_device",
-    ".type transport_remove_device,@function",
-    "transport_remove_device:",
-    ".size transport_remove_device,0x10",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0xc7,0xc6,0x00,0x00,0x00,0x00,0xe9,0x00,0x00,0x00,0x00",
-    ".globl transport_destroy_device",
-    ".type transport_destroy_device,@function",
-    "transport_destroy_device:",
-    ".size transport_destroy_device,0x10",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0xc7,0xc6,0x00,0x00,0x00,0x00,0xe9,0x00,0x00,0x00,0x00",
-    ".type transport_destroy_classdev,@function",
-    "transport_destroy_classdev:",
-    ".size transport_destroy_classdev,0x1e",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x89,0xf8,0x48,0x89,0xd7,0x48,0x8b,0x40,0x38,0x48,0x81",
-    ".byte 0x78,0x70,0x00,0x00,0x00,0x00,0x74,0x05,0xe9,0x00,0x00,0x00,0x00,0xc3",
-    ".reloc 0x8c,R_X86_64_PLT32,attribute_container_register-0x4",
-    ".reloc 0x94,R_X86_64_32S,.text+0x0",
-    ".reloc 0x9c,R_X86_64_32S,.text+0x0",
-    ".reloc 0xb9,R_X86_64_PLT32,attribute_container_unregister-0x4",
-    ".reloc 0xd7,R_X86_64_32S,.text+0x10",
-    ".reloc 0xe7,R_X86_64_32S,.text+0x100",
-    ".reloc 0xee,R_X86_64_32S,.text+0x140",
-    ".reloc 0x11a,R_X86_64_PLT32,attribute_container_class_device_del-0x4",
-    ".reloc 0x126,R_X86_64_32S,.text+0x0",
-    ".reloc 0x160,R_X86_64_PLT32,attribute_container_add_class_device-0x4",
-    ".reloc 0x197,R_X86_64_32S,.text+0x30",
-    ".reloc 0x1a7,R_X86_64_32S,.text+0x100",
-    ".reloc 0x1b7,R_X86_64_32S,.text+0x1c0",
-    ".reloc 0x1d2,R_X86_64_32S,.text+0x0",
-    ".reloc 0x55,R_X86_64_PLT32,class_register-0x4",
-    ".reloc 0x65,R_X86_64_PLT32,class_unregister-0x4",
-    ".reloc 0xdc,R_X86_64_PLT32,attribute_container_add_device-0x4",
-    ".reloc 0xf3,R_X86_64_PLT32,attribute_container_device_trigger_safe-0x4",
-    ".reloc 0x19c,R_X86_64_PLT32,attribute_container_device_trigger-0x4",
-    ".reloc 0x1ac,R_X86_64_PLT32,attribute_container_device_trigger-0x4",
-    ".reloc 0x1bc,R_X86_64_PLT32,attribute_container_remove_device-0x4",
-    ".reloc 0x1d9,R_X86_64_PLT32,put_device-0x4",
-    ".popsection",
-);
+use core::ffi::c_int;
+use core::ptr;
+use kernel::bindings;
+use kernel::prelude::*;
 
-core::arch::global_asm!(
-    ".pushsection .data,\"wa\",@progbits",
-    ".popsection",
-);
+const ATTRIBUTE_CONTAINER_NO_CLASSDEVS: usize = 0x01;
 
-core::arch::global_asm!(
-    ".pushsection .bss,\"wa\",@nobits",
-    ".popsection",
-);
+#[inline(always)]
+unsafe fn class_to_transport_class(class: *mut bindings::class) -> *mut bindings::transport_class {
+    class.cast::<bindings::transport_class>()
+}
 
-core::arch::global_asm!(
-    ".pushsection .export_symbol,\"a\",@progbits",
-    ".p2align 3",
-    "__export_symbol_transport_class_register:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_transport_class_unregister:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_anon_transport_class_register:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_anon_transport_class_unregister:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_transport_setup_device:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_transport_add_device:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_transport_configure_device:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_transport_remove_device:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_transport_destroy_device:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".reloc 0x8,R_X86_64_64,transport_class_register+0x0",
-    ".reloc 0x18,R_X86_64_64,transport_class_unregister+0x0",
-    ".reloc 0x28,R_X86_64_64,anon_transport_class_register+0x0",
-    ".reloc 0x38,R_X86_64_64,anon_transport_class_unregister+0x0",
-    ".reloc 0x48,R_X86_64_64,transport_setup_device+0x0",
-    ".reloc 0x58,R_X86_64_64,transport_add_device+0x0",
-    ".reloc 0x68,R_X86_64_64,transport_configure_device+0x0",
-    ".reloc 0x78,R_X86_64_64,transport_remove_device+0x0",
-    ".reloc 0x88,R_X86_64_64,transport_destroy_device+0x0",
-    ".popsection",
-);
+#[inline(always)]
+unsafe fn attribute_container_to_transport_container(
+    ac: *mut bindings::attribute_container,
+) -> *mut bindings::transport_container {
+    ac.cast::<bindings::transport_container>()
+}
 
-core::arch::global_asm!(
-    ".pushsection .discard.addressable,\"wa\",@progbits",
-    ".p2align 3",
-    ".type __UNIQUE_ID_addressable_transport_destroy_device_239,@object",
-    "__UNIQUE_ID_addressable_transport_destroy_device_239:",
-    ".size __UNIQUE_ID_addressable_transport_destroy_device_239,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_transport_remove_device_238,@object",
-    "__UNIQUE_ID_addressable_transport_remove_device_238:",
-    ".size __UNIQUE_ID_addressable_transport_remove_device_238,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_transport_configure_device_237,@object",
-    "__UNIQUE_ID_addressable_transport_configure_device_237:",
-    ".size __UNIQUE_ID_addressable_transport_configure_device_237,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_transport_add_device_236,@object",
-    "__UNIQUE_ID_addressable_transport_add_device_236:",
-    ".size __UNIQUE_ID_addressable_transport_add_device_236,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_transport_setup_device_235,@object",
-    "__UNIQUE_ID_addressable_transport_setup_device_235:",
-    ".size __UNIQUE_ID_addressable_transport_setup_device_235,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_anon_transport_class_unregister_234,@object",
-    "__UNIQUE_ID_addressable_anon_transport_class_unregister_234:",
-    ".size __UNIQUE_ID_addressable_anon_transport_class_unregister_234,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_anon_transport_class_register_233,@object",
-    "__UNIQUE_ID_addressable_anon_transport_class_register_233:",
-    ".size __UNIQUE_ID_addressable_anon_transport_class_register_233,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_transport_class_unregister_232,@object",
-    "__UNIQUE_ID_addressable_transport_class_unregister_232:",
-    ".size __UNIQUE_ID_addressable_transport_class_unregister_232,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_transport_class_register_231,@object",
-    "__UNIQUE_ID_addressable_transport_class_register_231:",
-    ".size __UNIQUE_ID_addressable_transport_class_register_231,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".reloc 0x0,R_X86_64_64,transport_destroy_device+0x0",
-    ".reloc 0x8,R_X86_64_64,transport_remove_device+0x0",
-    ".reloc 0x10,R_X86_64_64,transport_configure_device+0x0",
-    ".reloc 0x18,R_X86_64_64,transport_add_device+0x0",
-    ".reloc 0x20,R_X86_64_64,transport_setup_device+0x0",
-    ".reloc 0x28,R_X86_64_64,anon_transport_class_unregister+0x0",
-    ".reloc 0x30,R_X86_64_64,anon_transport_class_register+0x0",
-    ".reloc 0x38,R_X86_64_64,transport_class_unregister+0x0",
-    ".reloc 0x40,R_X86_64_64,transport_class_register+0x0",
-    ".popsection",
-);
+/// Upstream `int transport_class_register(struct transport_class *tclass)`.
+///
+/// # Safety
+///
+/// `tclass` must be a valid transport class.
+#[export]
+pub unsafe extern "C" fn transport_class_register(
+    tclass: *mut bindings::transport_class,
+) -> c_int {
+    // SAFETY: caller supplies a valid transport class.
+    unsafe { bindings::class_register(ptr::addr_of_mut!((*tclass).class)) }
+}
+
+/// Upstream `void transport_class_unregister(struct transport_class *tclass)`.
+///
+/// # Safety
+///
+/// `tclass` must be a registered transport class.
+#[export]
+pub unsafe extern "C" fn transport_class_unregister(tclass: *mut bindings::transport_class) {
+    // SAFETY: caller supplies a registered transport class.
+    unsafe { bindings::class_unregister(ptr::addr_of_mut!((*tclass).class)) }
+}
+
+unsafe extern "C" fn anon_transport_dummy_function(
+    _tc: *mut bindings::transport_container,
+    _dev: *mut bindings::device,
+    _cdev: *mut bindings::device,
+) -> c_int {
+    0
+}
+
+/// Upstream `void anon_transport_class_register(struct anon_transport_class *atc)`.
+///
+/// # Safety
+///
+/// `atc` must be a valid anonymous transport class.
+#[export]
+pub unsafe extern "C" fn anon_transport_class_register(atc: *mut bindings::anon_transport_class) {
+    // SAFETY: caller supplies a valid anon transport class.
+    unsafe {
+        (*atc).container.class = ptr::addr_of_mut!((*atc).tclass.class);
+        (*atc).container.flags |= ATTRIBUTE_CONTAINER_NO_CLASSDEVS;
+        bindings::attribute_container_register(ptr::addr_of_mut!((*atc).container));
+        (*atc).tclass.setup = Some(anon_transport_dummy_function);
+        (*atc).tclass.remove = Some(anon_transport_dummy_function);
+    }
+}
+
+/// Upstream `void anon_transport_class_unregister(struct anon_transport_class *atc)`.
+///
+/// # Safety
+///
+/// `atc` must be a registered anonymous transport class.
+#[export]
+pub unsafe extern "C" fn anon_transport_class_unregister(atc: *mut bindings::anon_transport_class) {
+    // SAFETY: caller supplies a registered anon transport class.
+    unsafe {
+        if bindings::attribute_container_unregister(ptr::addr_of_mut!((*atc).container)) != 0 {
+            core::arch::asm!("ud2", options(noreturn));
+        }
+    }
+}
+
+unsafe extern "C" fn transport_setup_classdev(
+    cont: *mut bindings::attribute_container,
+    dev: *mut bindings::device,
+    classdev: *mut bindings::device,
+) -> c_int {
+    // SAFETY: attribute_container callbacks receive valid containers.
+    unsafe {
+        let tclass = class_to_transport_class((*cont).class);
+        let tcont = attribute_container_to_transport_container(cont);
+        if let Some(setup) = (*tclass).setup {
+            setup(tcont, dev, classdev);
+        }
+    }
+    0
+}
+
+/// Upstream `void transport_setup_device(struct device *dev)`.
+///
+/// # Safety
+///
+/// `dev` must be a valid device.
+#[export]
+pub unsafe extern "C" fn transport_setup_device(dev: *mut bindings::device) {
+    // SAFETY: callback and device are valid.
+    unsafe { bindings::attribute_container_add_device(dev, Some(transport_setup_classdev)) }
+}
+
+unsafe extern "C" fn transport_add_class_device(
+    cont: *mut bindings::attribute_container,
+    dev: *mut bindings::device,
+    classdev: *mut bindings::device,
+) -> c_int {
+    // SAFETY: attribute_container callbacks receive valid containers.
+    unsafe {
+        let tclass = class_to_transport_class((*cont).class);
+        let tcont = attribute_container_to_transport_container(cont);
+        let error = bindings::attribute_container_add_class_device(classdev);
+        if error != 0 {
+            if let Some(remove) = (*tclass).remove {
+                remove(tcont, dev, classdev);
+            }
+        }
+        error
+    }
+}
+
+/// Upstream `int transport_add_device(struct device *dev)`.
+///
+/// # Safety
+///
+/// `dev` must be a valid device.
+#[export]
+pub unsafe extern "C" fn transport_add_device(dev: *mut bindings::device) -> c_int {
+    // SAFETY: callbacks and device are valid.
+    unsafe {
+        bindings::attribute_container_device_trigger_safe(
+            dev,
+            Some(transport_add_class_device),
+            Some(transport_remove_classdev),
+        )
+    }
+}
+
+unsafe extern "C" fn transport_configure(
+    cont: *mut bindings::attribute_container,
+    dev: *mut bindings::device,
+    cdev: *mut bindings::device,
+) -> c_int {
+    // SAFETY: attribute_container callbacks receive valid containers.
+    unsafe {
+        let tclass = class_to_transport_class((*cont).class);
+        let tcont = attribute_container_to_transport_container(cont);
+        if let Some(configure) = (*tclass).configure {
+            configure(tcont, dev, cdev);
+        }
+    }
+    0
+}
+
+/// Upstream `void transport_configure_device(struct device *dev)`.
+///
+/// # Safety
+///
+/// `dev` must be a valid device.
+#[export]
+pub unsafe extern "C" fn transport_configure_device(dev: *mut bindings::device) {
+    // SAFETY: callback and device are valid.
+    unsafe { bindings::attribute_container_device_trigger(dev, Some(transport_configure)) }
+}
+
+unsafe extern "C" fn transport_remove_classdev(
+    cont: *mut bindings::attribute_container,
+    dev: *mut bindings::device,
+    classdev: *mut bindings::device,
+) -> c_int {
+    // SAFETY: attribute_container callbacks receive valid containers.
+    unsafe {
+        let tcont = attribute_container_to_transport_container(cont);
+        let tclass = class_to_transport_class((*cont).class);
+        if let Some(remove) = (*tclass).remove {
+            remove(tcont, dev, classdev);
+        }
+        let dummy: unsafe extern "C" fn(
+            *mut bindings::transport_container,
+            *mut bindings::device,
+            *mut bindings::device,
+        ) -> c_int = anon_transport_dummy_function;
+        if (*tclass).remove.map(|f| f as usize) != Some(dummy as usize) {
+            bindings::attribute_container_class_device_del(classdev);
+        }
+    }
+    0
+}
+
+/// Upstream `void transport_remove_device(struct device *dev)`.
+///
+/// # Safety
+///
+/// `dev` must be a valid device.
+#[export]
+pub unsafe extern "C" fn transport_remove_device(dev: *mut bindings::device) {
+    // SAFETY: callback and device are valid.
+    unsafe { bindings::attribute_container_device_trigger(dev, Some(transport_remove_classdev)) }
+}
+
+unsafe extern "C" fn transport_destroy_classdev(
+    cont: *mut bindings::attribute_container,
+    _dev: *mut bindings::device,
+    classdev: *mut bindings::device,
+) {
+    // SAFETY: attribute_container callbacks receive valid containers.
+    unsafe {
+        let tclass = class_to_transport_class((*cont).class);
+        let dummy: unsafe extern "C" fn(
+            *mut bindings::transport_container,
+            *mut bindings::device,
+            *mut bindings::device,
+        ) -> c_int = anon_transport_dummy_function;
+        if (*tclass).remove.map(|f| f as usize) != Some(dummy as usize) {
+            bindings::put_device(classdev);
+        }
+    }
+}
+
+/// Upstream `void transport_destroy_device(struct device *dev)`.
+///
+/// # Safety
+///
+/// `dev` must be a valid device.
+#[export]
+pub unsafe extern "C" fn transport_destroy_device(dev: *mut bindings::device) {
+    // SAFETY: callback and device are valid.
+    unsafe { bindings::attribute_container_remove_device(dev, Some(transport_destroy_classdev)) }
+}
+
+kernel::export_c_symbol_gpl!(transport_class_register);
+kernel::export_c_symbol_gpl!(transport_class_unregister);
+kernel::export_c_symbol_gpl!(anon_transport_class_register);
+kernel::export_c_symbol_gpl!(anon_transport_class_unregister);
+kernel::export_c_symbol_gpl!(transport_setup_device);
+kernel::export_c_symbol_gpl!(transport_add_device);
+kernel::export_c_symbol_gpl!(transport_configure_device);
+kernel::export_c_symbol_gpl!(transport_remove_device);
+kernel::export_c_symbol_gpl!(transport_destroy_device);
