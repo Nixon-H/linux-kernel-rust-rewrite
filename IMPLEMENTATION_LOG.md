@@ -10554,3 +10554,7 @@ Replaced the object transcription with a source-level implementation (`kernel-ru
 ## 2027-01-02 — drivers/input/ff-core.c converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/drivers/input/ff-core.c.rs`, patch `0438-drivers-input-ff-core-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined parity; GPL export/addressable metadata parity; zero panic/unwrap relocations. Evidence: `evidence/drivers-input-ff-core-genuine-20270102/`.
+
+## 2027-01-02 — drivers/base/topology.c converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation (`kernel-rust/drivers/base/topology.c.rs`, patch `0439-drivers-base-topology-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined parity; per-CPU/device attribute/export/addressable/initcall metadata parity; zero panic/unwrap relocations. Evidence: `evidence/drivers-base-topology-genuine-20270102/`.
