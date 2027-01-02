@@ -10346,3 +10346,7 @@ Replaced the object transcription with a source-level implementation (`kernel-ru
 ## 2027-01-02 — drivers/input/mouse/touchkit_ps2.c converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/drivers/input/mouse/touchkit_ps2.c.rs`, patch `0386-drivers-input-mouse-touchkit_ps2-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined parity; zero panic/unwrap relocations. Evidence: `evidence/drivers-input-mouse-touchkit_ps2-genuine-20270102/`.
+
+## 2027-01-02 — sound/soc/intel/common/soc-acpi-intel-bxt-match.c converted to genuine Rust
+
+Replaced the object transcription with source-level table definitions (`kernel-rust/sound/soc/intel/common/soc-acpi-intel-bxt-match.c.rs`, patch `0387-sound-soc-intel-common-soc-acpi-intel-bxt-match-genuine-rust.patch`). Warning-free compile; oracle symbol size/undefined parity; zero panic/unwrap relocations. Evidence: `evidence/sound-soc-intel-common-soc-acpi-intel-bxt-match-genuine-20270102/`.

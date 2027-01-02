@@ -262824,14 +262824,17 @@
   },
   {
    "artifact_path": "kernel-rust/sound/soc/intel/common/soc-acpi-intel-bxt-match.c.rs",
-   "integrated_path": null,
+   "integrated_path": "sound/soc/intel/common/soc-acpi-intel-bxt-match_rust.rs",
    "kind": "bulk-transcription",
    "reference_obj": "sound/soc/intel/common/soc-acpi-intel-bxt-match.o",
    "reference_obj_sha256": "d706e89e237d751a73f7d51baae2f6c804061642b45d6439e0e20d9e2b9a5f91",
-   "sha256": "b01cb81c25cafb7fba1f8fefb73f30e76e5e6b370259efb147f5ba970c04364c",
+   "sha256": "f7fa7791d7c98da5dd14fbcdc9f8e76637510321befa69d4290c79d62bb3133a",
    "source_path": "sound/soc/intel/common/soc-acpi-intel-bxt-match.c",
-   "verification": "verify_artifact positional deep gate PASS",
-   "wave": "c-sound-6"
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations",
+   "wave": "c-sound-6",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02",
+   "paradigm": "source-level-rust"
   },
   {
    "artifact_path": "kernel-rust/sound/soc/intel/common/soc-acpi-intel-byt-match.c.rs",
@@ -294869,7 +294872,8 @@
   "0383-sound-soc-intel-common-soc-acpi-intel-jsl-match-genuine-rust.patch",
   "0384-drivers-video-nomodeset-genuine-rust.patch",
   "0385-drivers-memory-emif-asm-offsets-genuine-rust.patch",
-  "0386-drivers-input-mouse-touchkit_ps2-genuine-rust.patch"
+  "0386-drivers-input-mouse-touchkit_ps2-genuine-rust.patch",
+  "0387-sound-soc-intel-common-soc-acpi-intel-bxt-match-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
