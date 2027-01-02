@@ -250879,14 +250879,17 @@
   },
   {
    "artifact_path": "kernel-rust/sound/firewire/dice/dice-presonus.c.rs",
-   "integrated_path": null,
+   "integrated_path": "sound/firewire/dice/dice-presonus_rust.rs",
    "kind": "bulk-transcription",
    "reference_obj": "sound/firewire/dice/dice-presonus.o",
    "reference_obj_sha256": "2f46347fe985a3f7cc561ab5abd4ec66dcb7c430df5d5871cff178386c489140",
-   "sha256": "84e6807e659bbefb7d4832818a5a41e38932990c5bfb455965bc2d3c99a1da10",
+   "sha256": "0347fd934588786b37a3941b2c868983c298686e0375f033c13f95f624efbaaf",
    "source_path": "sound/firewire/dice/dice-presonus.c",
-   "verification": "verify_artifact positional deep gate PASS",
-   "wave": "c-sound-0"
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations",
+   "wave": "c-sound-0",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02",
+   "paradigm": "source-level-rust"
   },
   {
    "artifact_path": "kernel-rust/sound/firewire/dice/dice-proc.c.rs",
@@ -294705,7 +294708,8 @@
   "0341-drivers-media-dvb-frontends-cxd2880-integ-genuine-rust.patch",
   "0342-drivers-media-dvb-frontends-cxd2880-io-genuine-rust.patch",
   "0343-drivers-gpu-drm-i915-display-intel_display_conversion-genuine-rust.patch",
-  "0344-sound-firewire-dice-dice-weiss-genuine-rust.patch"
+  "0344-sound-firewire-dice-dice-weiss-genuine-rust.patch",
+  "0346-sound-firewire-dice-dice-presonus-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
