@@ -10214,3 +10214,7 @@ Replaced the object transcription with a source-level implementation (`kernel-ru
 ## 2027-01-02 — net/9p/trans_common.c converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/net/9p/trans_common.c.rs`, patch `0353-net-9p-trans_common-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined parity; zero panic/unwrap relocations. Evidence: `evidence/net-9p-trans_common-genuine-20270102/`.
+
+## 2027-01-02 — drivers/xen/biomerge.c converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation (`kernel-rust/drivers/xen/biomerge.c.rs`, patch `0354-drivers-xen-biomerge-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined parity; zero panic/unwrap relocations. Evidence: `evidence/drivers-xen-biomerge-genuine-20270102/`.

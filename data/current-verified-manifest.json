@@ -290441,14 +290441,17 @@
   },
   {
    "artifact_path": "kernel-rust/drivers/xen/biomerge.c.rs",
-   "integrated_path": null,
+   "integrated_path": "drivers/xen/biomerge_rust.rs",
    "kind": "bulk-transcription",
    "reference_obj": "drivers/xen/biomerge.o",
    "reference_obj_sha256": "d6c935e96ffdac87347e34d19f1aa5c101c9668e00db47374a9a10a5d13d82e9",
-   "sha256": "493b8e43f98f6690859fe0b78daadba7698d48f1a713baa00586d6295b4ec642",
+   "sha256": "164afb0574215280bb77041d049b5b2b980ceb91c976364c9661cc3deee0b5e8",
    "source_path": "drivers/xen/biomerge.c",
-   "verification": "verify_artifact positional deep gate PASS",
-   "wave": "c-drivers-xen-0"
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations",
+   "wave": "c-drivers-xen-0",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02",
+   "paradigm": "source-level-rust"
   },
   {
    "artifact_path": "kernel-rust/drivers/xen/cpu_hotplug.c.rs",
@@ -294741,7 +294744,8 @@
   "0350-kernel-trace-trace_kprobe_selftest-genuine-rust.patch",
   "0351-fs-jffs2-ioctl-genuine-rust.patch",
   "0352-lib-crypto-mpi-mpi-mod-genuine-rust.patch",
-  "0353-net-9p-trans_common-genuine-rust.patch"
+  "0353-net-9p-trans_common-genuine-rust.patch",
+  "0354-drivers-xen-biomerge-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
