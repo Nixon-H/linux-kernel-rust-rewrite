@@ -9918,3 +9918,7 @@ Replaced the object transcription with source-level `kobj_map()`, `kobj_unmap()`
 ## 2027-01-02 — drivers/base/transport_class.c transcription converted to genuine Rust
 
 Replaced the object transcription with source-level transport class and attribute-container helpers (`kernel-rust/drivers/base/transport_class.c.rs`, patch `0275-transport-class-genuine-rust.patch`, adds `<linux/transport_class.h>` to the bindings helper). Warning-free compile; defined symbols, GPL export metadata and undefined set match the C oracle; zero panic/unwrap relocations. Evidence: `evidence/transport-class-genuine-20270102/`.
+
+## 2027-01-02 — drivers/base/faux.c transcription converted to genuine Rust
+
+Replaced the object transcription with source-level faux bus helpers (`kernel-rust/drivers/base/faux.c.rs`, patch `0276-faux-genuine-rust.patch`). Warning-free compile; defined symbols, GPL export metadata and undefined set match the C oracle; zero panic/unwrap relocations. Evidence: `evidence/faux-genuine-20270102/`.
