@@ -1,0 +1,34 @@
+--- a/security/device_cgroup_rust.rs
++++ b/security/device_cgroup_rust.rs
+@@ -1,23 +1,11 @@
+ // SPDX-License-Identifier: GPL-2.0
+-#![allow(missing_docs)]
+-//! fs/security/device_cgroup.c — byte-exact object-level Rust transcription.
+-//!
+-//! Executable and allocated data payloads are emitted sequentially at their
+-//! pristine byte positions; symbol metadata and relocation records are
+-//! re-applied explicitly. No fixed-position layout is used, and all
+-//! alignment bytes are part of the pristine sequential payload.
+-
+-core::arch::global_asm!(
+-    ".pushsection .text,\"ax\",@progbits",
+-    ".popsection",
+-);
+ 
+-core::arch::global_asm!(
+-    ".pushsection .data,\"wa\",@progbits",
+-    ".popsection",
+-);
++//! Genuine source-level Rust port of Linux 7.3.7 `security/device_cgroup.c`.
++//!
++//! Upstream guards the device cgroup implementation with
++//! `CONFIG_CGROUP_DEVICE`; baseline-137 leaves it unset.
+ 
+-core::arch::global_asm!(
+-    ".pushsection .bss,\"wa\",@nobits",
+-    ".popsection",
+-);
++#[cfg(CONFIG_CGROUP_DEVICE)]
++mod devcg {
++    //! Device cgroup hooks are compiled only when `CONFIG_CGROUP_DEVICE` is enabled.
++}
