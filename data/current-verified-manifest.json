@@ -238095,14 +238095,17 @@
   },
   {
    "artifact_path": "kernel-rust/net/ipv4/fou_nl.c.rs",
-   "integrated_path": null,
-   "kind": "bulk-transcription",
+   "integrated_path": "net/ipv4/fou_nl_rust.rs",
+   "kind": "c_source",
    "reference_obj": "net/ipv4/fou_nl.o",
    "reference_obj_sha256": "8766914867b78e01d87e0fcdca49f23e8ada818ef6c30f3f3c5cb0e8a00ea447",
-   "sha256": "3c253cb4f88a212739236eb57cee0fdf5ca8d49e19962cfa197d7331d4c01848",
+   "sha256": "0bdbb422bc5f4662f430b4527e155f592e836ee626a7197a9bc880e432b45c59",
    "source_path": "net/ipv4/fou_nl.c",
-   "verification": "verify_artifact positional deep gate PASS",
-   "wave": "c-net-ipv4-0"
+   "verification": "source-level Rust port; extended CONFIG_NET_FOU oracle parity; warning-free kbuild compile; matching symbols, undefineds, rodata values, operation metadata, and relocations; zero panic/unwrap relocations",
+   "wave": "c-net-ipv4-0",
+   "paradigm": "source-level-rust",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02"
   },
   {
    "artifact_path": "kernel-rust/net/ipv4/gre_demux.c.rs",
@@ -295805,7 +295808,8 @@
   "0462-net-ipv4-xfrm4-state-genuine-rust.patch",
   "0463-net-xfrm-xfrm-hash-genuine-rust.patch",
   "0465-net-ipv4-udp-tunnel-stub-genuine-rust.patch",
-  "0466-net-dcb-dcbevent-genuine-rust.patch"
+  "0466-net-dcb-dcbevent-genuine-rust.patch",
+  "0468-net-ipv4-fou-nl-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
