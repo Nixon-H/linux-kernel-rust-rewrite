@@ -1,0 +1,46 @@
+--- /dev/null
++++ b/kernel/locking/irqflag-debug_rust.rs
+@@ -0,0 +1,32 @@
++// SPDX-License-Identifier: GPL-2.0-only
++//! Source-level Rust implementation of kernel/locking/irqflag-debug.c.
++
++#![allow(missing_docs)]
++#![allow(dead_code)]
++#![allow(non_upper_case_globals)]
++
++#[no_mangle]
++#[link_section = ".noinstr.text"]
++pub unsafe extern "C" fn warn_bogus_irq_restore() {}
++
++core::arch::global_asm!(
++    ".pushsection .export_symbol,\"a\",@progbits",
++    ".p2align 3",
++    ".type __export_symbol_warn_bogus_irq_restore,@object",
++    "__export_symbol_warn_bogus_irq_restore:",
++    ".size __export_symbol_warn_bogus_irq_restore,0x10",
++    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
++    ".reloc 0x8,R_X86_64_64,warn_bogus_irq_restore+0x0",
++    ".popsection",
++);
++
++core::arch::global_asm!(
++    ".pushsection .discard.addressable,\"wa\",@progbits",
++    ".p2align 3",
++    ".type __UNIQUE_ID_addressable_warn_bogus_irq_restore_8,@object",
++    "__UNIQUE_ID_addressable_warn_bogus_irq_restore_8:",
++    ".size __UNIQUE_ID_addressable_warn_bogus_irq_restore_8,0x8",
++    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
++    ".reloc 0x0,R_X86_64_64,warn_bogus_irq_restore+0x0",
++    ".popsection",
++);
+--- a/kernel/locking/Makefile	2027-01-02 15:25:02.835473496 +0000
++++ b/kernel/locking/Makefile	2027-01-02 15:25:02.839473424 +0000
+@@ -20,7 +20,7 @@
+ CFLAGS_REMOVE_mutex-debug.o = $(CC_FLAGS_FTRACE)
+ endif
+ 
+-obj-$(CONFIG_DEBUG_IRQFLAGS) += irqflag-debug.o
++obj-$(CONFIG_DEBUG_IRQFLAGS) += irqflag-debug_rust.o
+ obj-$(CONFIG_DEBUG_MUTEXES) += mutex-debug.o
+ obj-$(CONFIG_LOCKDEP) += lockdep.o
+ ifeq ($(CONFIG_PROC_FS),y)

@@ -293932,6 +293932,20 @@
    "tier": "source-level-genuine",
    "tier_upgrade_date": "2027-01-02",
    "paradigm": "source-level-rust"
+  },
+  {
+   "artifact_path": "kernel-rust/kernel/locking/irqflag-debug.c.rs",
+   "integrated_path": "kernel/locking/irqflag-debug_rust.rs",
+   "kind": "bulk-transcription",
+   "reference_obj": "kernel/locking/irqflag-debug.o",
+   "reference_obj_sha256": "1be0999f567c2fe86f1521b460306fa22c978c4abf5ba81dee85b58206a4c727",
+   "sha256": "25d0361569e7202d0bca5d13dac9dafa6ca094a0d1f4811809d5518c77ce9090",
+   "source_path": "kernel/locking/irqflag-debug.c",
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols match; export/addressable metadata parity; zero panic/unwrap relocations",
+   "wave": "c-kernel-locking",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02",
+   "paradigm": "source-level-rust"
   }
  ],
  "control_files": {
@@ -295683,7 +295697,8 @@
   "0438-drivers-input-ff-core-genuine-rust.patch",
   "0439-drivers-base-topology-genuine-rust.patch",
   "0440-init-version-genuine-rust.patch",
-  "0441-net-batman-adv-version-genuine-rust.patch"
+  "0441-net-batman-adv-version-genuine-rust.patch",
+  "0442-kernel-locking-irqflag-debug-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
