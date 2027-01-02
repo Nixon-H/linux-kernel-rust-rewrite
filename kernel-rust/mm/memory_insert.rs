@@ -42,11 +42,12 @@ pub(crate) unsafe fn my_zero_pfn(_addr: c_ulong) -> c_ulong {
 
 #[inline(always)]
 pub(crate) unsafe fn highest_memmap_pfn_val() -> c_ulong {
-    unsafe { core::ptr::read_volatile(core::ptr::addr_of!(HIGHEST_MEMMAP_PFN_LINK)) }
-}
-unsafe extern "C" {
-    #[link_name = "highest_memmap_pfn"]
-    pub(crate) static HIGHEST_MEMMAP_PFN_LINK: c_ulong;
+    /* defined in memory_init.rs — resolved crate-locally at final link. */
+    unsafe extern "C" {
+        #[link_name = "highest_memmap_pfn"]
+        static HMP: c_ulong;
+    }
+    unsafe { core::ptr::read_volatile(core::ptr::addr_of!(HMP)) }
 }
 
 /* vma predicates used by vm_normal_page / insert paths. */
