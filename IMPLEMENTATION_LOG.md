@@ -10223,6 +10223,10 @@ Replaced the object transcription with a source-level implementation (`kernel-ru
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/lib/math/lcm.c.rs`, patch `0355-lib-math-lcm-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined parity; zero panic/unwrap relocations. Evidence: `evidence/lib-math-lcm-genuine-20270102/`.
 
+## 2027-01-02 — lib/crypto/mpi/mpih-cmp.c converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation (`kernel-rust/lib/crypto/mpi/mpih-cmp.c.rs`, patch `0356-lib-crypto-mpi-mpih-cmp-genuine-rust.patch`). Warning-free compile; oracle symbol parity; zero panic/unwrap relocations. Evidence: `evidence/lib-crypto-mpi-mpih-cmp-genuine-20270102/`.
+
 ## 2027-01-02 — lib/crypto/mpi/mpi-cmp.c converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/lib/crypto/mpi/mpi-cmp.c.rs`, patch `0357-lib-crypto-mpi-mpi-cmp-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined parity; zero panic/unwrap relocations. Evidence: `evidence/lib-crypto-mpi-mpi-cmp-genuine-20270102/`.
