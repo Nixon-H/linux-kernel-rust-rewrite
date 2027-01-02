@@ -555,10 +555,13 @@
    "artifact_path": "kernel-rust/lib/crypto/mpi/mpi-add.c.rs",
    "integrated_path": "lib/crypto/mpi/mpi-add_rust.rs",
    "kind": "bulk-transcription",
-   "paradigm": "object-level-transcription",
-   "sha256": "c5744711ec9973e590f16faa45dbbd398c0d836950ac110884a5473142662394",
+   "paradigm": "source-level-rust",
+   "sha256": "76ec7748f0da11d7bc9d75b01975c891e94f7b1eef18c1c8661166f212a6633e",
    "source_path": "lib/crypto/mpi/mpi-add.c",
-   "validation_level": "byte-exact-transcription"
+   "validation_level": "byte-exact-transcription",
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02"
   },
   {
    "artifact_path": "kernel-rust/lib/crypto/mpi/mpi-bit.c.rs",
@@ -1168,7 +1171,7 @@
   },
   {
    "artifact_path": "kernel-rust/lib/math/rational.c.rs",
-   "integrated_path": "lib/math/rational_rust.rs",
+   "integrated_path": "rational_rust.rs",
    "kind": "c_source",
    "paradigm": "source-level-rust",
    "sha256": "5bf0852d4258a581008e1e3c90162141351213bfc1420f9de4bd2971f46844c9",
@@ -294805,6 +294808,7 @@
   "0368-lib-debug_locks-genuine-rust.patch",
   "0369-lib-math-int_sqrt-genuine-rust.patch",
   "0367-lib-memcat_p-genuine-rust.patch",
+  "0373-lib-crypto-mpi-mpi-add-genuine-rust.patch",
   "0372-lib-math-rational-genuine-rust.patch"
  ],
  "patch_touched_missing": [
