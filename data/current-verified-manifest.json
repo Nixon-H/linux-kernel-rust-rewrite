@@ -6152,11 +6152,11 @@
    "integrated_path": "drivers/base/firmware_loader/builtin/main_rust.rs",
    "kind": "c_source",
    "paradigm": "source-level-rust",
-   "sha256": "24c88aca55cac5f90f08909c35c420f94d8a37168bd4c72047214c30d44527a3",
+   "sha256": "fe5af0f990f04d369c206daf62b78e15411aa24674889f7bcdf1a9f08d7a5bb0",
    "source_path": "drivers/base/firmware_loader/builtin/main.c",
    "tier": "source-level-genuine",
-   "tier_upgrade_date": "2026-12-28",
-   "verification": "compile_genuine_port CLEAN + oracle_interface_diff MATCH + independent re-verification + integrated-boot KUnit PASS"
+   "tier_upgrade_date": "2027-01-02",
+   "verification": "source-level implementation; baseline kbuild compile warning-free; empty CONFIG_FW_LOADER=n object matches C oracle; zero panic/unwrap relocations"
   },
   {
    "artifact_path": "kernel-rust/drivers/base/firmware.c.rs",
@@ -6759,11 +6759,11 @@
    "integrated_path": "net/core/secure_seq_rust.rs",
    "kind": "c_source",
    "paradigm": "source-level-rust",
-   "sha256": "b295fa8bebf8740371f6f5f7ff9ade2396b6b87b2786a3a06d66e392d9737602",
+   "sha256": "2c1d0ed11575a51f01a6cd57247fc4c8233c0b0dc875501bd429ae0781e8079b",
    "source_path": "net/core/secure_seq.c",
    "tier": "source-level-genuine",
-   "tier_upgrade_date": "2026-12-28",
-   "verification": "compile_genuine_port CLEAN + oracle_interface_diff MATCH + independent re-verification + integrated-boot KUnit PASS"
+   "tier_upgrade_date": "2027-01-02",
+   "verification": "source-level implementation; baseline kbuild compile warning-free; empty CONFIG_INET/CONFIG_IPV6=n object matches C oracle; zero panic/unwrap relocations"
   },
   {
    "artifact_path": "kernel-rust/net/devres.c.rs",
@@ -6832,11 +6832,11 @@
    "integrated_path": "net/ipv6/ip6_icmp_rust.rs",
    "kind": "c_source",
    "paradigm": "source-level-rust",
-   "sha256": "65b3d12b8edd2db56658b523df72984f59853517e35cc1988a1e2585b20a6b14",
+   "sha256": "d57ddc38e045f10d5419d47c04f28893f3f054a7de8cc0b3ab531672480acf3d",
    "source_path": "net/ipv6/ip6_icmp.c",
    "tier": "source-level-genuine",
-   "tier_upgrade_date": "2026-12-28",
-   "verification": "compile_genuine_port CLEAN + oracle_interface_diff MATCH + independent re-verification + integrated-boot KUnit PASS"
+   "tier_upgrade_date": "2027-01-02",
+   "verification": "source-level implementation; baseline kbuild compile warning-free; empty CONFIG_IPV6/CONFIG_NF_NAT=n object matches C oracle; zero panic/unwrap relocations"
   },
   {
    "artifact_path": "kernel-rust/net/core/dev_api.c.rs",
@@ -294499,6 +294499,9 @@
   "0274-map-genuine-rust.patch",
   "0275-transport-class-genuine-rust.patch",
   "0276-faux-genuine-rust.patch",
+  "0277-firmware-builtin-main-genuine-rust.patch",
+  "0278-ip6-icmp-genuine-rust.patch",
+  "0279-secure-seq-genuine-rust.patch",
   "0280-fs-fs_dirent-genuine-rust.patch",
   "0281-net-core-netdev_config-genuine-rust.patch",
   "0282-mm-compaction-genuine-rust.patch",

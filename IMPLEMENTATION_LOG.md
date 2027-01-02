@@ -9942,6 +9942,18 @@ casualties — documented). NOT yet integrated/booted: export metadata +
 warning-free gate + byteverify/layout audits outstanding. Evidence:
 `evidence/source-reupgrade-wave24b-20270102/CONTINUATION-STATE.md`.
 
+## 2027-01-02 — drivers/base/firmware_loader/builtin/main.c transcription converted to genuine Rust
+
+Replaced the empty object transcription with a source-level `CONFIG_FW_LOADER`-guarded implementation (`kernel-rust/drivers/base/firmware_loader/builtin/main.c.rs`, patch `0277-firmware-builtin-main-genuine-rust.patch`). Warning-free compile; empty object and symbol/undefined parity match the C oracle under baseline-137. Evidence: `evidence/firmware-builtin-main-genuine-20270102/`.
+
+## 2027-01-02 — net/ipv6/ip6_icmp.c transcription converted to genuine Rust
+
+Replaced the empty object transcription with a source-level `CONFIG_IPV6 && CONFIG_NF_NAT`-guarded implementation (`kernel-rust/net/ipv6/ip6_icmp.c.rs`, patch `0278-ip6-icmp-genuine-rust.patch`). Warning-free compile; empty object matches the C oracle under baseline-137. Evidence: `evidence/ip6-icmp-genuine-20270102/`.
+
+## 2027-01-02 — net/core/secure_seq.c transcription converted to genuine Rust
+
+Replaced the empty object transcription with a source-level `CONFIG_INET`/`CONFIG_IPV6`-guarded implementation (`kernel-rust/net/core/secure_seq.c.rs`, patch `0279-secure-seq-genuine-rust.patch`). Warning-free compile; empty object matches the C oracle under baseline-137. Evidence: `evidence/secure-seq-genuine-20270102/`.
+
 ## 2027-01-02 — genuine batch 3: fs_dirent, netdev_config, compaction, device_cgroup, irq-pic32-evic
 
-Converted another five integrated transcriptions to genuine source-level Rust on `capy/genuine-batch-3`: `fs/fs_dirent.c` (`0280`), `net/core/netdev_config.c` (`0281`), `mm/compaction.c` (`0282`), `security/device_cgroup.c` (`0283`), and `drivers/irqchip/irq-pic32-evic.c` (`0284`). Each compiled warning-free against the reconstructed 7.3.7 tree with baseline-137 and matched its C oracle symbol/undefined contract with zero panic/unwrap relocations. Evidence under `evidence/*-genuine-20270102/`; manifest and `MIGRATION_STATE.json` updated.
+Converted another five integrated transcriptions to genuine source-level Rust on `capy/genuine-batch-3`: `fs/fs_dirent.c` (`0280`), `net/core/netdev_config.c` (`0281`), `mm/compaction.c` (`0282`), `security/device_cgroup.c` (`0283`), and `drivers/irqchip/irq-pic32-evic.c` (`0284`).
