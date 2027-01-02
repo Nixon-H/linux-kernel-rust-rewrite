@@ -1,0 +1,62 @@
+--- /dev/null
++++ b/drivers/media/platform/dreamchip/rppx1/rppx1_rmap_rust.rs
+@@ -0,0 +1,48 @@
++// SPDX-License-Identifier: GPL-2.0
++//! Source-level Rust implementation of drivers/media/platform/dreamchip/rppx1/rppx1_rmap.c.
++
++#![allow(missing_docs)]
++#![allow(unsafe_op_in_unsafe_fn)]
++
++use core::ffi::{c_int, c_void};
++
++unsafe extern "C" {
++    fn rpp_module_read(module: *mut c_void, offset: u32) -> u32;
++    fn rpp_module_write(module: *mut c_void, offset: u32, value: u32);
++}
++
++#[repr(C)]
++pub struct V4l2MbusFramefmt {
++    width: u32,
++    height: u32,
++}
++
++#[repr(C)]
++pub struct RppModuleOps {
++    probe: Option<unsafe extern "C" fn(module: *mut c_void) -> c_int>,
++    start: Option<unsafe extern "C" fn(module: *mut c_void, fmt: *const V4l2MbusFramefmt) -> c_int>,
++    fill_params: *const c_void,
++    fill_stats: *const c_void,
++}
++
++unsafe impl Sync for RppModuleOps {}
++
++unsafe extern "C" fn rppx1_rmap_probe(module: *mut c_void) -> c_int {
++    match rpp_module_read(module, 0) {
++        8 | 9 => 0,
++        _ => -22,
++    }
++}
++
++unsafe extern "C" fn rppx1_rmap_start(module: *mut c_void, _fmt: *const V4l2MbusFramefmt) -> c_int {
++    rpp_module_write(module, 0x04, 4);
++    0
++}
++
++#[no_mangle]
++pub static rppx1_rmap_ops: RppModuleOps = RppModuleOps {
++    probe: Some(rppx1_rmap_probe),
++    start: Some(rppx1_rmap_start),
++    fill_params: core::ptr::null(),
++    fill_stats: core::ptr::null(),
++};
+--- a/drivers/media/platform/dreamchip/rppx1/Makefile
++++ b/drivers/media/platform/dreamchip/rppx1/Makefile
+@@ -24,7 +24,7 @@
+ 	rppx1_ltmmeas.o \
+ 	rppx1_outif.o \
+ 	rppx1_outregs.o \
+-	rppx1_rmap.o \
++	rppx1_rmap_rust.o \
+ 	rppx1_rmapmeas.o \
+ 	rppx1_shrp.o \
+ 	rppx1_wbmeas.o \
