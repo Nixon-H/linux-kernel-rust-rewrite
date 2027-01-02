@@ -234772,14 +234772,17 @@
   },
   {
    "artifact_path": "kernel-rust/net/9p/trans_common.c.rs",
-   "integrated_path": null,
+   "integrated_path": "net/9p/trans_common_rust.rs",
    "kind": "bulk-transcription",
    "reference_obj": "net/9p/trans_common.o",
    "reference_obj_sha256": "bb8f279ba0b86318077b78bfa04e7593314a11a4b23725dd80020f945d47cc52",
-   "sha256": "77aa3a32bf6bb94dcdc486d0e33f156dcfa75aaff03fb9d129efaa11ad7779a0",
+   "sha256": "896ebe53ba40a4d5708f89365dd277922f2380e8d6340f48ede326a1f079c7e0",
    "source_path": "net/9p/trans_common.c",
-   "verification": "verify_artifact positional deep gate PASS",
-   "wave": "c-net-9p-0"
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations",
+   "wave": "c-net-9p-0",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02",
+   "paradigm": "source-level-rust"
   },
   {
    "artifact_path": "kernel-rust/net/9p/trans_fd.c.rs",
@@ -294737,7 +294740,8 @@
   "0349-drivers-media-dvb-frontends-cxd2880-devio-spi-genuine-rust.patch",
   "0350-kernel-trace-trace_kprobe_selftest-genuine-rust.patch",
   "0351-fs-jffs2-ioctl-genuine-rust.patch",
-  "0352-lib-crypto-mpi-mpi-mod-genuine-rust.patch"
+  "0352-lib-crypto-mpi-mpi-mod-genuine-rust.patch",
+  "0353-net-9p-trans_common-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
