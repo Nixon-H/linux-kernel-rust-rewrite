@@ -9906,3 +9906,7 @@ Replaced the object transcription with source-level `input_event_from_user()`, `
 ## 2027-01-02 — drivers/base/syscore.c transcription converted to genuine Rust
 
 Replaced the object transcription with source-level `register_syscore()`, `unregister_syscore()` and `syscore_shutdown()` (`kernel-rust/drivers/base/syscore.c.rs`, patch `0272-syscore-genuine-rust.patch`, adds `<linux/syscore_ops.h>` to the bindings helper). `CONFIG_PM_SLEEP=n` so only these three functions are compiled, matching the oracle. Warning-free compile; exported symbols and undefined set (`_printk`, `initcall_debug`, `mutex_lock`, `mutex_unlock`) match the C oracle; zero panic/unwrap relocations. Evidence: `evidence/syscore-genuine-20270102/`.
+
+## 2027-01-02 — drivers/base/driver.c transcription converted to genuine Rust
+
+Replaced the object transcription with source-level driver-core iterators and registration helpers (`kernel-rust/drivers/base/driver.c.rs`, patch `0273-driver-genuine-rust.patch`). Under `CONFIG_SYSFS=n` the sysfs attribute helpers are the upstream no-op stubs. Warning-free compile; defined symbols, GPL export metadata and undefined set match the C oracle; zero panic/unwrap relocations. Evidence: `evidence/driver-genuine-20270102/`.
