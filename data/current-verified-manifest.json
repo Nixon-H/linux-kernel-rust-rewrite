@@ -232878,14 +232878,17 @@
   },
   {
    "artifact_path": "kernel-rust/lib/stmp_device.c.rs",
-   "integrated_path": null,
+   "integrated_path": "stmp_device_rust.rs",
    "kind": "bulk-transcription",
    "reference_obj": "lib/stmp_device.o",
    "reference_obj_sha256": "f0719448795bceeac884e7a9c081ede3c55530d2b21535dde959a2ed8a755929",
-   "sha256": "245e3592c93f785ffb727985f94e3c665f3a2af27a9eb37882615fd1564a61d6",
+   "sha256": "ea09f5c9314ae35362564cbe8b6bcbfb5d4e9ba4bcd43f63a437194a6043b24e",
    "source_path": "lib/stmp_device.c",
-   "verification": "verify_artifact positional deep gate PASS",
-   "wave": "c-lib-0"
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations",
+   "wave": "c-lib-0",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02",
+   "paradigm": "source-level-rust"
   },
   {
    "artifact_path": "kernel-rust/lib/test_bitops.c.rs",
@@ -294817,7 +294820,8 @@
   "0373-lib-crypto-mpi-mpi-add-genuine-rust.patch",
   "0372-lib-math-rational-genuine-rust.patch",
   "0370-lib-math-reciprocal_div-genuine-rust.patch",
-  "0371-lib-math-int_log-genuine-rust.patch"
+  "0371-lib-math-int_log-genuine-rust.patch",
+  "0374-lib-stmp_device-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
