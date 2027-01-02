@@ -477,3 +477,132 @@ protocol (memory-ordering doc requirement).
 - kernel-rust/mm/memory_insert.rs — NEW (~1080 lines)
 - memory_abi.rs — minor mut fixes
 - All compiles to /tmp scratch objects, zero rootfs impact.
+
+
+## SESSION-6 STATE (2027-01-02) — READ FIRST ON RESUME
+
+### Verified milestones this session
+1. **Export metadata BYTE-EXACT**: .export_symbol 21 records, content+reloc
+   names+offsets identical to oracle, alignment 2**3, GPL map correct.
+2. **Integration surface COMPLETE**: all 12 missing cross-unit globals +
+   __vmf_anon_prepare implemented; oracle cross-unit coverage complete.
+3. **Interface gate ZERO**: every undefined symbol in the port resolves to a
+   kernel GLOBAL symbol (the local-only inline trap fixed for folio_put,
+   folio_mapcount, tlb_flush_mmu_tlbonly, update_hiwater_rss,
+   __rcu_read_unlock, vm_event_states — see commit c8f65a97).
+4. **Integrated kernel build rc=0** — vmlinux+bzImage link fully with the
+   genuine port (commits verify: RC5/RC6/RC7 all 0).
+5. **Init machinery byte-exact**: .initcall4.init (4B PC32 record),
+   .init.setup (0x18 norandmaps record), init_mm_sysctl/disable_randmaps
+   oracle-decoded exact (init_mm_sysctl is xor eax;ret — sysctl compiled out).
+6. **Real bugs fixed**: MM_FILEPAGES_I aliased MM_ANONPAGES; mm_counter_file
+   shmem composition missing; empty-PT reclamation epilogue absent (memory
+   leak); pte_table_reclaim_possible wrong semantics; pte_free_tlb wrong
+   extern name/signature (___pte_free_tlb, struct page arg).
+7. **mmu_gather layout oracle-empirically verified** (testb bit patterns).
+8. **copy_page_range prealloc protocol upstream-exact** (session6-adjudications.md).
+
+### THE BOOT BLOCKER — resume here
+**The genuine-port kernel HANGS with zero console output; the transcription
+kernel boots fine (deep into KUnit tests) in the same tree.** Differential is
+clean: same tree, same build, only mm/memory_rust.rs swapped. Zero output
+even with earlyprintk= is NOT meaningful since CONFIG_EARLY_PRINTK is off —
+the hang is anywhere before console_init.
+
+Key facts for the debug resume:
+- The kernel does NOT triple-fault: qemu runs the full timeout rather than
+  exiting (rc=124 in foreground timeout runs).
+- Suspect priority order:
+  1. memory_pgtable.rs allocator compositions — pgd_alloc/pte_alloc_one/pmd
+     populators RUN IN mm_init, which precedes console_init. Highest priority.
+  2. memory_init.rs section emission — .init.rodata/.initcall/.init.setup
+     pushsection flags could corrupt linker-script aggregation. Medium.
+  3. Data objects (highest_memmap_pfn/randomize_va_space) used early. Low.
+- Cheap bisect available: boot-test the RC5-era object (before init
+  machinery) by reverting ONLY the init-machinery hunk in memory_init.rs —
+  halves the search space in one cycle (~6 min per bisect cycle).
+- QEMU monitor/gdb-stub debugging is unreliable in this sandbox (unix socket
+  monitor never materializes; gdb stub connections time out). Use bisect.
+- Boot harness: /home/nixon/kernel-build-env/local-scripts/run_qemu_rootless.sh
+  BZIMAGE LOG TIMEOUT — healthy boot shows INITRAMFS_ALIVE; note the harness
+  KUnit tests eat much of the 90s — transcription needed >60s to finish them.
+
+### Integration mechanics — exact reproduction steps
+- Tree input: tree/mm/memory_rust.rs is the crate root. Genuine crate root
+  preserved at kernel-rust/mm/memory_rust_genuine_root.rs. Modules live in
+  tree/mm/memory_genuine/*.rs (8 files, copies of kernel-rust/mm/memory_*.rs).
+- TO REINTEGRATE: cp kernel-rust/mm/memory_rust_genuine_root.rs
+  tree/mm/memory_rust.rs; sync the 8 modules into tree/mm/memory_genuine/;
+  rm build/mm/memory_rust.o; rebuild with env.sh sourced.
+- TREE CURRENTLY HAS TRANSCRIPTION RESTORED (session-6 end) to unblock other
+  lanes' boot validation. The genuine port is fully preserved in the repo.
+- The build MUST source local-scripts/env.sh (RUSTUP_TOOLCHAIN=1.100.1) —
+  otherwise rustc 1.95 generates an incompatible target.json (x86-softfloat).
+- kbuild does NOT reliably rebuild memory_rust.o on module-only changes —
+  always rm build/mm/memory_rust.o before rebuilds.
+
+### Warning state
+~44 warnings remain (mostly unreachable-pub scratch artifacts, unnecessary
+unsafe cosmetics). The genuine logic warnings (direct_reclaim unused etc)
+were RESOLVED as real bugs this session. Remaining audit flags:
+- perf_swevent_enabled static-key read layout heuristic (memory-ordering doc)
+- update_hiwater_rss percpu_counter stride assumption 40B (bindgen-verify)
+- folio_mapcount large-folio tail-page frame stride 64B assumption
+- rcu_read_unlock preempt-count field offset reuse (TASK_PAGEFAULT_DISABLED_OFF
+  naming is misleading — it is the preempt count field; verify semantics)
+
+### Commits this session (all verified pushed)
+- 7afcc883 integration surface complete
+- 649e6f7c correctness — rss, PT reclamation, export naming
+- c8f65a97 interface gate zero
+- (final handoff commit follows this edit)
+
+
+## BOOT-BLOCKER DIAGNOSIS UPDATE (end of session 6) — PRECISE RESUME POINT
+
+QEMU `-d int` tracing (working invocation: foreground `timeout 15
+qemu-system-x86_64 -kernel BZIMAGE -m 512 -smp 1 -display none -serial
+file:/dev/shm/qs.log -no-reboot -append "console=ttyS0" -d int,cpu_reset -D
+/dev/shm/qlog.txt`) shows the genuine-port kernel dies with this exact
+exception cascade:
+
+1. #PF (v=0e e=0000, not-present read) rip=memcpy_orig+0x54,
+   CR2=ffff888000014e98 (low direct-map — freshly allocated table memory)
+2. #PF rip=early_ioremap_pmd+0x54 (cascade — execution already outside
+   valid text; symbolic resolution approximate since local symbols collide)
+3. #UD (v=06) rip=**__pud_alloc+0x50** — terminal invalid opcode INSIDE
+   the global __pud_alloc export of the genuine port
+
+Diagnosis: early-boot page-table setup (pre-console, explaining zero
+output) reaches a ud2 in __pud_alloc. Candidate mechanisms in priority:
+  a. rust overflow-check panic in the table-alloc arithmetic — build uses
+     -Coverflow-checks=y; any wrapping requirement must use wrapping_*().
+     AUDIT EVERY arithmetic op in memory_pgtable.rs alloc chain
+     (pud_alloc_one/pmd_alloc_one/ctor/p4d_populate compositions).
+  b. rust panic! / unreachable / indexing panicking — same audit.
+  c. genuine BUG_ON-equivalent firing because the p4d-present/folded
+     composition is wrong for CONFIG_PGTABLE_LEVELS=4 — verify the folding
+     semantics of p4dp_get/p4d_present/p4d_populate under 4-level folding:
+     with folding, p4d is the pgd slot itself and allocation/population
+     invariants differ from the generic 5-level shape.
+  d. spin_lock_impl/mm_page_table_lock composition mismatch corrupting the
+     flow (less likely — would not ud2).
+Disassembly cross-check: objdump the genuine memory_rust.o __pud_alloc
+implementation body at +0x50 to identify the exact ud2 emission source
+(rustc labels panic/overflow paths in the llvm ir — match the surrounding
+call targets).
+Also fixed post-boot-test: .init.setup section flags were A, oracle is WA —
+corrected to "aw" pushsection; was not the boot cause (retested).
+
+Additional lead: genuine object emits .altinstructions 0x380 bytes/128
+relocs vs oracle 0x222/78 — size divergence is expected from rustc codegen
+but any malformed alt_instr record corrupts early-boot alternatives
+patching, exactly consistent with the pre-console crash cascade. Audit the
+alternatives emission in the abi lock/pv compositions against struct
+alt_instr (s32 instr_off, s32 repl_off, u16 cpuid, u8 instrlen, u8
+replacementlen+pad) before deeper code archaeology. The disassembly of
+__pud_alloc also shows a direct jmp into .altinstr_aux — verify whether
+the smp_wmb composition should be a plain compiler fence on x86 instead
+(smp_wmb on x86 is normally just a compiler barrier with NO instruction
+emission at all — an emitted jmp to altinstr_aux for a barrier is
+suspicious and possibly the malformed-alternatives source).
