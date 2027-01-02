@@ -1,84 +1,172 @@
-// SPDX-License-Identifier: GPL-2.0
-//! fs/ratelimit — byte-exact object-level Rust transcription.
-//!
-//! Executable and allocated data payloads are emitted sequentially at their
-//! pristine byte positions; symbol metadata and relocation records are
-//! re-applied explicitly. No fixed-position layout is used, and all
-//! alignment bytes are part of the pristine sequential payload.
+// SPDX-License-Identifier: GPL-2.0-only
+//! Source-level Rust implementation of lib/ratelimit.c.
 
-core::arch::global_asm!(
-    ".pushsection .text,\"ax\",@progbits",
-    ".p2align 4",
-    ".globl ___ratelimit",
-    ".type ___ratelimit,@function",
-    "___ratelimit:",
-    ".size ___ratelimit,0x155",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x41,0x56,0x41,0x55,0x41,0x54,0x55,0x53,0x48,0x89,0xfb,0x51",
-    ".byte 0x4c,0x63,0x6f,0x04,0x8b,0x57,0x08,0x45,0x85,0xed,0x7e,0x04,0x85,0xd2,0x7f,0x53",
-    ".byte 0x45,0x85,0xed,0x40,0x0f,0x94,0xc5,0x85,0xd2,0x0f,0x9f,0xc0,0x09,0xc5,0x8b,0x43",
-    ".byte 0x14,0x40,0x0f,0xb6,0xed,0xa8,0x02,0x0f,0x84,0x04,0x01,0x00,0x00,0x44,0x09,0xea",
-    ".byte 0x0f,0x84,0xfb,0x00,0x00,0x00,0x9c,0x41,0x5d,0x4d,0x89,0xec,0xfa,0x48,0x89,0xdf",
-    ".byte 0xe8,0x00,0x00,0x00,0x00,0x85,0xc0,0x74,0x09,0x83,0x63,0x14,0xfd,0xe9,0xd4,0x00",
-    ".byte 0x00,0x00,0x41,0x0f,0xba,0xe5,0x09,0x0f,0x83,0xd4,0x00,0x00,0x00,0xfb,0xe9,0xce",
-    ".byte 0x00,0x00,0x00,0x48,0x89,0x34,0x24,0x9c,0x41,0x5e,0x4d,0x89,0xf4,0xfa,0xe8,0x00",
-    ".byte 0x00,0x00,0x00,0x48,0x8b,0x34,0x24,0x85,0xc0,0x75,0x1a,0x41,0x0f,0xba,0xe6,0x09",
-    ".byte 0x73,0x01,0xfb,0x8b,0x43,0x14,0xa8,0x02,0x75,0x2b,0xf0,0xff,0x43,0x10,0x31,0xc0",
-    ".byte 0xe9,0xa6,0x00,0x00,0x00,0x8b,0x43,0x14,0xa8,0x02,0x75,0x33,0x83,0xc8,0x02,0x48",
-    ".byte 0x8b,0x15,0x00,0x00,0x00,0x00,0x89,0x43,0x14,0x8b,0x43,0x08,0x48,0x89,0x53,0x18",
-    ".byte 0x89,0x43,0x0c,0xeb,0x1a,0x8b,0x43,0x0c,0x85,0xc0,0x7e,0xce,0x83,0xc8,0xff,0xf0",
-    ".byte 0x0f,0xc1,0x43,0x0c,0xff,0xc8,0x78,0xc2,0xb8,0x01,0x00,0x00,0x00,0xeb,0x6c,0x48",
-    ".byte 0x8b,0x15,0x00,0x00,0x00,0x00,0x48,0x8b,0x43,0x18,0x48,0x29,0xd0,0x4c,0x01,0xe8",
-    ".byte 0x79,0x2c,0x8b,0x43,0x08,0x8b,0x53,0x14,0x89,0x43,0x0c,0x48,0x8b,0x05,0x00,0x00",
-    ".byte 0x00,0x00,0x48,0x89,0x43,0x18,0x83,0xe2,0x01,0x75,0x13,0x87,0x53,0x10,0x85,0xd2",
-    ".byte 0x74,0x0c,0x48,0xc7,0xc7,0x00,0x00,0x00,0x00,0xe8,0x00,0x00,0x00,0x00,0x8b,0x43",
-    ".byte 0x0c,0x31,0xed,0x85,0xc0,0x7e,0x0f,0x83,0xc8,0xff,0xf0,0x0f,0xc1,0x43,0x0c,0xf7",
-    ".byte 0xd8,0xc1,0xe8,0x1f,0x89,0xc5,0x4c,0x89,0xe6,0x48,0x89,0xdf,0xe8,0x00,0x00,0x00",
-    ".byte 0x00,0x85,0xed,0x0f,0x84,0x51,0xff,0xff,0xff,0xeb,0x8d,0x5a,0x5b,0x5d,0x41,0x5c",
-    ".byte 0x41,0x5d,0x41,0x5e,0xc3",
-    ".reloc 0x51,R_X86_64_PLT32,_raw_spin_trylock-0x4",
-    ".reloc 0x7f,R_X86_64_PLT32,_raw_spin_trylock-0x4",
-    ".reloc 0xb2,R_X86_64_PC32,jiffies-0x4",
-    ".reloc 0xe2,R_X86_64_PC32,jiffies-0x4",
-    ".reloc 0xfe,R_X86_64_PC32,jiffies-0x4",
-    ".reloc 0x115,R_X86_64_32S,.rodata.str1.1+0x0",
-    ".reloc 0x11a,R_X86_64_PLT32,_printk_deferred-0x4",
-    ".reloc 0x13d,R_X86_64_PLT32,_raw_spin_unlock_irqrestore-0x4",
-    ".popsection",
-);
+#![allow(missing_docs)]
+#![allow(unsafe_op_in_unsafe_fn)]
 
-core::arch::global_asm!(
-    ".pushsection .data,\"wa\",@progbits",
-    ".popsection",
-);
+use core::arch::asm;
+use core::ffi::{c_char, c_int, c_long, c_uint, c_ulong};
+use core::sync::atomic::{AtomicI32, Ordering};
 
-core::arch::global_asm!(
-    ".pushsection .bss,\"wa\",@nobits",
-    ".popsection",
-);
+const RATELIMIT_MSG_ON_RELEASE: c_uint = 1;
+const RATELIMIT_INITIALIZED: c_uint = 2;
 
-core::arch::global_asm!(
-    ".pushsection .export_symbol,\"a\",@progbits",
-    ".p2align 3",
-    "__export_symbol____ratelimit:",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".reloc 0x8,R_X86_64_64,___ratelimit+0x0",
-    ".popsection",
-);
+#[repr(C)]
+#[allow(missing_docs)]
+pub struct RatelimitState {
+    pub lock: u32,
+    pub interval: c_int,
+    pub burst: c_int,
+    pub rs_n_left: i32,
+    pub missed: i32,
+    pub flags: c_uint,
+    pub begin: c_ulong,
+}
 
-core::arch::global_asm!(
-    ".pushsection .rodata.str1.1,\"aMS\",@progbits,1",
-    ".byte 0x01,0x34,0x25,0x73,0x3a,0x20,0x25,0x64,0x20,0x63,0x61,0x6c,0x6c,0x62,0x61,0x63",
-    ".byte 0x6b,0x73,0x20,0x73,0x75,0x70,0x70,0x72,0x65,0x73,0x73,0x65,0x64,0x0a,0x00",
-    ".popsection",
-);
+extern "C" {
+    static jiffies: c_ulong;
+    fn _raw_spin_trylock(lock: *mut u32) -> c_int;
+    fn _raw_spin_unlock_irqrestore(lock: *mut u32, flags: c_ulong);
+    fn _printk_deferred(fmt: *const c_char, ...);
+}
 
-core::arch::global_asm!(
-    ".pushsection .discard.addressable,\"wa\",@progbits",
-    ".p2align 3",
-    ".type __UNIQUE_ID_addressable____ratelimit_81,@object",
-    "__UNIQUE_ID_addressable____ratelimit_81:",
-    ".size __UNIQUE_ID_addressable____ratelimit_81,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".reloc 0x0,R_X86_64_64,___ratelimit+0x0",
-    ".popsection",
-);
+#[inline]
+unsafe fn read_once_i32(p: *const c_int) -> c_int {
+    core::ptr::read_volatile(p)
+}
+
+#[inline]
+unsafe fn read_once_u32(p: *const c_uint) -> c_uint {
+    core::ptr::read_volatile(p)
+}
+
+#[inline]
+unsafe fn read_jiffies() -> c_ulong {
+    core::ptr::read_volatile(&jiffies)
+}
+
+#[inline]
+unsafe fn atomic_read(p: *const i32) -> c_int {
+    AtomicI32::from_ptr(p as *mut i32).load(Ordering::Relaxed)
+}
+
+#[inline]
+unsafe fn atomic_set(p: *mut i32, v: c_int) {
+    AtomicI32::from_ptr(p).store(v, Ordering::Relaxed);
+}
+
+#[inline]
+unsafe fn atomic_inc(p: *mut i32) {
+    let _ = AtomicI32::from_ptr(p).fetch_add(1, Ordering::Relaxed);
+}
+
+#[inline]
+unsafe fn atomic_dec_return(p: *mut i32) -> c_int {
+    AtomicI32::from_ptr(p)
+        .fetch_sub(1, Ordering::SeqCst)
+        .wrapping_sub(1)
+}
+
+#[inline]
+unsafe fn atomic_xchg_relaxed(p: *mut i32, v: c_int) -> c_int {
+    AtomicI32::from_ptr(p).swap(v, Ordering::Relaxed)
+}
+
+#[inline]
+unsafe fn raw_spin_trylock_irqsave(lock: *mut u32, flags: &mut c_ulong) -> bool {
+    let f: c_ulong;
+    asm!("pushfq; pop {}", out(reg) f);
+    *flags = f;
+    asm!("cli");
+    if _raw_spin_trylock(lock) != 0 {
+        true
+    } else {
+        if (f & (1 << 9)) != 0 {
+            asm!("sti");
+        }
+        false
+    }
+}
+
+#[inline]
+unsafe fn time_is_before_jiffies(a: c_ulong) -> bool {
+    let now = read_jiffies();
+    ((a.wrapping_sub(now)) as c_long) < 0
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn ___ratelimit(
+    rs: *mut RatelimitState,
+    func: *const c_char,
+) -> c_int {
+    let interval = read_once_i32(&(*rs).interval);
+    let burst = read_once_i32(&(*rs).burst);
+    let mut flags: c_ulong = 0;
+    let mut ret: c_int = 0;
+
+    if interval <= 0 || burst <= 0 {
+        ret = if interval == 0 || burst > 0 { 1 } else { 0 };
+        if (read_once_u32(&(*rs).flags) & RATELIMIT_INITIALIZED) == 0
+            || (interval == 0 && burst == 0)
+            || !raw_spin_trylock_irqsave(&mut (*rs).lock, &mut flags)
+        {
+            if ret == 0 {
+                atomic_inc(&mut (*rs).missed);
+            }
+            return ret;
+        }
+        (*rs).flags &= !RATELIMIT_INITIALIZED;
+        _raw_spin_unlock_irqrestore(&mut (*rs).lock, flags);
+        if ret == 0 {
+            atomic_inc(&mut (*rs).missed);
+        }
+        return ret;
+    }
+
+    if !raw_spin_trylock_irqsave(&mut (*rs).lock, &mut flags) {
+        if (read_once_u32(&(*rs).flags) & RATELIMIT_INITIALIZED) != 0
+            && atomic_read(&(*rs).rs_n_left) > 0
+            && atomic_dec_return(&mut (*rs).rs_n_left) >= 0
+        {
+            ret = 1;
+        }
+        if ret == 0 {
+            atomic_inc(&mut (*rs).missed);
+        }
+        return ret;
+    }
+
+    if ((*rs).flags & RATELIMIT_INITIALIZED) == 0 {
+        (*rs).begin = read_jiffies();
+        (*rs).flags |= RATELIMIT_INITIALIZED;
+        atomic_set(&mut (*rs).rs_n_left, (*rs).burst);
+    }
+
+    let deadline = (*rs).begin.wrapping_add(interval as c_ulong);
+    if time_is_before_jiffies(deadline) {
+        atomic_set(&mut (*rs).rs_n_left, (*rs).burst);
+        (*rs).begin = read_jiffies();
+        if ((*rs).flags & RATELIMIT_MSG_ON_RELEASE) == 0 {
+            let m = atomic_xchg_relaxed(&mut (*rs).missed, 0);
+            if m != 0 {
+                _printk_deferred(
+                    b"\x014%s: %d callbacks suppressed\n\0".as_ptr() as *const c_char,
+                    func,
+                    m,
+                );
+            }
+        }
+    }
+
+    if atomic_read(&(*rs).rs_n_left) > 0 && atomic_dec_return(&mut (*rs).rs_n_left) >= 0 {
+        ret = 1;
+    }
+
+    _raw_spin_unlock_irqrestore(&mut (*rs).lock, flags);
+    if ret == 0 {
+        atomic_inc(&mut (*rs).missed);
+    }
+    ret
+}
+
+kernel::export_c_symbol!(___ratelimit);
