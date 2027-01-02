@@ -262912,14 +262912,17 @@
   },
   {
    "artifact_path": "kernel-rust/sound/soc/intel/common/soc-acpi-intel-hda-match.c.rs",
-   "integrated_path": null,
+   "integrated_path": "soc-acpi-intel-hda-match_rust.rs",
    "kind": "bulk-transcription",
    "reference_obj": "sound/soc/intel/common/soc-acpi-intel-hda-match.o",
    "reference_obj_sha256": "3848df7e887aa6503ad93be275c5efb3b33af914ff286daaa815fe89ad6515b9",
-   "sha256": "1cf6bd9be22fde83a9c33d3ba4772944bf92f6a9ec993a4d6f52f8208699abf3",
+   "sha256": "78868c2128c63f037b11b37d7cf510e429d370887b57dd630893899cd00fc2be",
    "source_path": "sound/soc/intel/common/soc-acpi-intel-hda-match.c",
-   "verification": "verify_artifact positional deep gate PASS",
-   "wave": "c-sound-6"
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations",
+   "wave": "c-sound-6",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02",
+   "paradigm": "source-level-rust"
   },
   {
    "artifact_path": "kernel-rust/sound/soc/intel/common/soc-acpi-intel-hsw-bdw-match.c.rs",
@@ -294833,7 +294836,8 @@
   "0374-lib-stmp_device-genuine-rust.patch",
   "0375-sound-soc-intel-common-soc-acpi-intel-cfl-match-genuine-rust.patch",
   "0376-sound-soc-intel-common-soc-acpi-intel-ehl-match-genuine-rust.patch",
-  "0377-drivers-platform-x86-intel-int3472-discrete_quirks-genuine-rust.patch"
+  "0377-drivers-platform-x86-intel-int3472-discrete_quirks-genuine-rust.patch",
+  "0378-sound-soc-intel-common-soc-acpi-intel-hda-match-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
