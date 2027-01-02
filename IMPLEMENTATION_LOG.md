@@ -10143,6 +10143,10 @@ Replaced the object transcription with a source-level implementation (`kernel-ru
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/drivers/media/dvb-frontends/cxd2880/cxd2880_common.c.rs`, patch `0335-drivers-media-dvb-frontends-cxd2880-common-genuine-rust.patch`). Warning-free compile; no undefined symbols; zero panic/unwrap relocations. Evidence: `evidence/drivers-media-dvb-frontends-cxd2880-cxd2880_common-genuine-20270102/`.
 
+## 2027-01-02 — drivers/block/drbd/drbd_buildtag.c converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation (`kernel-rust/drivers/block/drbd/drbd_buildtag.c.rs`, patch `0336-drivers-block-drbd-drbd_buildtag-genuine-rust.patch`). Warning-free compile; no undefined symbols; zero panic/unwrap relocations. Evidence: `evidence/drivers-block-drbd-drbd_buildtag-genuine-20270102/`.
+
 ## 2027-01-02 — sound/firewire/dice/dice-focusrite.c converted to genuine Rust
 
-Replaced the object transcription with a source-level implementation (`kernel-rust/sound/firewire/dice/dice-focusrite.c.rs`, patch `0338-sound-firewire-dice-dice-focusrite-genuine-rust.patch`). Warning-free compile; no undefined symbols; zero panic/unwrap relocations. Evidence: `evidence/sound-firewire-dice-dice-focusrite-genuine-20270102/`.
+Replaced the object transcription with a source-level implementation (`kernel-rust/sound/firewire/dice/dice-focusrite.c.rs`, patch `0338-sound-firewire-dice-dice-focusrite-genuine-rust.patch`). Warning-free compile; oracle parity verified; zero panic/unwrap relocations. Evidence: `evidence/sound-firewire-dice-dice-focusrite-genuine-20270102/`.

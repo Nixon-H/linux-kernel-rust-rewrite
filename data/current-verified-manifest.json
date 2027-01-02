@@ -14394,14 +14394,17 @@
   },
   {
    "artifact_path": "kernel-rust/drivers/block/drbd/drbd_buildtag.c.rs",
-   "integrated_path": null,
+   "integrated_path": "drivers/block/drbd/drbd_buildtag_rust.rs",
    "kind": "bulk-transcription",
    "reference_obj": "drivers/block/drbd/drbd_buildtag.o",
    "reference_obj_sha256": "bdb0e0499478334aae5a461a082283d2d4ceb86b05284fba11a59d28c2ee87cc",
-   "sha256": "ebd38aa89ca2bf13e011a7271663a58689e55e9f985684a11adcafe11439666b",
+   "sha256": "0b399839c21fbbfae7f1e1a490fed892a246be4131ad0fbbc4d579a148a0036a",
    "source_path": "drivers/block/drbd/drbd_buildtag.c",
-   "verification": "verify_artifact positional deep gate PASS",
-   "wave": "c-drivers-block-0"
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations",
+   "wave": "c-drivers-block-0",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02",
+   "paradigm": "source-level-rust"
   },
   {
    "artifact_path": "kernel-rust/drivers/block/drbd/drbd_debugfs.c.rs",
@@ -250798,7 +250801,7 @@
    "reference_obj_sha256": "77ef8e9137d70f931d5c31ed3070381d32bc50de8b31629ccd42df77aceddaa3",
    "sha256": "ff11929ba6245d3a298f9ec0be43bf200ac18f7efbac797160d81a022d3b3146",
    "source_path": "sound/firewire/dice/dice-focusrite.c",
-   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; generated code matches oracle; zero panic/unwrap relocations",
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations",
    "wave": "c-sound-0",
    "tier": "source-level-genuine",
    "tier_upgrade_date": "2027-01-02",
@@ -294673,6 +294676,7 @@
   "0333-drivers-media-platform-dreamchip-rppx1-rppx1_dpcc-genuine-rust.patch",
   "0334-drivers-media-platform-dreamchip-rppx1-rppx1_outregs-genuine-rust.patch",
   "0335-drivers-media-dvb-frontends-cxd2880-common-genuine-rust.patch",
+  "0336-drivers-block-drbd-drbd_buildtag-genuine-rust.patch",
   "0338-sound-firewire-dice-dice-focusrite-genuine-rust.patch"
  ],
  "patch_touched_missing": [
