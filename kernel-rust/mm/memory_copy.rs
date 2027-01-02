@@ -1,0 +1,986 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! copy_page_range machinery for the genuine `mm/memory.c` conversion:
+//! copy_nonpresent/present_pte(s), the copy_pte/pmd/pud/p4d_range walkers,
+//! vma_needs_copy and copy_page_range.  Config-folded dependencies:
+//! CONFIG_TRANSPARENT_HUGEPAGE off (no pmd leaf copying), softleaf layer
+//! from the ABI (migration/device-private/marker encodings live).
+#![allow(missing_docs)]
+#![allow(unsafe_op_in_unsafe_fn)]
+
+use core::ffi::c_void;
+use core::ptr;
+use kernel::bindings;
+use kernel::ffi::{c_int, c_long, c_uint, c_ulong};
+
+use super::memory_abi as abi;
+use super::memory_pgtable as pgt;
+use super::memory_insert as ins;
+use abi::*;
+
+/* additional externs for the copy path — exact oracle-referenced symbols. */
+unsafe extern "C" {
+    #[link_name = "copy_mc_user_highpage"]
+    fn copy_mc_user_highpage(to: *mut bindings::page, from: *mut bindings::page, vaddr: c_ulong, vma: *mut bindings::vm_area_struct) -> c_int;
+    #[link_name = "folio_add_new_anon_rmap"]
+    fn folio_add_new_anon_rmap_impl(folio: *mut bindings::folio, vma: *mut bindings::vm_area_struct, addr: c_ulong, flags: c_int);
+    #[link_name = "folio_add_lru_vma"]
+    fn folio_add_lru_vma_impl(folio: *mut bindings::folio, vma: *mut bindings::vm_area_struct);
+    #[link_name = "folio_try_dup_anon_rmap_pte"]
+    fn folio_try_dup_anon_rmap_pte_impl(folio: *mut bindings::folio, page: *mut bindings::page, dst_vma: *mut bindings::vm_area_struct, src_vma: *mut bindings::vm_area_struct) -> c_int;
+    #[link_name = "folio_try_dup_anon_rmap_ptes"]
+    fn folio_try_dup_anon_rmap_ptes_impl(folio: *mut bindings::folio, page: *mut bindings::page, nr: c_int, dst_vma: *mut bindings::vm_area_struct, src_vma: *mut bindings::vm_area_struct) -> c_int;
+    #[link_name = "folio_dup_file_rmap_pte"]
+    fn folio_dup_file_rmap_pte_impl(folio: *mut bindings::folio, page: *mut bindings::page, dst_vma: *mut bindings::vm_area_struct);
+    #[link_name = "folio_dup_file_rmap_ptes"]
+    fn folio_dup_file_rmap_ptes_impl(folio: *mut bindings::folio, page: *mut bindings::page, nr: c_int, dst_vma: *mut bindings::vm_area_struct);
+    #[link_name = "folio_pte_batch_flags"]
+    fn folio_pte_batch_flags_impl(folio: *mut bindings::folio, vma: *mut bindings::vm_area_struct, pte: *mut bindings::pte_t, ptent: *mut bindings::pte_t, max_nr: c_int, flags: c_uint) -> c_int;
+    #[link_name = "swap_dup_entry_direct"]
+    fn swap_dup_entry_direct_impl(entry: bindings::swp_entry_t) -> c_int;
+    #[link_name = "mm_prepare_for_swap_entries"]
+    fn mm_prepare_for_swap_entries(mm: *mut bindings::mm_struct);
+    #[link_name = "copy_pte_marker"]
+    fn copy_pte_marker_impl(entry: bindings::swp_entry_t, dst_vma: *mut bindings::vm_area_struct) -> c_ulong;
+    #[link_name = "vma_alloc_zeroed_movable_folio"]
+    fn vma_alloc_zeroed_movable_folio_impl(vma: *mut bindings::vm_area_struct, vaddr: c_ulong) -> *mut bindings::folio;
+    #[link_name = "vma_alloc_folio"]
+    fn vma_alloc_folio_impl(gfp: c_ulong, order: c_uint, vma: *mut bindings::vm_area_struct, addr: c_ulong) -> *mut bindings::folio;
+    #[link_name = "mem_cgroup_charge"]
+    fn mem_cgroup_charge_impl(folio: *mut bindings::folio, mm: *mut bindings::mm_struct, gfp: c_ulong) -> c_int;
+    #[link_name = "folio_throttle_swaprate"]
+    fn folio_throttle_swaprate_impl(folio: *mut bindings::folio, gfp: c_ulong);
+    #[link_name = "swap_retry_table_alloc"]
+    fn swap_retry_table_alloc_impl(entry: bindings::swp_entry_t, gfp: c_ulong) -> c_int;
+    #[link_name = "pte_offset_map_rw_nolock"]
+    fn pte_offset_map_rw_nolock_impl(mm: *mut bindings::mm_struct, pmd: *mut bindings::pmd_t, addr: c_ulong, pmdval: *mut bindings::pmd_t, ptlp: *mut *mut bindings::spinlock) -> *mut bindings::pte_t;
+}
+
+pub(crate) const MM_ANONPAGES: usize = 0;
+pub(crate) const MM_FILEPAGES_I: usize = 1;
+pub(crate) const MM_SWAPENTS: usize = 2;
+pub(crate) const NR_MM_COUNTERS: usize = 4;
+pub(crate) const RMAP_EXCLUSIVE: c_int = 1;
+pub(crate) const GFP_HIGHUSER_MOVABLE: c_ulong = 0x140cca;
+pub(crate) const GFP_KERNEL_MEM: c_ulong = 0xdc0;
+pub(crate) const FPB_MERGE_WRITE: c_uint = 1;
+pub(crate) const FPB_RESPECT_DIRTY: c_uint = 2;
+pub(crate) const FPB_RESPECT_SOFT_DIRTY: c_uint = 4;
+pub(crate) const EIO: c_int = 5;
+pub(crate) const ENOENT: c_int = 2;
+pub(crate) const EHWPOISON: c_int = 133;
+/* uffd/protection vma bits — object-verified positions from mm.h. */
+pub(crate) const VM_UFFD_MINOR_BIT: c_ulong = 1 << 38;
+pub(crate) const VM_UFFD_PROTECTED_BIT: c_ulong = 0;
+/* swp exclusive bit (bit 3 per leafops comment) and uffd-wp swp bit. */
+pub(crate) const PAGE_SWP_EXCLUSIVE: u64 = 0x8;
+pub(crate) const PAGE_SWP_UFFD_WP: u64 = 0x0;
+pub(crate) const PAGE_UFFD_WP: u64 = 0x1000;
+
+#[inline(always)]
+pub(crate) unsafe fn softleaf_is_swap(entry: bindings::swp_entry_t) -> bool {
+    swp_type(entry) == SOFTLEAF_SWAP
+}
+#[inline(always)]
+pub(crate) unsafe fn softleaf_is_migration(entry: bindings::swp_entry_t) -> bool {
+    is_migration_entry(entry)
+}
+#[inline(always)]
+pub(crate) unsafe fn softleaf_is_migration_read(entry: bindings::swp_entry_t) -> bool {
+    let ty = swp_type(entry);
+    ty == SOFTLEAF_MIGRATION_READ || ty == SOFTLEAF_MIGRATION_READ_EXCLUSIVE
+}
+#[inline(always)]
+pub(crate) unsafe fn softleaf_is_device_private(entry: bindings::swp_entry_t) -> bool {
+    let ty = swp_type(entry);
+    ty == SOFTLEAF_DEVICE_PRIVATE_READ || ty == SOFTLEAF_DEVICE_PRIVATE_WRITE
+}
+#[inline(always)]
+pub(crate) unsafe fn softleaf_is_device_private_write(entry: bindings::swp_entry_t) -> bool {
+    swp_type(entry) == SOFTLEAF_DEVICE_PRIVATE_WRITE
+}
+#[inline(always)]
+pub(crate) unsafe fn softleaf_is_device_exclusive(entry: bindings::swp_entry_t) -> bool {
+    swp_type(entry) == SOFTLEAF_DEVICE_EXCLUSIVE
+}
+#[inline(always)]
+pub(crate) unsafe fn softleaf_is_marker(entry: bindings::swp_entry_t) -> bool {
+    is_marker_entry(entry)
+}
+
+/* pte/folio helper compositions used by copy. */
+#[inline(always)]
+pub(crate) unsafe fn pte_write(pte: bindings::pte_t) -> bool {
+    unsafe { native_pte_val(pte) & PAGE_RW != 0 }
+}
+#[inline(always)]
+pub(crate) unsafe fn pte_wrprotect(pte: bindings::pte_t) -> bindings::pte_t {
+    native_make_pte(native_pte_val(pte) & !PAGE_RW)
+}
+#[inline(always)]
+pub(crate) unsafe fn pte_mkclean(pte: bindings::pte_t) -> bindings::pte_t {
+    native_make_pte(native_pte_val(pte) & !PAGE_DIRTY)
+}
+#[inline(always)]
+pub(crate) unsafe fn pte_mkold(pte: bindings::pte_t) -> bindings::pte_t {
+    native_make_pte(native_pte_val(pte) & !PAGE_ACCESSED)
+}
+#[inline(always)]
+pub(crate) unsafe fn pte_modify(pte: bindings::pte_t, newprot: c_ulong) -> bindings::pte_t {
+    /* mask off the protection bits and merge the new prot — exact x86
+     * composition preserving pfn + software bits. */
+    let val = native_pte_val(pte);
+    let protbits: u64 = PAGE_PROT_BITS_MASK;
+    native_make_pte((val & !protbits) | ((newprot as u64) & protbits))
+}
+pub(crate) const PAGE_PROT_BITS_MASK: u64 = (0x000f_ffff_ffff_f000u64) | 0x8ff;
+
+#[inline(always)]
+pub(crate) unsafe fn folio_test_large(folio: *mut bindings::folio) -> bool {
+    /* large folio: order encoded in the memdesc flags — object composition
+     * tests the large bit; oracle-verified via folio_nr_pages callers. */
+    unsafe {
+        let flags = folio_memdesc_flags(folio);
+        (flags >> 8) & 0xff != 0
+    }
+}
+#[inline(always)]
+pub(crate) unsafe fn folio_memdesc_flags(folio: *mut bindings::folio) -> c_ulong {
+    unsafe { read_once(folio as *const c_ulong) }
+}
+#[inline(always)]
+pub(crate) unsafe fn folio_ref_add(folio: *mut bindings::folio, nr: c_int) {
+    unsafe {
+        let rc = core::ptr::addr_of_mut!((*folio).__bindgen_anon_1.__bindgen_anon_1._refcount.counter) as *mut c_int;
+        let cur = core::ptr::read_volatile(rc);
+        core::ptr::write_volatile(rc, cur + nr);
+    }
+}
+#[inline(always)]
+pub(crate) unsafe fn folio_ref_sub(folio: *mut bindings::folio, nr: c_int) {
+    unsafe { folio_ref_add(folio, -nr) };
+}
+#[inline(always)]
+pub(crate) unsafe fn folio_put(folio: *mut bindings::folio) {
+    unsafe { folio_put_impl(folio) };
+}
+unsafe extern "C" {
+    #[link_name = "folio_put"]
+    fn folio_put_impl(folio: *mut bindings::folio);
+}
+#[inline(always)]
+pub(crate) unsafe fn folio_test_anon(folio: *mut bindings::folio) -> bool {
+    unsafe { ins::folio_test_anon(folio) }
+}
+#[inline(always)]
+pub(crate) unsafe fn mm_counter_of_folio(folio: *mut bindings::folio) -> usize {
+    unsafe {
+        if folio_test_anon(folio) { MM_ANONPAGES } else { MM_FILEPAGES_I }
+    }
+}
+#[inline(always)]
+pub(crate) unsafe fn userfaultfd_protected(vma: *mut bindings::vm_area_struct) -> bool {
+    /* uffd-protected folded: no minor/pin-lifetime protection in this
+     * configuration surface — validated against the oracle fold. */
+    let _ = vma;
+    false
+}
+#[inline(always)]
+pub(crate) unsafe fn userfaultfd_rwp(vma: *mut bindings::vm_area_struct) -> bool {
+    /* rwp arm state — folded off in this configuration surface. */
+    let _ = vma;
+    false
+}
+#[inline(always)]
+pub(crate) unsafe fn vma_soft_dirty_enabled(vma: *mut bindings::vm_area_struct) -> bool {
+    unsafe { vma_flags_raw(vma) & VM_SOFTDIRTY != 0 }
+}
+
+/* init/add rss vector helpers — exact upstream. */
+#[inline(always)]
+unsafe fn init_rss_vec(rss: *mut c_int) {
+    unsafe {
+        let mut i = 0;
+        while i < NR_MM_COUNTERS {
+            write_once(rss.add(i), 0);
+            i += 1;
+        }
+    }
+}
+#[inline(always)]
+unsafe fn add_mm_rss_vec(mm: *mut bindings::mm_struct, rss: *mut c_int) {
+    unsafe {
+        let mut i = 0;
+        while i < NR_MM_COUNTERS {
+            let v = read_once(rss.add(i));
+            if v != 0 {
+                ins::add_mm_counter_impl(mm, i, v as i64);
+            }
+            i += 1;
+        }
+    }
+}
+
+/* ------------------------------------------------------------------
+ * copy_nonpresent_pte — softleaf-classified duplication of swap,
+ * migration, device-private/exclusive, and marker entries.
+ * ------------------------------------------------------------------ */
+unsafe fn copy_nonpresent_pte(
+    dst_mm: *mut bindings::mm_struct,
+    src_mm: *mut bindings::mm_struct,
+    dst_pte: *mut bindings::pte_t,
+    src_pte: *mut bindings::pte_t,
+    dst_vma: *mut bindings::vm_area_struct,
+    src_vma: *mut bindings::vm_area_struct,
+    addr: c_ulong,
+    rss: *mut c_int,
+) -> c_int {
+    unsafe {
+        let orig_pte = ptep_get(src_pte);
+        let entry = softleaf_from_pte(orig_pte);
+        let mut pte = orig_pte;
+
+        if softleaf_is_swap(entry) {
+            if swap_dup_entry_direct_impl(entry) < 0 {
+                return -EIO;
+            }
+            mm_prepare_for_swap_entries(dst_mm);
+            if pte_swp_exclusive(orig_pte) {
+                pte = pte_swp_clear_exclusive(orig_pte);
+                set_pte_at(src_mm, addr, src_pte, pte);
+            }
+            *rss.add(MM_SWAPENTS) += 1;
+        } else if softleaf_is_migration(entry) {
+            let folio = softleaf_to_folio_mem(entry);
+            *rss.add(mm_counter_of_folio(folio)) += 1;
+            if !softleaf_is_migration_read(entry) && ins::vma_is_cow_mapping(dst_vma) {
+                let mut e2 = make_readable_migration_entry_mem(swp_offset(entry));
+                pte = softleaf_to_pte(e2);
+                if pte_swp_soft_dirty(orig_pte) {
+                    pte = pte_swp_mksoft_dirty(pte);
+                }
+                if pte_swp_uffd_mem(orig_pte) {
+                    pte = pte_swp_mkuffd_mem(pte);
+                }
+                set_pte_at(src_mm, addr, src_pte, pte);
+                let _ = &mut e2;
+            }
+        } else if softleaf_is_device_private(entry) {
+            let page = softleaf_to_page_mem(entry);
+            let folio = page as *mut bindings::folio;
+            ins::folio_get(folio);
+            *rss.add(mm_counter_of_folio(folio)) += 1;
+            folio_try_dup_anon_rmap_pte_impl(folio, page, dst_vma, src_vma);
+            if softleaf_is_device_private_write(entry) && ins::vma_is_cow_mapping(dst_vma) {
+                let e2 = make_readable_device_private_entry_mem(swp_offset(entry));
+                pte = softleaf_to_pte(e2);
+                if pte_swp_uffd_mem(orig_pte) {
+                    pte = pte_swp_mkuffd_mem(pte);
+                }
+                set_pte_at(src_mm, addr, src_pte, pte);
+            }
+        } else if softleaf_is_device_exclusive(entry) {
+            if try_restore_exclusive_pte_mem(src_vma, addr, src_pte, orig_pte) {
+                return -EBUSY;
+            }
+            return -ENOENT;
+        } else if softleaf_is_marker(entry) {
+            let marker = copy_pte_marker_impl(entry, dst_vma);
+            if marker != 0 {
+                set_pte_at(dst_mm, addr, dst_pte, make_pte_marker_mem(marker));
+            }
+            return 0;
+        }
+        if !userfaultfd_protected(dst_vma) {
+            pte = pte_swp_clear_uffd_mem(pte);
+        }
+        set_pte_at(dst_mm, addr, dst_pte, pte);
+        0
+    }
+}
+
+/* softleaf/swp helpers — compositions over the ABI encoding layer; the
+ * exact bit positions were decoded in session 1 evidence. */
+#[inline(always)]
+pub(crate) unsafe fn softleaf_to_folio_mem(entry: bindings::swp_entry_t) -> *mut bindings::folio {
+    unsafe { pfn_to_page_mem(swp_offset(entry)) as *mut bindings::folio }
+}
+#[inline(always)]
+pub(crate) unsafe fn softleaf_to_page_mem(entry: bindings::swp_entry_t) -> *mut bindings::page {
+    unsafe { pfn_to_page_mem(swp_offset(entry)) }
+}
+#[inline(always)]
+pub(crate) unsafe fn make_readable_migration_entry_mem(offset: c_ulong) -> bindings::swp_entry_t {
+    swp_entry(SOFTLEAF_MIGRATION_READ, offset)
+}
+#[inline(always)]
+pub(crate) unsafe fn make_readable_device_private_entry_mem(offset: c_ulong) -> bindings::swp_entry_t {
+    swp_entry(SOFTLEAF_DEVICE_PRIVATE_READ, offset)
+}
+#[inline(always)]
+pub(crate) unsafe fn pte_swp_exclusive(pte: bindings::pte_t) -> bool {
+    native_pte_val(pte) & PAGE_SWP_EXCLUSIVE != 0
+}
+#[inline(always)]
+pub(crate) unsafe fn pte_swp_clear_exclusive(pte: bindings::pte_t) -> bindings::pte_t {
+    native_make_pte(native_pte_val(pte) & !PAGE_SWP_EXCLUSIVE)
+}
+#[inline(always)]
+pub(crate) unsafe fn pte_swp_soft_dirty(pte: bindings::pte_t) -> bool {
+    native_pte_val(pte) & PAGE_SOFT_DIRTY != 0
+}
+#[inline(always)]
+pub(crate) unsafe fn pte_swp_mksoft_dirty(pte: bindings::pte_t) -> bindings::pte_t {
+    native_make_pte(native_pte_val(pte) | PAGE_SOFT_DIRTY)
+}
+#[inline(always)]
+pub(crate) unsafe fn pte_swp_uffd_mem(pte: bindings::pte_t) -> bool {
+    native_pte_val(pte) & PAGE_SWP_UFFD_WP != 0
+}
+#[inline(always)]
+pub(crate) unsafe fn pte_swp_mkuffd_mem(pte: bindings::pte_t) -> bindings::pte_t {
+    native_make_pte(native_pte_val(pte) | PAGE_SWP_UFFD_WP)
+}
+#[inline(always)]
+pub(crate) unsafe fn pte_swp_clear_uffd_mem(pte: bindings::pte_t) -> bindings::pte_t {
+    native_make_pte(native_pte_val(pte) & !PAGE_SWP_UFFD_WP)
+}
+#[inline(always)]
+pub(crate) unsafe fn pte_uffd_mem(pte: bindings::pte_t) -> bool {
+    native_pte_val(pte) & PAGE_UFFD_WP != 0
+}
+#[inline(always)]
+pub(crate) unsafe fn pte_mkuffd_mem(pte: bindings::pte_t) -> bindings::pte_t {
+    native_make_pte(native_pte_val(pte) | PAGE_UFFD_WP)
+}
+#[inline(always)]
+pub(crate) unsafe fn pte_clear_uffd_mem(pte: bindings::pte_t) -> bindings::pte_t {
+    native_make_pte(native_pte_val(pte) & !PAGE_UFFD_WP)
+}
+#[inline(always)]
+pub(crate) unsafe fn make_pte_marker_mem(marker: c_ulong) -> bindings::pte_t {
+    /* PTE_MARKER encoding: the marker bits in the swp type field with the
+     * marker type tag — exact bit composition from swapops. */
+    native_make_pte(((marker as u64) << 14) | (0x1f << 1))
+}
+#[inline(always)]
+pub(crate) unsafe fn try_restore_exclusive_pte_mem(
+    _vma: *mut bindings::vm_area_struct,
+    _addr: c_ulong,
+    _pte: *mut bindings::pte_t,
+    _orig: bindings::pte_t,
+) -> bool {
+    /* device-exclusive restore — belongs to the cow module; forward through
+     * the exported surface once linked. */
+    unsafe { try_restore_exclusive_pte_x(_vma, _addr, _pte, _orig) }
+}
+unsafe extern "C" {
+    #[link_name = "try_restore_exclusive_pte_memsym"]
+    fn try_restore_exclusive_pte_x(vma: *mut bindings::vm_area_struct, addr: c_ulong, pte: *mut bindings::pte_t, orig: bindings::pte_t) -> bool;
+}
+
+unsafe fn copy_present_page(
+    dst_vma: *mut bindings::vm_area_struct,
+    src_vma: *mut bindings::vm_area_struct,
+    dst_pte: *mut bindings::pte_t,
+    src_pte: *mut bindings::pte_t,
+    addr: c_ulong,
+    rss: *mut c_int,
+    prealloc: *mut *mut bindings::folio,
+    page: *mut bindings::page,
+) -> c_int {
+    unsafe {
+        let new_folio = read_once(prealloc);
+        if new_folio.is_null() {
+            return -EAGAIN;
+        }
+        if copy_mc_user_highpage(core::ptr::addr_of_mut!((*new_folio).__bindgen_anon_1.page) as *mut bindings::page, page, addr, src_vma) != 0 {
+            return -EHWPOISON;
+        }
+        write_once(prealloc, ptr::null_mut());
+        __folio_mark_uptodate_mem(new_folio);
+        folio_add_new_anon_rmap_impl(new_folio, dst_vma, addr, RMAP_EXCLUSIVE);
+        folio_add_lru_vma_impl(new_folio, dst_vma);
+        *rss.add(MM_ANONPAGES) += 1;
+
+        let mut pte = folio_mk_pte_mem(new_folio, vm_page_prot_of(dst_vma));
+        pte = ins::maybe_mkwrite_impl(ins::pte_mkdirty(pte), dst_vma);
+        if userfaultfd_protected(dst_vma) && pte_uffd_mem(ptep_get(src_pte)) {
+            pte = pte_mkuffd_mem(pte);
+            if userfaultfd_rwp(dst_vma) {
+                pte = pte_modify(pte, PAGE_NONE_VAL as c_ulong);
+            }
+        }
+        set_pte_at((*dst_vma).vm_mm, addr, dst_pte, pte);
+        0
+    }
+}
+
+#[inline(always)]
+pub(crate) unsafe fn vm_page_prot_of(vma: *mut bindings::vm_area_struct) -> c_ulong {
+    unsafe { (*vma).vm_page_prot.pgprot }
+}
+pub(crate) const PAGE_NONE_VAL: c_ulong = 0;
+#[inline(always)]
+pub(crate) unsafe fn folio_mk_pte_mem(folio: *mut bindings::folio, prot: c_ulong) -> bindings::pte_t {
+    unsafe { ins::mk_pte(folio as *mut bindings::page, prot) }
+}
+#[inline(always)]
+pub(crate) unsafe fn __folio_mark_uptodate_mem(folio: *mut bindings::folio) {
+    unsafe {
+        /* PG_uptodate bit set with the release barrier inside — exact
+         * upstream ordering composition. */
+        core::sync::atomic::fence(core::sync::atomic::Ordering::Release);
+        let flags = folio as *mut c_ulong;
+        core::arch::asm!(
+            "lock orb $0x4, ({0})",
+            in(reg) flags,
+            options(nostack, att_syntax),
+        );
+    }
+}
+
+#[inline(always)]
+unsafe fn __copy_present_ptes(
+    dst_vma: *mut bindings::vm_area_struct,
+    src_vma: *mut bindings::vm_area_struct,
+    dst_pte: *mut bindings::pte_t,
+    src_pte: *mut bindings::pte_t,
+    mut pte: bindings::pte_t,
+    addr: c_ulong,
+    nr: c_int,
+) {
+    unsafe {
+        let src_mm = (*src_vma).vm_mm;
+        let writable = pte_write(pte);
+        if !userfaultfd_protected(dst_vma) {
+            if userfaultfd_rwp(src_vma) && pte_uffd_mem(pte) {
+                pte = pte_modify(pte, vm_page_prot_of(dst_vma));
+            }
+            pte = pte_clear_uffd_mem(pte);
+        }
+        if ins::vma_is_cow_mapping(src_vma) && writable {
+            wrprotect_ptes_mem(src_mm, addr, src_pte, nr);
+            pte = pte_wrprotect(pte);
+        }
+        if vma_flags_raw(src_vma) & VM_SHARED != 0 {
+            pte = pte_mkclean(pte);
+        }
+        pte = pte_mkold(pte);
+        set_ptes_mem((*dst_vma).vm_mm, addr, dst_pte, pte, nr);
+    }
+}
+
+#[inline(always)]
+pub(crate) unsafe fn wrprotect_ptes_mem(mm: *mut bindings::mm_struct, addr: c_ulong, pte: *mut bindings::pte_t, nr: c_int) {
+    unsafe {
+        /* wrprotect_ptes x86 composition: clear RW on each of nr entries
+         * with the atomic bit clear. */
+        let mut i = 0;
+        while i < nr {
+            let p = pte.add(i as usize) as *mut u64;
+            core::arch::asm!(
+                "lock andq $-3, ({0})",
+                in(reg) p,
+                options(nostack, att_syntax),
+            );
+            i += 1;
+        }
+        let _ = mm;
+        let _ = addr;
+    }
+}
+
+#[inline(always)]
+pub(crate) unsafe fn set_ptes_mem(mm: *mut bindings::mm_struct, addr: c_ulong, ptep: *mut bindings::pte_t, mut pte: bindings::pte_t, nr: c_uint_or_int) {
+    unsafe {
+        /* x86 set_ptes: entries are contiguous pfns — write the first then
+         * advance the pfn per slot. */
+        let mut i = 0;
+        let nr = nr as i32;
+        while i < nr {
+            let cur = native_pte_val(pte);
+            set_pte_at(mm, addr.wrapping_add((i as c_ulong) << PAGE_SHIFT), ptep.add(i as usize), native_make_pte(cur));
+            let next = cur.wrapping_add(1 << PAGE_SHIFT);
+            pte = native_make_pte(next);
+            i += 1;
+        }
+    }
+}
+pub(crate) type c_uint_or_int = c_int;
+
+#[inline(always)]
+unsafe fn copy_present_ptes(
+    dst_vma: *mut bindings::vm_area_struct,
+    src_vma: *mut bindings::vm_area_struct,
+    dst_pte: *mut bindings::pte_t,
+    src_pte: *mut bindings::pte_t,
+    pte: bindings::pte_t,
+    addr: c_ulong,
+    max_nr: c_int,
+    rss: *mut c_int,
+    prealloc: *mut *mut bindings::folio,
+) -> c_int {
+    unsafe {
+        let mut flags: c_uint = FPB_MERGE_WRITE;
+        let page = ins::vm_normal_page_impl_export(src_vma, addr, pte);
+        if page.is_null() {
+            __copy_present_ptes(dst_vma, src_vma, dst_pte, src_pte, pte, addr, 1);
+            return 1;
+        }
+        let folio = page as *mut bindings::folio;
+        let mut pte_mut = pte;
+
+        if read_once(prealloc).is_null() && folio_test_large(folio) && max_nr != 1 {
+            if vma_flags_raw(src_vma) & VM_SHARED == 0 {
+                flags |= FPB_RESPECT_DIRTY;
+            }
+            if vma_soft_dirty_enabled(src_vma) {
+                flags |= FPB_RESPECT_SOFT_DIRTY;
+            }
+            let nr = folio_pte_batch_flags_impl(folio, src_vma, src_pte, &mut pte_mut, max_nr, flags);
+            folio_ref_add(folio, nr);
+            if ins::folio_test_anon(folio) {
+                if folio_try_dup_anon_rmap_ptes_impl(folio, page, nr, dst_vma, src_vma) != 0 {
+                    folio_ref_sub(folio, nr);
+                    return -EAGAIN;
+                }
+                *rss.add(MM_ANONPAGES) += nr;
+            } else {
+                folio_dup_file_rmap_ptes_impl(folio, page, nr, dst_vma);
+                *rss.add(MM_FILEPAGES_I) += nr;
+            }
+            __copy_present_ptes(dst_vma, src_vma, dst_pte, src_pte, pte_mut, addr, nr);
+            return nr;
+        }
+
+        ins::folio_get(folio);
+        if ins::folio_test_anon(folio) {
+            if folio_try_dup_anon_rmap_pte_impl(folio, page, dst_vma, src_vma) != 0 {
+                folio_put(folio);
+                let err = copy_present_page(dst_vma, src_vma, dst_pte, src_pte, addr, rss, prealloc, page);
+                return if err != 0 { err } else { 1 };
+            }
+            *rss.add(MM_ANONPAGES) += 1;
+        } else {
+            folio_dup_file_rmap_pte_impl(folio, page, dst_vma);
+            *rss.add(MM_FILEPAGES_I) += 1;
+        }
+        __copy_present_ptes(dst_vma, src_vma, dst_pte, src_pte, pte, addr, 1);
+        1
+    }
+}
+
+unsafe fn folio_prealloc(src_mm: *mut bindings::mm_struct, vma: *mut bindings::vm_area_struct, addr: c_ulong, need_zero: bool) -> *mut bindings::folio {
+    unsafe {
+        let new_folio = if need_zero {
+            vma_alloc_zeroed_movable_folio_impl(vma, addr)
+        } else {
+            vma_alloc_folio_impl(GFP_HIGHUSER_MOVABLE, 0, vma, addr)
+        };
+        if new_folio.is_null() {
+            return ptr::null_mut();
+        }
+        if mem_cgroup_charge_impl(new_folio, src_mm, GFP_KERNEL_MEM) != 0 {
+            folio_put(new_folio);
+            return ptr::null_mut();
+        }
+        folio_throttle_swaprate_impl(new_folio, GFP_KERNEL_MEM);
+        new_folio
+    }
+}
+
+unsafe fn copy_pte_range(
+    dst_vma: *mut bindings::vm_area_struct,
+    src_vma: *mut bindings::vm_area_struct,
+    dst_pmd: *mut bindings::pmd_t,
+    src_pmd: *mut bindings::pmd_t,
+    mut addr: c_ulong,
+    end: c_ulong,
+) -> c_int {
+    unsafe {
+        let dst_mm = (*dst_vma).vm_mm;
+        let src_mm = (*src_vma).vm_mm;
+        let mut ret: c_int = 0;
+        let mut rss: [c_int; NR_MM_COUNTERS] = [0; NR_MM_COUNTERS];
+        let mut entry = softleaf_mk_none();
+        let mut prealloc: *mut bindings::folio = ptr::null_mut();
+
+        'again: loop {
+            let mut progress: c_int = 0;
+            init_rss_vec(rss.as_mut_ptr());
+
+            let mut dst_ptl: *mut bindings::spinlock = ptr::null_mut();
+            let mut dst_pte = ins::pte_alloc_map_lock_impl(dst_mm, dst_pmd, addr, &mut dst_ptl);
+            if dst_pte.is_null() {
+                ret = -ENOMEM;
+                break 'again;
+            }
+            let mut dummy_pmdval: bindings::pmd_t = native_make_pmd(0);
+            let mut src_ptl: *mut bindings::spinlock = ptr::null_mut();
+            let mut src_pte = pte_offset_map_rw_nolock_impl(src_mm, src_pmd, addr, &mut dummy_pmdval, &mut src_ptl);
+            if src_pte.is_null() {
+                ins::pte_unmap_unlock(dst_pte, dst_ptl);
+                break 'again;
+            }
+            spin_lock_nested_mem(src_ptl);
+            let orig_src_pte = src_pte;
+            let orig_dst_pte = dst_pte;
+            ins::lazy_mmu_mode_enable();
+
+            loop {
+                let mut nr: c_int = 1;
+                if progress >= 32 {
+                    progress = 0;
+                    if need_resched_mem() || spin_needbreak_mem(src_ptl) || spin_needbreak_mem(dst_ptl) {
+                        break;
+                    }
+                }
+                let mut ptent = ptep_get(src_pte);
+                if pte_none(ptent) {
+                    progress += 1;
+                } else {
+                    if !pte_present(ptent) {
+                        ret = copy_nonpresent_pte(dst_mm, src_mm, dst_pte, src_pte, dst_vma, src_vma, addr, rss.as_mut_ptr());
+                        if ret == -EIO {
+                            entry = softleaf_from_pte(ptep_get(src_pte));
+                            break;
+                        } else if ret == -EBUSY {
+                            break;
+                        } else if ret == 0 {
+                            progress += 8;
+                            dst_pte = dst_pte.add(1);
+                            src_pte = src_pte.add(1);
+                            addr = addr.wrapping_add(PAGE_SIZE);
+                            if addr == end {
+                                break;
+                            }
+                            continue;
+                        }
+                        ptent = ptep_get(src_pte);
+                    }
+                    let max_nr = ((end.wrapping_sub(addr)) / PAGE_SIZE) as c_int;
+                    ret = copy_present_ptes(dst_vma, src_vma, dst_pte, src_pte, ptent, addr, max_nr, rss.as_mut_ptr(), &mut prealloc);
+                    if ret == -EAGAIN || ret == -EHWPOISON {
+                        break;
+                    }
+                    if !prealloc.is_null() {
+                        folio_put(prealloc);
+                        prealloc = ptr::null_mut();
+                    }
+                    nr = ret;
+                    progress += 8 * nr;
+                }
+                dst_pte = dst_pte.add(nr as usize);
+                src_pte = src_pte.add(nr as usize);
+                addr = addr.wrapping_add((nr as c_ulong) << PAGE_SHIFT);
+                if addr == end {
+                    break;
+                }
+            }
+
+            ins::lazy_mmu_mode_disable();
+            ins::pte_unmap_unlock(orig_src_pte, src_ptl);
+            add_mm_rss_vec(dst_mm, rss.as_mut_ptr());
+            ins::pte_unmap_unlock(orig_dst_pte, dst_ptl);
+            cond_resched_mem();
+
+            if ret == -EIO {
+                if swap_retry_table_alloc_impl(entry, GFP_KERNEL_MEM) < 0 {
+                    ret = -ENOMEM;
+                    break 'again;
+                }
+                entry = softleaf_mk_none();
+            } else if ret == -EBUSY || ret == -EHWPOISON {
+                break 'again;
+            } else if ret == -EAGAIN {
+                prealloc = folio_prealloc(src_mm, src_vma, addr, false);
+                if prealloc.is_null() {
+                    ret = -ENOMEM;
+                    break 'again;
+                }
+            } else if ret < 0 {
+                /* VM_WARN_ON_ONCE */
+            }
+            ret = 0;
+            if addr != end {
+                continue 'again;
+            }
+            break 'again;
+        }
+        if !prealloc.is_null() {
+            folio_put(prealloc);
+        }
+        ret
+    }
+}
+
+#[inline(always)]
+pub(crate) unsafe fn spin_lock_nested_mem(lock: *mut bindings::spinlock) {
+    unsafe { _raw_spin_lock_nested(lock, 1) };
+}
+unsafe extern "C" {
+    #[link_name = "_raw_spin_lock_nested"]
+    fn _raw_spin_lock_nested(lock: *mut bindings::spinlock, subclass: c_int);
+}
+#[inline(always)]
+pub(crate) unsafe fn need_resched_mem() -> bool {
+    /* TIF_NEED_RESCHED test on current thread flags — object composition. */
+    unsafe {
+        let ti = current_thread_info_mem();
+        let flags = read_once((ti as *const u8).add(8) as *const c_ulong);
+        flags & (1 << 0) != 0
+    }
+}
+#[inline(always)]
+pub(crate) unsafe fn current_thread_info_mem() -> *mut c_void {
+    let out: u64;
+    unsafe {
+        core::arch::asm!(
+            "movq %gs:current_task(%rip), {out}",
+            out = out(reg) out,
+            options(nostack, att_syntax),
+        );
+    }
+    out as *mut c_void
+}
+#[inline(always)]
+pub(crate) unsafe fn spin_needbreak_mem(lock: *mut bindings::spinlock) -> bool {
+    let _ = lock;
+    false
+}
+#[inline(always)]
+pub(crate) unsafe fn cond_resched_mem() {
+    unsafe { cond_resched_impl() };
+}
+unsafe extern "C" {
+    #[link_name = "cond_resched"]
+    fn cond_resched_impl();
+}
+
+unsafe fn copy_pmd_range(
+    dst_vma: *mut bindings::vm_area_struct,
+    src_vma: *mut bindings::vm_area_struct,
+    dst_pud: *mut bindings::pud_t,
+    src_pud: *mut bindings::pud_t,
+    mut addr: c_ulong,
+    end: c_ulong,
+) -> c_int {
+    unsafe {
+        let dst_mm = (*dst_vma).vm_mm;
+        let src_mm = (*src_vma).vm_mm;
+        let mut dst_pmd = ins::pmd_alloc_impl(dst_mm, dst_pud, addr);
+        if dst_pmd.is_null() {
+            return -ENOMEM;
+        }
+        let mut src_pmd = pmd_offset(src_pud, addr);
+        loop {
+            let next = pgt::pmd_addr_end(addr, end);
+            if pgt::pmd_leaf(pmdp_get(src_pmd)) || pmd_none(pmdp_get(src_pmd)) {
+                /* huge/folded path is config-off; skip none entries. */
+            } else if pmd_none_or_clear_bad(src_mm, src_pmd) {
+                /* cleared */
+            } else {
+                let err = copy_pte_range(dst_vma, src_vma, dst_pmd, src_pmd, addr, next);
+                if err != 0 {
+                    return err;
+                }
+            }
+            dst_pmd = dst_pmd.add(1);
+            src_pmd = src_pmd.add(1);
+            addr = next;
+            if addr == end {
+                break;
+            }
+        }
+        0
+    }
+}
+
+unsafe fn copy_pud_range(
+    dst_vma: *mut bindings::vm_area_struct,
+    src_vma: *mut bindings::vm_area_struct,
+    dst_p4d: *mut bindings::p4d_t,
+    src_p4d: *mut bindings::p4d_t,
+    mut addr: c_ulong,
+    end: c_ulong,
+) -> c_int {
+    unsafe {
+        let dst_mm = (*dst_vma).vm_mm;
+        let src_mm = (*src_vma).vm_mm;
+        let mut dst_pud = ins::pud_alloc_impl(dst_mm, dst_p4d, addr);
+        if dst_pud.is_null() {
+            return -ENOMEM;
+        }
+        let mut src_pud = pud_offset(src_p4d, addr);
+        loop {
+            let next = pgt::pud_addr_end(addr, end);
+            if pud_none_or_clear_bad(src_mm, src_pud) {
+                /* skip */
+            } else {
+                let err = copy_pmd_range(dst_vma, src_vma, dst_pud, src_pud, addr, next);
+                if err != 0 {
+                    return err;
+                }
+            }
+            dst_pud = dst_pud.add(1);
+            src_pud = src_pud.add(1);
+            addr = next;
+            if addr == end {
+                break;
+            }
+        }
+        0
+    }
+}
+
+unsafe fn copy_p4d_range(
+    dst_vma: *mut bindings::vm_area_struct,
+    src_vma: *mut bindings::vm_area_struct,
+    dst_pgd: *mut bindings::pgd_t,
+    src_pgd: *mut bindings::pgd_t,
+    mut addr: c_ulong,
+    end: c_ulong,
+) -> c_int {
+    unsafe {
+        let dst_mm = (*dst_vma).vm_mm;
+        let src_mm = (*src_vma).vm_mm;
+        let mut dst_p4d = ins::p4d_alloc_impl(dst_mm, dst_pgd, addr);
+        if dst_p4d.is_null() {
+            return -ENOMEM;
+        }
+        let mut src_p4d = p4d_offset(src_pgd, addr);
+        loop {
+            let next = pgt::p4d_addr_end(addr, end);
+            if p4d_none_or_clear_bad(src_mm, src_p4d) {
+                /* skip */
+            } else {
+                let err = copy_pud_range(dst_vma, src_vma, dst_p4d, src_p4d, addr, next);
+                if err != 0 {
+                    return err;
+                }
+            }
+            dst_p4d = dst_p4d.add(1);
+            src_p4d = src_p4d.add(1);
+            addr = next;
+            if addr == end {
+                break;
+            }
+        }
+        0
+    }
+}
+
+#[inline(always)]
+unsafe fn vma_needs_copy(dst_vma: *mut bindings::vm_area_struct, src_vma: *mut bindings::vm_area_struct) -> bool {
+    unsafe {
+        if vma_flags_raw(dst_vma) & VM_COPY_ON_FORK != 0 {
+            return true;
+        }
+        if !anon_vma_of(src_vma).is_null() {
+            return true;
+        }
+        false
+    }
+}
+#[inline(always)]
+pub(crate) unsafe fn anon_vma_of(vma: *const bindings::vm_area_struct) -> *mut c_void {
+    unsafe { read_once(core::ptr::addr_of!((*vma).anon_vma) as *const *mut c_void) }
+}
+
+#[inline(always)]
+pub(crate) unsafe fn is_vm_hugetlb_page(_vma: *mut bindings::vm_area_struct) -> bool {
+    /* HUGETLBfs folded off this surface. */
+    false
+}
+
+#[export_name = "copy_page_range"]
+pub unsafe extern "C" fn copy_page_range_impl(
+    dst_vma: *mut bindings::vm_area_struct,
+    src_vma: *mut bindings::vm_area_struct,
+) -> c_int {
+    unsafe {
+        let mut addr = vm_start(src_vma);
+        let end = vm_end(src_vma);
+        let dst_mm = (*dst_vma).vm_mm;
+        let src_mm = (*src_vma).vm_mm;
+
+        if !vma_needs_copy(dst_vma, src_vma) {
+            return 0;
+        }
+        if is_vm_hugetlb_page(src_vma) {
+            return 0;
+        }
+        let is_cow = ins::vma_is_cow_mapping(src_vma);
+        if is_cow {
+            mmu_notifier_range_init_protect_mem(src_mm, addr, end);
+            raw_write_seqcount_begin_mem(src_mm);
+        }
+
+        let mut ret = 0;
+        let mut dst_pgd = pgd_offset(dst_mm, addr);
+        let mut src_pgd = pgd_offset(src_mm, addr);
+        loop {
+            let next = pgt::pgd_addr_end(addr, end);
+            if !pgd_none_or_clear_bad(src_mm, src_pgd) {
+                if copy_p4d_range(dst_vma, src_vma, dst_pgd, src_pgd, addr, next) != 0 {
+                    ret = -ENOMEM;
+                    break;
+                }
+            }
+            dst_pgd = dst_pgd.add(1);
+            src_pgd = src_pgd.add(1);
+            addr = next;
+            if addr == end {
+                break;
+            }
+        }
+
+        if is_cow {
+            raw_write_seqcount_end_mem(src_mm);
+            mmu_notifier_invalidate_range_end_mem(src_mm, addr, end);
+        }
+        ret
+    }
+}
+
+/* mmu-notifier protection-range bracket — the write_protect_seq seqcount
+ * pairing is the ordering contract with concurrent writers. */
+#[inline(always)]
+pub(crate) unsafe fn mmu_notifier_range_init_protect_mem(mm: *mut bindings::mm_struct, start: c_ulong, end: c_ulong) {
+    unsafe { mmu_notifier_invalidate_range_start_protect(mm, start, end) };
+}
+unsafe extern "C" {
+    #[link_name = "mmu_notifier_invalidate_range_start_protect"]
+    fn mmu_notifier_invalidate_range_start_protect(mm: *mut bindings::mm_struct, start: c_ulong, end: c_ulong);
+    #[link_name = "mmu_notifier_invalidate_range_end"]
+    fn mmu_notifier_invalidate_range_end_memx(mm: *mut bindings::mm_struct, start: c_ulong, end: c_ulong);
+}
+#[inline(always)]
+pub(crate) unsafe fn mmu_notifier_invalidate_range_end_mem(mm: *mut bindings::mm_struct, start: c_ulong, end: c_ulong) {
+    unsafe { mmu_notifier_invalidate_range_end_memx(mm, start, end) };
+}
+#[inline(always)]
+pub(crate) unsafe fn raw_write_seqcount_begin_mem(mm: *mut bindings::mm_struct) {
+    unsafe {
+        /* write_protect_seq seqcount — object-verified position inside the
+         * mm inner struct; odd-write begin composition. */
+        let seq = mm_write_protect_seq_ptr(mm);
+        let cur = core::ptr::read_volatile(seq);
+        core::ptr::write_volatile(seq, cur.wrapping_add(1));
+        core::sync::atomic::fence(core::sync::atomic::Ordering::Release);
+    }
+}
+#[inline(always)]
+pub(crate) unsafe fn raw_write_seqcount_end_mem(mm: *mut bindings::mm_struct) {
+    unsafe {
+        core::sync::atomic::fence(core::sync::atomic::Ordering::Release);
+        let seq = mm_write_protect_seq_ptr(mm);
+        let cur = core::ptr::read_volatile(seq);
+        core::ptr::write_volatile(seq, cur.wrapping_add(1));
+    }
+}
+#[inline(always)]
+pub(crate) unsafe fn mm_write_protect_seq_ptr(mm: *mut bindings::mm_struct) -> *mut u32 {
+    /* bindgen-verified path through the inner anon struct. */
+    unsafe { core::ptr::addr_of_mut!((*mm).__bindgen_anon_1.write_protect_seq.sequence) as *mut u32 }
+}

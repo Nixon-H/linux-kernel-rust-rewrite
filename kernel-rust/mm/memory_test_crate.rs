@@ -11,3 +11,5 @@ mod memory_pgtable;
 mod memory_insert;
 #[path = "/home/nixon/linux-kernel-rust-rewrite/kernel-rust/mm/memory_init.rs"]
 mod memory_init;
+#[path = "/home/nixon/linux-kernel-rust-rewrite/kernel-rust/mm/memory_copy.rs"]
+mod memory_copy;
