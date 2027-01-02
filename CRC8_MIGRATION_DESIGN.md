@@ -6,7 +6,7 @@ Upstream implementation: Linux 7.3.7 `lib/crc/crc8.c` behind `include/linux/crc8
 
 Repository implementation: `crates/kernel-core/src/crc8.rs`.
 
-Status: **implemented and host/differential tested; not integrated into an upstream kernel build and not counted as migrated coverage**.
+Status: **implemented and host/differential tested; Option-B Rust kernel module built and booted in QEMU with an in-kernel Rust-vs-C differential check; not yet replacing the C implementation and not counted as migrated coverage**.
 
 ## Why this is the first leaf candidate
 
@@ -46,13 +46,15 @@ Use Option B as the first integration experiment, then Option A only after Rust-
 
 ## Required validation before migration credit
 
-1. Compile in a Rust-for-Linux enabled kernel configuration.
-2. Run deterministic vectors in KUnit or equivalent in-kernel tests.
-3. Differential-test Rust versus C implementations across generated corpora and representative driver packet sizes.
-4. Compare generated code size and throughput for table generation and checksum loops.
-5. Compile affected driver configurations as built-in and module where applicable.
-6. Boot the test kernel in QEMU.
-7. Document remaining FFI ownership/lifetime assumptions if exported to C.
+1. Compile in a Rust-for-Linux enabled kernel configuration. **Done (Clang 18, Linux 7.3.7, `CONFIG_RUST=y`, `CONFIG_SAMPLE_RUST_CRC8=y`).**
+2. Run deterministic vectors in KUnit or equivalent in-kernel tests. **Partially done: in-kernel init self-check runs the known vector and 64 generated cases; KUnit integration still pending.**
+3. Differential-test Rust versus C implementations across generated corpora and representative driver packet sizes. **Done for host harness (48 configurations) and in-kernel differential check (64 cases); driver packet-size replay still pending.**
+4. Compare generated code size and throughput for table generation and checksum loops. **Not done.**
+5. Compile affected driver configurations as built-in and module where applicable. **Not done.**
+6. Boot the test kernel in QEMU. **Done: kernel boots to an initramfs and reports the differential check result.**
+7. Document remaining FFI ownership/lifetime assumptions if exported to C. **Pending for Option A; Option B module documents its FFI call safety comments in `integration/rust-crc8/rust_crc8.rs`.**
+
+The experiment lives in `integration/rust-crc8/`; run `integration/rust-crc8/run_experiment.sh` after `scripts/fetch_sources.sh`, `apt` kernel build dependencies, `rustup component add rust-src`, and `cargo install bindgen-cli --locked`.
 
 ## Rollback
 

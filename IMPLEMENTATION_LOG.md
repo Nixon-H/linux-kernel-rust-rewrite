@@ -1,5 +1,14 @@
 # Implementation Log
 
+## 2027-01-02 — call graph, CRC8 generated corpora, in-kernel QEMU experiment, syzbot enrichment
+
+- Extended the host CRC8 differential harness with a generated corpus (48 pseudo-random configurations covering all lengths 0..4095, chunked incremental calls, and FNV-1a digests of both table orientations across all 256 polynomials); added unit property tests for all polynomials and generated corpora. 12/12 tests pass and the differential harness matches.
+- Added `scripts/extract_call_graph.py` and generated `data/call_graph_summary.json` plus `data/call_graph.jsonl.gz` for `lib/`, `mm/`, `kernel/`, and `fs/`: 3,777 files scanned, 76,466 functions, 199,543 resolved edges (256,764 resolved call sites, 225,247 unresolved call sites, mostly macros and cross-directory helpers).
+- Added `scripts/summarize_compile_commands.py`; generated a `compile_commands.json` from a Clang 18 Linux 7.3.7 build: 2,975 entries total and 1,034 under the target directories (`fs` 316, `kernel` 384, `lib` 235, `mm` 99).
+- Implemented the Option-B Rust-for-Linux integration experiment (`integration/rust-crc8/`): a Rust kernel module implements CRC8 in safe Rust and merges with `CONFIG_RUST=y`; during init it compares tables and CRC output against the exported C `lib/crc/crc8.c` functions for 64 generated cases. `integration/rust-crc8/run_experiment.sh` built the Rust-enabled kernel and booted it in QEMU; the boot log reports `rust_crc8: differential_ok=1 vector=0xd8 cases=64` and the initramfs reached userspace. This validates the Option-B path only; it does not replace C callers and is not counted as migrated coverage.
+- Resumed polite syzbot detail enrichment: 250 records enriched (from 30) with 126 C reproducers and 100 syz reproducers, no rate-limit hits or errors; regenerated the actionable queue to 50 candidates. No candidate has yet been reproduced in a local kernel.
+- Verified with `cargo fmt --check`, `cargo test --workspace` (12/12), `cargo clippy --workspace --all-targets -- -D warnings`, and the CRC8 differential harness.
+
 ## 2026-12-04 — initial discovery/foundation checkpoint
 
 - Created repository architecture for a Rust-first Linux migration programme.

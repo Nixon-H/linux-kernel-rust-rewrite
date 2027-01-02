@@ -2,7 +2,7 @@
 
 ## Repository-owned Rust
 
-`crates/kernel-core` uses `#![forbid(unsafe_code)]`; it currently contains no unsafe blocks or unsafe abstractions.
+`crates/kernel-core` uses `#![forbid(unsafe_code)]`; it currently contains no unsafe blocks or unsafe abstractions. The `integration/rust-crc8/rust_crc8.rs` kernel module declares `unsafe extern "C"` bindings to the exported `crc8_populate_msb`, `crc8_populate_lsb`, and `crc8` functions; each call site carries a safety comment stating the table/slice validity contract.
 
 ## Upstream Linux Rust baseline
 

@@ -110,17 +110,22 @@ def main() -> None:
     enriched = []
     errors = 0
     rate_limited = False
+    pending = []
 
     for index, bug in enumerate(bugs):
         if bug["url"] in cached:
             enriched.append(cached[bug["url"]])
+            continue
+        if rate_limited:
+            pending.append({**bug, "detail_pending": True})
             continue
         try:
             enriched.append(fetch_detail(bug))
         except urllib.error.HTTPError as error:
             if error.code == 429:
                 rate_limited = True
-                break
+                pending.append({**bug, "detail_pending": True})
+                continue
             errors += 1
             enriched.append({**bug, "detail_error": f"HTTP {error.code}: {error.reason}"})
         except (OSError, urllib.error.URLError, json.JSONDecodeError) as error:
@@ -131,12 +136,17 @@ def main() -> None:
 
     for record in enriched:
         record["triage_priority"] = priority(record)
+    for bug in pending:
+        bug["triage_priority"] = priority(bug)
+    enriched.extend(pending)
 
     payload = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "source": source.get("source_url"),
         "requested_records": len(bugs),
-        "enriched_records": sum(1 for record in enriched if "detail_error" not in record),
+        "enriched_records": sum(
+            1 for record in enriched if record.get("dashboard_id") and "detail_error" not in record
+        ),
         "errors": errors,
         "rate_limited": rate_limited,
         "complete": len(enriched) == len(bugs) and not rate_limited,
