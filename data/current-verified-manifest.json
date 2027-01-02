@@ -385,8 +385,11 @@
    "integrated_path": "lib/crypto/mpi/mpih-cmp_rust.rs",
    "kind": "c_source",
    "paradigm": "source-level-rust",
-   "sha256": "8cf2b0be2d51082eae632a8d4bc33d4a85b2557f15a7afb81be06cbd05056607",
-   "source_path": "lib/crypto/mpi/mpih-cmp.c"
+   "sha256": "ed206326f07e524b40f21c785ddc4ce80f497f9743324c1c34d8a83c17e4215b",
+   "source_path": "lib/crypto/mpi/mpih-cmp.c",
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02"
   },
   {
    "artifact_path": "kernel-rust/lib/crypto/blake2b.c.rs",
@@ -294749,7 +294752,8 @@
   "0352-lib-crypto-mpi-mpi-mod-genuine-rust.patch",
   "0353-net-9p-trans_common-genuine-rust.patch",
   "0354-drivers-xen-biomerge-genuine-rust.patch",
-  "0355-lib-math-lcm-genuine-rust.patch"
+  "0355-lib-math-lcm-genuine-rust.patch",
+  "0356-lib-crypto-mpi-mpih-cmp-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
