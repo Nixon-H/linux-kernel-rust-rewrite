@@ -7,6 +7,14 @@
 
 use core::ffi::{c_int, c_void};
 
+/// Upstream `int check_signature(...)`.
+///
+/// # Safety
+///
+/// `io_addr` must point to a readable MMIO region of at least `length` bytes,
+/// and `signature` must point to a readable `length`-byte buffer. The function
+/// performs volatile byte reads through `io_addr` and unchecked pointer
+/// arithmetic, matching the upstream MMIO signature check.
 #[no_mangle]
 pub unsafe extern "C" fn check_signature(
     io_addr: *const c_void,
