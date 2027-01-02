@@ -104884,14 +104884,17 @@
   },
   {
    "artifact_path": "kernel-rust/drivers/media/platform/dreamchip/rppx1/rppx1_ltm.c.rs",
-   "integrated_path": null,
+   "integrated_path": "drivers/media/platform/dreamchip/rppx1/rppx1_ltm_rust.rs",
    "kind": "bulk-transcription",
    "reference_obj": "drivers/media/platform/dreamchip/rppx1/rppx1_ltm.o",
    "reference_obj_sha256": "44087cbd5f32c98c735ad8056b0a504cfee92e58e8b1a22ece068c97ac652947",
-   "sha256": "f0ec6738ab925d0214c3c775cdf9ca5462836a5b964b2ea54ebb66580f4d684f",
+   "sha256": "c06f0213110242eda05caa6e83f4860cbe13e53fb0f0a9afc4b2c2953c1296d7",
    "source_path": "drivers/media/platform/dreamchip/rppx1/rppx1_ltm.c",
-   "verification": "verify_artifact positional deep gate PASS",
-   "wave": "c-drivers-media-3"
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations",
+   "wave": "c-drivers-media-3",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02",
+   "paradigm": "source-level-rust"
   },
   {
    "artifact_path": "kernel-rust/drivers/media/platform/dreamchip/rppx1/rppx1_ltmmeas.c.rs",
@@ -294617,7 +294620,8 @@
   "0319-kernel-trace-trace_selftest_dynamic-genuine-rust.patch",
   "0321-drivers-media-platform-dreamchip-rppx1-rppx1_db-genuine-rust.patch",
   "0323-drivers-media-platform-dreamchip-rppx1-rppx1_cac-genuine-rust.patch",
-  "0325-drivers-media-platform-dreamchip-rppx1-rppx1_ltmmeas-genuine-rust.patch"
+  "0325-drivers-media-platform-dreamchip-rppx1-rppx1_ltmmeas-genuine-rust.patch",
+  "0326-drivers-media-platform-dreamchip-rppx1-rppx1_ltm-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
