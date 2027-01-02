@@ -10247,6 +10247,10 @@ Replaced the object transcription with a source-level implementation. Evidence: 
 
 Replaced the object transcription with a source-level implementation. Evidence: `evidence/lib-crypto-mpi-generic_mpih-mul2-genuine-20270102/`.
 
+## 2027-01-02 — lib/crypto/mpi/generic_mpih-mul3.c converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation. Evidence: `evidence/lib-crypto-mpi-generic_mpih-mul3-genuine-20270102/`.
+
 ## 2027-01-02 — lib/crypto/mpi/generic_mpih-lshift.c converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation. Evidence: `evidence/lib-crypto-mpi-generic_mpih-lshift-genuine-20270102/`.
