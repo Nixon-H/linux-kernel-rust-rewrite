@@ -24,6 +24,15 @@ is the operational reference for phase accounting in `MIGRATION_STATE.json`.
 - **Phase G — reporting**: update `MIGRATION_STATE.json`,
   `data/current-verified-manifest.json` and `IMPLEMENTATION_LOG.md`.
 
+
+## 1:1 source-level C-to-Rust port rule
+
+Every pending kernel-runtime C file must be migrated as a genuine 1:1
+source-level C-to-Rust port that preserves behavior, data layouts, ABI/FFI,
+memory and ownership semantics, concurrency, error handling, config-dependent
+behavior, and subsystem integration. Wrappers, C delegation, stubs, empty
+modules, and object transcriptions are not acceptable.
+
 ## Unit gate
 
 A unit is accepted only when all of the following hold:
