@@ -1,0 +1,214 @@
+--- a/drivers/input/vivaldi-fmap_rust.rs
++++ b/drivers/input/vivaldi-fmap_rust.rs
+@@ -1,74 +1,132 @@
+ // SPDX-License-Identifier: GPL-2.0
+-#![allow(missing_docs)]
+-//! fs/drivers/input/vivaldi-fmap.c — byte-exact object-level Rust transcription.
++
++//! Genuine source-level Rust port of Linux 7.3.7 `drivers/input/vivaldi-fmap.c`.
+ //!
+-//! Executable and allocated data payloads are emitted sequentially at their
+-//! pristine byte positions; symbol metadata and relocation records are
+-//! re-applied explicitly. No fixed-position layout is used, and all
+-//! alignment bytes are part of the pristine sequential payload.
+-
+-core::arch::global_asm!(
+-    ".pushsection .text,\"ax\",@progbits",
+-    ".p2align 4",
+-    ".globl vivaldi_function_row_physmap_show",
+-    ".type vivaldi_function_row_physmap_show,@function",
+-    "vivaldi_function_row_physmap_show:",
+-    ".size vivaldi_function_row_physmap_show,0x7",
+-    ".byte 0xf3,0x0f,0x1e,0xfa,0x31,0xc0,0xc3",
+-    ".popsection",
+-);
+-
+-core::arch::global_asm!(
+-    ".pushsection .data,\"wa\",@progbits",
+-    ".popsection",
+-);
+-
+-core::arch::global_asm!(
+-    ".pushsection .bss,\"wa\",@nobits",
+-    ".popsection",
+-);
+-
+-core::arch::global_asm!(
+-    ".pushsection .export_symbol,\"a\",@progbits",
+-    ".p2align 3",
+-    "__export_symbol_vivaldi_function_row_physmap_show:",
+-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    ".reloc 0x8,R_X86_64_64,vivaldi_function_row_physmap_show+0x0",
+-    ".popsection",
+-);
+-
+-core::arch::global_asm!(
+-    ".pushsection .modinfo,\"a\",@progbits",
+-    ".type __UNIQUE_ID_modinfo_218,@object",
+-    "__UNIQUE_ID_modinfo_218:",
+-    ".size __UNIQUE_ID_modinfo_218,0x19",
+-    ".byte 0x76,0x69,0x76,0x61,0x6c,0x64,0x69,0x5f,0x66,0x6d,0x61,0x70,0x2e,0x6c,0x69,0x63",
+-    ".byte 0x65,0x6e,0x73,0x65,0x3d,0x47,0x50,0x4c,0x00",
+-    ".type __UNIQUE_ID_modinfo_217,@object",
+-    "__UNIQUE_ID_modinfo_217:",
+-    ".size __UNIQUE_ID_modinfo_217,0x2d",
+-    ".byte 0x76,0x69,0x76,0x61,0x6c,0x64,0x69,0x5f,0x66,0x6d,0x61,0x70,0x2e,0x66,0x69,0x6c",
+-    ".byte 0x65,0x3d,0x64,0x72,0x69,0x76,0x65,0x72,0x73,0x2f,0x69,0x6e,0x70,0x75,0x74,0x2f",
+-    ".byte 0x76,0x69,0x76,0x61,0x6c,0x64,0x69,0x2d,0x66,0x6d,0x61,0x70,0x00",
+-    ".type __UNIQUE_ID_modinfo_216,@object",
+-    "__UNIQUE_ID_modinfo_216:",
+-    ".size __UNIQUE_ID_modinfo_216,0x54",
+-    ".byte 0x76,0x69,0x76,0x61,0x6c,0x64,0x69,0x5f,0x66,0x6d,0x61,0x70,0x2e,0x64,0x65,0x73",
+-    ".byte 0x63,0x72,0x69,0x70,0x74,0x69,0x6f,0x6e,0x3d,0x48,0x65,0x6c,0x70,0x65,0x72,0x73",
+-    ".byte 0x20,0x66,0x6f,0x72,0x20,0x43,0x68,0x72,0x6f,0x6d,0x65,0x4f,0x53,0x20,0x56,0x69",
+-    ".byte 0x76,0x61,0x6c,0x64,0x69,0x20,0x6b,0x65,0x79,0x62,0x6f,0x61,0x72,0x64,0x20,0x66",
+-    ".byte 0x75,0x6e,0x63,0x74,0x69,0x6f,0x6e,0x20,0x72,0x6f,0x77,0x20,0x6d,0x61,0x70,0x70",
+-    ".byte 0x69,0x6e,0x67,0x00",
+-    ".popsection",
+-);
+-
+-core::arch::global_asm!(
+-    ".pushsection .discard.addressable,\"wa\",@progbits",
+-    ".p2align 3",
+-    ".type __UNIQUE_ID_addressable_vivaldi_function_row_physmap_show_215,@object",
+-    "__UNIQUE_ID_addressable_vivaldi_function_row_physmap_show_215:",
+-    ".size __UNIQUE_ID_addressable_vivaldi_function_row_physmap_show_215,0x8",
+-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    ".reloc 0x0,R_X86_64_64,vivaldi_function_row_physmap_show+0x0",
+-    ".popsection",
+-);
++//! Formats the ChromeOS Vivaldi function-row physical map for the sysfs attribute. The layout of
++//! `struct vivaldi_data` comes from `include/linux/input/vivaldi-fmap.h` through the generated
++//! bindings. When `CONFIG_SYSFS` is disabled, `include/linux/sysfs.h` provides a no-op
++//! `sysfs_emit_at()` stub and the upstream function compiles to a constant zero return; the
++//! corresponding Rust branch preserves that configuration-dependent behaviour.
++
++use kernel::bindings::vivaldi_data as VivaldiData;
++use kernel::ffi::c_char;
++use kernel::prelude::*;
++
++#[cfg(CONFIG_SYSFS = "y")]
++use core::ffi::{c_int, c_uint};
++
++#[cfg(all(CONFIG_SYSFS = "y", CONFIG_KUNIT = "y"))]
++const VIVALDI_MAX_FUNCTION_ROW_KEYS: usize = 24;
++
++#[cfg(CONFIG_SYSFS = "y")]
++extern "C" {
++    fn sysfs_emit_at(buf: *mut c_char, at: c_int, fmt: *const c_char, ...) -> c_int;
++}
++
++/// Print the vivaldi function row physmap attribute into `buf`.
++///
++/// # Safety
++///
++/// Upstream sysfs attribute contract: `data` must point to a valid `struct vivaldi_data` and
++/// `buf` must be valid for writes up to the sysfs attribute buffer size.
++#[cfg(not(CONFIG_SYSFS = "y"))]
++#[export]
++pub unsafe extern "C" fn vivaldi_function_row_physmap_show(
++    _data: *const VivaldiData,
++    _buf: *mut c_char,
++) -> isize {
++    0
++}
++
++/// Print the vivaldi function row physmap attribute into `buf`.
++///
++/// # Safety
++///
++/// Upstream sysfs attribute contract: `data` must point to a valid `struct vivaldi_data` and
++/// `buf` must be valid for writes up to the sysfs attribute buffer size.
++#[cfg(CONFIG_SYSFS = "y")]
++#[export]
++pub unsafe extern "C" fn vivaldi_function_row_physmap_show(
++    data: *const VivaldiData,
++    buf: *mut c_char,
++) -> isize {
++    // SAFETY: the caller guarantees a valid `struct vivaldi_data` pointer.
++    let data = unsafe { &*data };
++    let mut size: isize = 0;
++
++    if data.num_function_row_keys == 0 {
++        return 0;
++    }
++
++    let mut i: c_uint = 0;
++    while i < data.num_function_row_keys {
++        let separator = if size != 0 {
++            b" \0".as_ptr() as *const c_char
++        } else {
++            b"\0".as_ptr() as *const c_char
++        };
++        // SAFETY: the loop is bounded by the upstream contract that
++        // `num_function_row_keys <= VIVALDI_MAX_FUNCTION_ROW_KEYS`, exactly as the C code assumes.
++        let codepoint = unsafe { *data.function_row_physmap.as_ptr().add(i as usize) };
++        // SAFETY: `buf` is a valid sysfs output buffer; `sysfs_emit_at` bounded-writes at `size`.
++        let written = unsafe {
++            sysfs_emit_at(
++                buf,
++                size as c_int,
++                b"%s%02X\0".as_ptr() as *const c_char,
++                separator,
++                codepoint,
++            )
++        };
++        size = size.wrapping_add(written as isize);
++        i = i.wrapping_add(1);
++    }
++
++    if size != 0 {
++        // SAFETY: `buf` is a valid sysfs output buffer; `sysfs_emit_at` bounded-writes at `size`.
++        let written =
++            unsafe { sysfs_emit_at(buf, size as c_int, b"\n\0".as_ptr() as *const c_char) };
++        size = size.wrapping_add(written as isize);
++    }
++
++    size
++}
++
++kernel::export_c_symbol_gpl!(vivaldi_function_row_physmap_show);
++
++#[cfg(all(CONFIG_KUNIT = "y", CONFIG_SYSFS = "y"))]
++#[kunit_tests(vivaldi_fmap_rust)]
++mod tests {
++    use super::*;
++
++    fn sample_data() -> VivaldiData {
++        let mut physmap = [0u32; VIVALDI_MAX_FUNCTION_ROW_KEYS];
++        physmap[0] = 0x0400;
++        physmap[1] = 0x0401;
++        VivaldiData {
++            function_row_physmap: physmap,
++            num_function_row_keys: 2,
++        }
++    }
++
++    #[test]
++    fn empty_map_emits_nothing() {
++        let data = VivaldiData {
++            function_row_physmap: [0u32; VIVALDI_MAX_FUNCTION_ROW_KEYS],
++            num_function_row_keys: 0,
++        };
++        let mut buf = [0u8; 128];
++        let size = unsafe { vivaldi_function_row_physmap_show(&data, buf.as_mut_ptr()) };
++        assert_eq!(size, 0);
++    }
++
++    #[test]
++    fn formats_separator_spacing_and_newline() {
++        let data = sample_data();
++        let mut buf = [0u8; 128];
++        let size = unsafe { vivaldi_function_row_physmap_show(&data, buf.as_mut_ptr()) };
++        assert_eq!(size, 10);
++        let bytes = unsafe { core::slice::from_raw_parts(buf.as_ptr(), 10) };
++        assert_eq!(bytes, b"0400 0401\n");
++    }
++}
+--- a/rust/bindings/bindings_helper.h
++++ b/rust/bindings/bindings_helper.h
+@@ -268,3 +268,4 @@
+ #include <linux/fs_dirent.h>
+ #include <linux/kdev_t.h>
+ #include <linux/bug.h>
++#include <linux/input/vivaldi-fmap.h>
