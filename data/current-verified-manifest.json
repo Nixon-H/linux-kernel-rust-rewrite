@@ -5735,11 +5735,11 @@
    "integrated_path": "drivers/input/touchscreen_rust.rs",
    "kind": "c_source",
    "paradigm": "source-level-rust",
-   "sha256": "e70234b7ee9b2f1d9e4341b0bdf9d8c0377a438378b82f10fd664e46aa2ddba2",
+   "sha256": "e0a914735ebca5bcf3f610001928ac2c36071dee545234c4bd233ebd378a483c",
    "source_path": "drivers/input/touchscreen.c",
    "tier": "source-level-genuine",
-   "tier_upgrade_date": "2026-12-28",
-   "verification": "compile_genuine_port CLEAN + oracle_interface_diff MATCH + independent re-verification + integrated-boot KUnit PASS"
+   "tier_upgrade_date": "2027-01-02",
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations"
   },
   {
    "artifact_path": "kernel-rust/drivers/base/cpu.c.rs",
@@ -294492,7 +294492,8 @@
   "0276-faux-genuine-rust.patch",
   "0277-firmware-builtin-main-genuine-rust.patch",
   "0278-ip6-icmp-genuine-rust.patch",
-  "0279-secure-seq-genuine-rust.patch"
+  "0279-secure-seq-genuine-rust.patch",
+  "0291-drivers-input-touchscreen-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
