@@ -129345,14 +129345,17 @@
   },
   {
    "artifact_path": "kernel-rust/drivers/net/ovpn/stats.c.rs",
-   "integrated_path": null,
+   "integrated_path": "drivers/net/ovpn/stats_rust.rs",
    "kind": "bulk-transcription",
    "reference_obj": "drivers/net/ovpn/stats.o",
    "reference_obj_sha256": "31f144355d08fc04dfe316e493802eb72f0f46d53693a330c972bd3407cf57f0",
-   "sha256": "2da643c1d080feca43fe3766b2d744612c3002cc5c155d299bfdf699b47ba12d",
+   "sha256": "20b30fe40db15b2a1c574d65e2f594a7717db3a0a795689fc2bad505aec1461d",
    "source_path": "drivers/net/ovpn/stats.c",
-   "verification": "verify_artifact positional deep gate PASS",
-   "wave": "c-drivers-net-10"
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations",
+   "wave": "c-drivers-net-10",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02",
+   "paradigm": "source-level-rust"
   },
   {
    "artifact_path": "kernel-rust/drivers/net/ovpn/tcp.c.rs",
@@ -294589,7 +294592,8 @@
   "0312-net-atm-atm_misc-genuine-rust.patch",
   "0313-drivers-net-phy-stubs-genuine-rust.patch",
   "0315-lib-fdt-empty-tree-genuine-rust.patch",
-  "0316-kernel-bpf-bpf_lsm_proto-genuine-rust.patch"
+  "0316-kernel-bpf-bpf_lsm_proto-genuine-rust.patch",
+  "0317-drivers-net-ovpn-stats-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
