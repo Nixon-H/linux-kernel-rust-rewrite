@@ -10486,3 +10486,7 @@ Replaced the object transcription with a source-level implementation (`kernel-ru
 ## 2027-01-02 — lib/ts_kmp.c converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/lib/ts_kmp.c.rs`, patch `0421-lib-ts-kmp-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined parity; zero panic/unwrap relocations. Evidence: `evidence/lib-ts-kmp-genuine-20270102/`.
+
+## 2027-01-02 — lib/ts_bm.c converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation (`kernel-rust/lib/ts_bm.c.rs`, patch `0422-lib-ts-bm-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined parity; zero panic/unwrap relocations. Evidence: `evidence/lib-ts-bm-genuine-20270102/`.
