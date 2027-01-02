@@ -175416,14 +175416,17 @@
   },
   {
    "artifact_path": "kernel-rust/drivers/platform/x86/intel/int3472/discrete_quirks.c.rs",
-   "integrated_path": null,
+   "integrated_path": "drivers/platform/x86/intel/int3472/discrete_quirks_rust.rs",
    "kind": "bulk-transcription",
    "reference_obj": "drivers/platform/x86/intel/int3472/discrete_quirks.o",
    "reference_obj_sha256": "e07c580ffda87dbe7dcdbb0f3436648d8b4b87fb2e32e62016fe267ff7479956",
-   "sha256": "4168fd3ed2f14849bc4367f9130b15f9a5699cc1c1833b44ab1dfca372ce75d0",
+   "sha256": "624681b14a354a5562e8f55c044aeb00621967c5f544c92e855fe8edcc3cb3ad",
    "source_path": "drivers/platform/x86/intel/int3472/discrete_quirks.c",
-   "verification": "verify_artifact positional deep gate PASS",
-   "wave": "c-drivers-platform-1"
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations",
+   "wave": "c-drivers-platform-1",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02",
+   "paradigm": "source-level-rust"
   },
   {
    "artifact_path": "kernel-rust/drivers/platform/x86/intel/int3472/led.c.rs",
@@ -294829,7 +294832,8 @@
   "0371-lib-math-int_log-genuine-rust.patch",
   "0374-lib-stmp_device-genuine-rust.patch",
   "0375-sound-soc-intel-common-soc-acpi-intel-cfl-match-genuine-rust.patch",
-  "0376-sound-soc-intel-common-soc-acpi-intel-ehl-match-genuine-rust.patch"
+  "0376-sound-soc-intel-common-soc-acpi-intel-ehl-match-genuine-rust.patch",
+  "0377-drivers-platform-x86-intel-int3472-discrete_quirks-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
