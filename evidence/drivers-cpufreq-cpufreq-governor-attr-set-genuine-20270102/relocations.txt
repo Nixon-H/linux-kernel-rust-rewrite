@@ -1,0 +1,30 @@
+
+Relocation section '.rela.text' at offset 0x438 contains 8 entries:
+    Offset             Info             Type               Symbol's Value  Symbol's Name + Addend
+0000000000000017  0000000e00000004 R_X86_64_PLT32         0000000000000000 mutex_lock - 4
+000000000000003f  0000000f00000004 R_X86_64_PLT32         0000000000000000 mutex_unlock - 4
+0000000000000063  0000001000000004 R_X86_64_PLT32         0000000000000000 mutex_init_generic - 4
+000000000000009f  0000000e00000004 R_X86_64_PLT32         0000000000000000 mutex_lock - 4
+00000000000000d5  0000000f00000004 R_X86_64_PLT32         0000000000000000 mutex_unlock - 4
+00000000000000e2  0000001100000004 R_X86_64_PLT32         0000000000000000 kobject_put - 4
+000000000000011d  0000000e00000004 R_X86_64_PLT32         0000000000000000 mutex_lock - 4
+0000000000000145  0000000f00000004 R_X86_64_PLT32         0000000000000000 mutex_unlock - 4
+
+Relocation section '.rela.export_symbol' at offset 0x4f8 contains 4 entries:
+    Offset             Info             Type               Symbol's Value  Symbol's Name + Addend
+0000000000000008  0000000a00000001 R_X86_64_64            0000000000000000 governor_sysfs_ops + 0
+0000000000000018  0000000b00000001 R_X86_64_64            0000000000000000 gov_attr_set_get + 0
+0000000000000028  0000000c00000001 R_X86_64_64            0000000000000088 gov_attr_set_put + 0
+0000000000000038  0000000d00000001 R_X86_64_64            0000000000000043 gov_attr_set_init + 0
+
+Relocation section '.rela.discard.addressable' at offset 0x558 contains 4 entries:
+    Offset             Info             Type               Symbol's Value  Symbol's Name + Addend
+0000000000000000  0000000a00000001 R_X86_64_64            0000000000000000 governor_sysfs_ops + 0
+0000000000000008  0000000d00000001 R_X86_64_64            0000000000000043 gov_attr_set_init + 0
+0000000000000010  0000000b00000001 R_X86_64_64            0000000000000000 gov_attr_set_get + 0
+0000000000000018  0000000c00000001 R_X86_64_64            0000000000000088 gov_attr_set_put + 0
+
+Relocation section '.rela.rodata' at offset 0x5b8 contains 2 entries:
+    Offset             Info             Type               Symbol's Value  Symbol's Name + Addend
+0000000000000000  0000001200000001 R_X86_64_64            00000000000000ef governor_show + 0
+0000000000000008  0000001300000001 R_X86_64_64            00000000000000fc governor_store + 0

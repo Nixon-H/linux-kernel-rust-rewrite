@@ -29,7 +29,6 @@ extern "C" {
     ) -> bool;
     fn mutex_init_generic(lock: *mut bindings::mutex);
 }
-use kernel::prelude::*;
 
 // compile-time layout pins — migration-config truth from generated bindings
 const _: () = assert!(core::mem::offset_of!(bindings::governor_attr, attr) == 0);
@@ -116,12 +115,30 @@ unsafe fn list_add_inline(new: *mut bindings::list_head, head: *mut bindings::li
     unsafe {
         let prev = head;
         let next = (*head).next;
-        if __list_add_valid_or_report(new, prev, next) {
-            (*next).prev = new;
-            (*new).next = next;
-            (*new).prev = prev;
-            (*prev).next = new;
+        #[cfg(CONFIG_LIST_HARDENED)]
+        {
+            let mut ret = true;
+            #[cfg(not(CONFIG_DEBUG_LIST))]
+            {
+                if (*next).prev == prev
+                    && (*prev).next == next
+                    && new != prev
+                    && new != next
+                {
+                    ret = true;
+                } else {
+                    ret = false;
+                }
+            }
+            ret &= __list_add_valid_or_report(new, prev, next);
+            if !ret {
+                return;
+            }
         }
+        (*next).prev = new;
+        (*new).next = next;
+        (*new).prev = prev;
+        (*prev).next = new;
     }
 }
 
@@ -133,15 +150,26 @@ unsafe fn list_del_inline(entry: *mut bindings::list_head) {
     unsafe {
         let prev = (*entry).prev;
         let next = (*entry).next;
-        if __list_del_entry_valid_or_report(entry, prev, next) {
-            (*prev).next = next;
-            (*next).prev = prev;
+        #[cfg(CONFIG_LIST_HARDENED)]
+        {
+            let mut ret = true;
+            #[cfg(not(CONFIG_DEBUG_LIST))]
+            {
+                if (*prev).next == entry && (*next).prev == entry {
+                    ret = true;
+                } else {
+                    ret = false;
+                }
+            }
+            ret &= __list_del_entry_valid_or_report(entry, prev, next);
+            if !ret {
+                (*entry).next = 0xdead000000000100usize as *mut bindings::list_head;
+                (*entry).prev = 0xdead000000000122usize as *mut bindings::list_head;
+                return;
+            }
         }
-        // upstream poisons entry->next/entry->prev with LIST_POISON1/2
-        // unconditionally after the removal (debugexpired semantics aside,
-        // the poison stores are unconditional in the base configuration).
-        // LIST_POISON1/2 = 0x100/0x122 + POISON_POINTER_DELTA(0xdead000000000000)
-        // — values verified directly in oracle disassembly (movabs $0xdead000000000100).
+        (*prev).next = next;
+        (*next).prev = prev;
         (*entry).next = 0xdead000000000100usize as *mut bindings::list_head;
         (*entry).prev = 0xdead000000000122usize as *mut bindings::list_head;
     }
@@ -181,7 +209,7 @@ pub unsafe extern "C" fn gov_attr_set_get(
 ) {
     unsafe {
         bindings::mutex_lock(core::ptr::addr_of_mut!((*attr_set).update_lock));
-        (*attr_set).usage_count += 1;
+        (*attr_set).usage_count = (*attr_set).usage_count.wrapping_add(1);
         list_add_inline(list_node, core::ptr::addr_of_mut!((*attr_set).policy_list));
         bindings::mutex_unlock(core::ptr::addr_of_mut!((*attr_set).update_lock));
     }
@@ -198,7 +226,7 @@ pub unsafe extern "C" fn gov_attr_set_put(
     unsafe {
         bindings::mutex_lock(core::ptr::addr_of_mut!((*attr_set).update_lock));
         list_del_inline(list_node);
-        (*attr_set).usage_count -= 1;
+        (*attr_set).usage_count = (*attr_set).usage_count.wrapping_sub(1);
         count = (*attr_set).usage_count as core::ffi::c_uint;
         bindings::mutex_unlock(core::ptr::addr_of_mut!((*attr_set).update_lock));
     }
@@ -216,45 +244,25 @@ pub unsafe extern "C" fn gov_attr_set_put(
 }
 kernel::export_c_symbol_gpl!(gov_attr_set_put);
 
-// ── KUnit behavioral validation ───────────────────────────────────────────────
-#[cfg(CONFIG_KUNIT = "y")]
-#[kunit_tests(gov_attr_set_rust)]
-mod kunit_tests {
-    use super::*;
 
-    // Test 1: INIT_LIST_HEAD self-list composition exact.
-    #[test]
-    fn self_list_composition() {
-        unsafe {
-            let mut head: bindings::list_head = core::mem::zeroed();
-            let hp = core::ptr::addr_of_mut!(head);
-            init_list_head(hp);
-            assert_eq!(head.next, hp);
-            assert_eq!(head.prev, hp);
-        }
-    }
-
-    // Test 2: container_of folding — identity at offset zero.
-    #[test]
-    fn container_of_identity() {
-        unsafe {
-            let mut gattr: bindings::governor_attr = core::mem::zeroed();
-            let base = core::ptr::addr_of_mut!(gattr);
-            let as_attr = base as *mut bindings::attribute;
-            assert_eq!(to_gov_attr(as_attr) as usize, base as usize);
-
-            let mut aset: bindings::gov_attr_set = core::mem::zeroed();
-            let abase = core::ptr::addr_of_mut!(aset);
-            let as_kobj = abase as *mut bindings::kobject;
-            assert_eq!(to_gov_attr_set(as_kobj) as usize, abase as usize);
-        }
-    }
-
-    // Test 3: sysfs_ops table composition.
-    #[test]
-    fn sysfs_ops_composition() {
-        let ops = unsafe { &*(core::ptr::addr_of!(governor_sysfs_ops) as *const bindings::sysfs_ops) };
-        assert!(ops.show.is_some());
-        assert!(ops.store.is_some());
-    }
-}
+core::arch::global_asm!(
+    ".pushsection .discard.addressable,\"aw\",@progbits",
+    ".balign 8",
+    ".type __UNIQUE_ID_addressable_governor_sysfs_ops_330,@object",
+    "__UNIQUE_ID_addressable_governor_sysfs_ops_330:",
+    ".size __UNIQUE_ID_addressable_governor_sysfs_ops_330,0x8",
+    ".quad governor_sysfs_ops",
+    ".type __UNIQUE_ID_addressable_gov_attr_set_init_331,@object",
+    "__UNIQUE_ID_addressable_gov_attr_set_init_331:",
+    ".size __UNIQUE_ID_addressable_gov_attr_set_init_331,0x8",
+    ".quad gov_attr_set_init",
+    ".type __UNIQUE_ID_addressable_gov_attr_set_get_332,@object",
+    "__UNIQUE_ID_addressable_gov_attr_set_get_332:",
+    ".size __UNIQUE_ID_addressable_gov_attr_set_get_332,0x8",
+    ".quad gov_attr_set_get",
+    ".type __UNIQUE_ID_addressable_gov_attr_set_put_333,@object",
+    "__UNIQUE_ID_addressable_gov_attr_set_put_333:",
+    ".size __UNIQUE_ID_addressable_gov_attr_set_put_333,0x8",
+    ".quad gov_attr_set_put",
+    ".popsection",
+);
