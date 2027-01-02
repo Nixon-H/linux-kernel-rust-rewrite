@@ -97871,14 +97871,17 @@
   },
   {
    "artifact_path": "kernel-rust/drivers/media/dvb-frontends/cxd2880/cxd2880_common.c.rs",
-   "integrated_path": null,
+   "integrated_path": "drivers/media/dvb-frontends/cxd2880/cxd2880_common_rust.rs",
    "kind": "bulk-transcription",
    "reference_obj": "drivers/media/dvb-frontends/cxd2880/cxd2880_common.o",
    "reference_obj_sha256": "61aaaf699c153691cacf3b5734d1d14baf09a72dbe8608ae775a251d0fb82bea",
-   "sha256": "33bf6b7b2942cb6b90efa0aa3eee68becd9ff859cf9ef2b12dc7e332f92a2020",
+   "sha256": "01230822ed88aa8834952f46fa2bdbc6cda8ce0cd529bcbf0ddefd97cd622989",
    "source_path": "drivers/media/dvb-frontends/cxd2880/cxd2880_common.c",
-   "verification": "verify_artifact positional deep gate PASS",
-   "wave": "c-drivers-media-0"
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations",
+   "wave": "c-drivers-media-0",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02",
+   "paradigm": "source-level-rust"
   },
   {
    "artifact_path": "kernel-rust/drivers/media/dvb-frontends/cxd2880/cxd2880_devio_spi.c.rs",
@@ -294665,7 +294668,8 @@
   "0331-drivers-media-platform-dreamchip-rppx1-rppx1_bdrgb-genuine-rust.patch",
   "0332-drivers-media-platform-dreamchip-rppx1-rppx1_rmap-genuine-rust.patch",
   "0333-drivers-media-platform-dreamchip-rppx1-rppx1_dpcc-genuine-rust.patch",
-  "0334-drivers-media-platform-dreamchip-rppx1-rppx1_outregs-genuine-rust.patch"
+  "0334-drivers-media-platform-dreamchip-rppx1-rppx1_outregs-genuine-rust.patch",
+  "0335-drivers-media-dvb-frontends-cxd2880-common-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
