@@ -291465,14 +291465,17 @@
   },
   {
    "artifact_path": "kernel-rust/net/ipv6/exthdrs_offload.c.rs",
-   "integrated_path": null,
-   "kind": "bulk-transcription",
+   "integrated_path": "net/ipv6/exthdrs_offload_rust.rs",
+   "kind": "c_source",
    "reference_obj": "net/ipv6/exthdrs_offload.o",
    "reference_obj_sha256": "5991580ef25fd129006406900553e5489124a20114e48ea443479882e18da46e",
-   "sha256": "8d1fbcd437bf390d6f3d6931ea7a0c71efe8109c82b7ea61a9896db8a4d56d85",
+   "sha256": "6e2278eb3acdc1b50b68af6318d18eef69bcb831aefbcb68aeec8cbfce3bca83",
    "source_path": "net/ipv6/exthdrs_offload.c",
-   "verification": "verify_artifact positional deep gate PASS",
-   "wave": "c-net-0"
+   "verification": "source-level Rust port; extended CONFIG_IPV6 oracle parity; warning-free kbuild compile; matching symbols, undefineds, rodata layout, relocations, and rollback behavior; zero panic/unwrap relocations",
+   "wave": "c-net-0",
+   "paradigm": "source-level-rust",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02"
   },
   {
    "artifact_path": "kernel-rust/net/ipv6/fib6_notifier.c.rs",
