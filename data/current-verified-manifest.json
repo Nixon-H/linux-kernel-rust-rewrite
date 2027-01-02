@@ -91861,14 +91861,17 @@
   },
   {
    "artifact_path": "kernel-rust/drivers/input/mouse/touchkit_ps2.c.rs",
-   "integrated_path": null,
+   "integrated_path": "drivers/input/mouse/touchkit_ps2_rust.rs",
    "kind": "bulk-transcription",
    "reference_obj": "drivers/input/mouse/touchkit_ps2.o",
    "reference_obj_sha256": "82c82f4697d24a204569ec2449729cb59062722dfbfe7b0eadee08862aa1958c",
-   "sha256": "df0fc946b2e216661fd13e040abad637a66b7985be6897c3abfd071568ee1624",
+   "sha256": "ef937659ceba2fcd56cd490f9bfc882be6b19f748c7890b5a2adc3fd5331b8d1",
    "source_path": "drivers/input/mouse/touchkit_ps2.c",
-   "verification": "verify_artifact positional deep gate PASS",
-   "wave": "c-drivers-input-1"
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations",
+   "wave": "c-drivers-input-1",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02",
+   "paradigm": "source-level-rust"
   },
   {
    "artifact_path": "kernel-rust/drivers/input/mouse/vmmouse.c.rs",
@@ -294865,7 +294868,8 @@
   "0382-sound-soc-intel-common-soc-acpi-intel-kbl-match-genuine-rust.patch",
   "0383-sound-soc-intel-common-soc-acpi-intel-jsl-match-genuine-rust.patch",
   "0384-drivers-video-nomodeset-genuine-rust.patch",
-  "0385-drivers-memory-emif-asm-offsets-genuine-rust.patch"
+  "0385-drivers-memory-emif-asm-offsets-genuine-rust.patch",
+  "0386-drivers-input-mouse-touchkit_ps2-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
