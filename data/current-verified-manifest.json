@@ -262884,14 +262884,17 @@
   },
   {
    "artifact_path": "kernel-rust/sound/soc/intel/common/soc-acpi-intel-ehl-match.c.rs",
-   "integrated_path": null,
+   "integrated_path": "soc-acpi-intel-ehl-match_rust.rs",
    "kind": "bulk-transcription",
    "reference_obj": "sound/soc/intel/common/soc-acpi-intel-ehl-match.o",
    "reference_obj_sha256": "b3b61e2fa68651fd13028d9ec8a6ee7d2eb2cca1740cd84ba8d327ee0795186f",
-   "sha256": "9575a9e0a01a5e6bdf296b07c53bc3bcd960d822b3d340a3759f4c259e58c444",
+   "sha256": "9e99fcc5de36e1f01f158ac9721ab28652ace86e560143c6c2e0c3033d629dd3",
    "source_path": "sound/soc/intel/common/soc-acpi-intel-ehl-match.c",
-   "verification": "verify_artifact positional deep gate PASS",
-   "wave": "c-sound-6"
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations",
+   "wave": "c-sound-6",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02",
+   "paradigm": "source-level-rust"
   },
   {
    "artifact_path": "kernel-rust/sound/soc/intel/common/soc-acpi-intel-glk-match.c.rs",
@@ -294825,7 +294828,8 @@
   "0370-lib-math-reciprocal_div-genuine-rust.patch",
   "0371-lib-math-int_log-genuine-rust.patch",
   "0374-lib-stmp_device-genuine-rust.patch",
-  "0375-sound-soc-intel-common-soc-acpi-intel-cfl-match-genuine-rust.patch"
+  "0375-sound-soc-intel-common-soc-acpi-intel-cfl-match-genuine-rust.patch",
+  "0376-sound-soc-intel-common-soc-acpi-intel-ehl-match-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
