@@ -5996,11 +5996,11 @@
    "integrated_path": "drivers/tty/tty_baudrate_rust.rs",
    "kind": "c_source",
    "paradigm": "source-level-rust",
-   "sha256": "efc8fc5eeb35a944f9d09ca8931a1a6698b343d7159f59683cbaad4513192b84",
+   "sha256": "c397814586bba00b34188dc8d4c36ec500bb880a6a8fff9f4d32d17ccf7b5de7",
    "source_path": "drivers/tty/tty_baudrate.c",
    "tier": "source-level-genuine",
-   "tier_upgrade_date": "2026-12-28",
-   "verification": "compile_genuine_port CLEAN + oracle_interface_diff MATCH + independent re-verification + integrated-boot KUnit PASS"
+   "tier_upgrade_date": "2027-01-02",
+   "verification": "source-level Rust port; baseline kbuild compile warning-free; oracle export/addressable metadata parity; matching baud tables and return values; zero panic/unwrap relocations"
   },
   {
    "artifact_path": "kernel-rust/drivers/tty/tty_ldsem.c.rs",
@@ -295771,7 +295771,8 @@
   "0451-drivers-video-console-dummycon-genuine-rust.patch",
   "0452-fs-binfmt-script-genuine-rust.patch",
   "0453-fs-bad-inode-genuine-rust.patch",
-  "0454-crypto-cbc-genuine-rust.patch"
+  "0454-crypto-cbc-genuine-rust.patch",
+  "0456-drivers-tty-tty-baudrate-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
