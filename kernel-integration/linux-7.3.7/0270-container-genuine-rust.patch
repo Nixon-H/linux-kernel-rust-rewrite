@@ -147,7 +147,7 @@
 +        // SAFETY: format string and `__func__` name are valid static C strings.
 +        unsafe {
 +            bindings::_printk(
-+                c"%s() failed: %d\n".as_ptr().cast::<kernel::ffi::c_char>(),
++                c"\x013%s() failed: %d\n".as_ptr().cast::<kernel::ffi::c_char>(),
 +                c"container_dev_init".as_ptr().cast::<kernel::ffi::c_char>(),
 +                ret,
 +            );

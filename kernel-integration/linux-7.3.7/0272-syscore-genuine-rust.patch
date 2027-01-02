@@ -1,6 +1,6 @@
 --- a/drivers/base/syscore_rust.rs
 +++ b/drivers/base/syscore_rust.rs
-@@ -1,124 +1,121 @@
+@@ -1,124 +1,120 @@
  // SPDX-License-Identifier: GPL-2.0
 -#![allow(missing_docs)]
 -//! fs/drivers/base/syscore.c — byte-exact object-level Rust transcription.
@@ -91,10 +91,8 @@
 -    ".reloc 0x0,R_X86_64_64,.data+0x0",
 -    ".reloc 0x8,R_X86_64_64,.data+0x0",
 -    ".popsection",
-+    ".quad syscore_list, syscore_list",
-+    ".previous",
- );
- 
+-);
+-
 -core::arch::global_asm!(
 -    ".pushsection .bss,\"wa\",@nobits",
 -    ".p2align 4",
@@ -103,8 +101,10 @@
 -    ".size syscore_lock,0x18",
 -    ".zero 0x18",
 -    ".popsection",
--);
--
++    ".quad syscore_list, syscore_list",
++    ".previous",
+ );
+ 
 -core::arch::global_asm!(
 -    ".pushsection .export_symbol,\"a\",@progbits",
 -    ".p2align 3",
@@ -114,29 +114,6 @@
 -    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
 -    ".reloc 0x8,R_X86_64_64,register_syscore+0x0",
 -    ".reloc 0x18,R_X86_64_64,unregister_syscore+0x0",
--    ".popsection",
--);
--
--core::arch::global_asm!(
--    ".pushsection .rodata.str1.1,\"aMS\",@progbits,1",
--    ".byte 0x01,0x36,0x50,0x4d,0x3a,0x20,0x43,0x61,0x6c,0x6c,0x69,0x6e,0x67,0x20,0x25,0x70",
--    ".byte 0x53,0x0a,0x00",
--    ".popsection",
--);
--
--core::arch::global_asm!(
--    ".pushsection .discard.addressable,\"wa\",@progbits",
--    ".p2align 3",
--    ".type __UNIQUE_ID_addressable_unregister_syscore_508,@object",
--    "__UNIQUE_ID_addressable_unregister_syscore_508:",
--    ".size __UNIQUE_ID_addressable_unregister_syscore_508,0x8",
--    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
--    ".type __UNIQUE_ID_addressable_register_syscore_507,@object",
--    "__UNIQUE_ID_addressable_register_syscore_507:",
--    ".size __UNIQUE_ID_addressable_register_syscore_507,0x8",
--    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
--    ".reloc 0x0,R_X86_64_64,unregister_syscore+0x0",
--    ".reloc 0x8,R_X86_64_64,register_syscore+0x0",
 -    ".popsection",
 -);
 +extern "C" {
@@ -233,10 +210,31 @@
 +        bindings::mutex_unlock(ptr::addr_of_mut!(SYSCORE_LOCK.0));
 +    }
 +}
-+
+ 
+-core::arch::global_asm!(
+-    ".pushsection .rodata.str1.1,\"aMS\",@progbits,1",
+-    ".byte 0x01,0x36,0x50,0x4d,0x3a,0x20,0x43,0x61,0x6c,0x6c,0x69,0x6e,0x67,0x20,0x25,0x70",
+-    ".byte 0x53,0x0a,0x00",
+-    ".popsection",
+-);
+-
+-core::arch::global_asm!(
+-    ".pushsection .discard.addressable,\"wa\",@progbits",
+-    ".p2align 3",
+-    ".type __UNIQUE_ID_addressable_unregister_syscore_508,@object",
+-    "__UNIQUE_ID_addressable_unregister_syscore_508:",
+-    ".size __UNIQUE_ID_addressable_unregister_syscore_508,0x8",
+-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    ".type __UNIQUE_ID_addressable_register_syscore_507,@object",
+-    "__UNIQUE_ID_addressable_register_syscore_507:",
+-    ".size __UNIQUE_ID_addressable_register_syscore_507,0x8",
+-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    ".reloc 0x0,R_X86_64_64,unregister_syscore+0x0",
+-    ".reloc 0x8,R_X86_64_64,register_syscore+0x0",
+-    ".popsection",
+-);
 +kernel::export_c_symbol_gpl!(register_syscore);
 +kernel::export_c_symbol_gpl!(unregister_syscore);
-+kernel::export_c_symbol_gpl!(syscore_shutdown);
 --- a/rust/bindings/bindings_helper.h
 +++ b/rust/bindings/bindings_helper.h
 @@ -273,3 +273,4 @@

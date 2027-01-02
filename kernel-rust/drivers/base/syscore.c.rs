@@ -118,4 +118,3 @@ pub unsafe extern "C" fn syscore_shutdown() {
 
 kernel::export_c_symbol_gpl!(register_syscore);
 kernel::export_c_symbol_gpl!(unregister_syscore);
-kernel::export_c_symbol_gpl!(syscore_shutdown);
