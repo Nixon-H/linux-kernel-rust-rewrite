@@ -10530,3 +10530,7 @@ Replaced the object transcription with a source-level implementation (`kernel-ru
 ## 2027-01-02 — fs/kernfs/symlink.c converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/fs/kernfs/symlink.c.rs`, patch `0432-fs-kernfs-symlink-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined parity; exact inode_operations rodata layout and relocations; zero panic/unwrap relocations. Evidence: `evidence/fs-kernfs-symlink-genuine-20270102/`.
+
+## 2027-01-02 — drivers/input/touch-overlay.c converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation (`kernel-rust/drivers/input/touch-overlay.c.rs`, patch `0433-drivers-input-touch-overlay-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined parity; export/addressable/modinfo metadata parity; zero panic/unwrap relocations. Evidence: `evidence/drivers-input-touch-overlay-genuine-20270102/`.

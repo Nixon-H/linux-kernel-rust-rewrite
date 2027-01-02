@@ -293806,6 +293806,20 @@
    "tier": "source-level-genuine",
    "tier_upgrade_date": "2027-01-02",
    "paradigm": "source-level-rust"
+  },
+  {
+   "artifact_path": "kernel-rust/drivers/input/touch-overlay.c.rs",
+   "integrated_path": "drivers/input/touch-overlay_rust.rs",
+   "kind": "bulk-transcription",
+   "reference_obj": "drivers/input/touch-overlay.o",
+   "reference_obj_sha256": "7421dc02d83b2e31467c834b9d6593f717cdc7eae356920bb0790fc586195ecc",
+   "sha256": "d6dc2a6657280dd9339778ccb9087958646e973e746660f0ad5bb7d320e32663",
+   "source_path": "drivers/input/touch-overlay.c",
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; export/addressable/modinfo metadata parity; zero panic/unwrap relocations",
+   "wave": "c-drivers-input",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02",
+   "paradigm": "source-level-rust"
   }
  ],
  "control_files": {
@@ -295548,7 +295562,8 @@
   "0429-net-ethtool-phc-vclocks-genuine-rust.patch",
   "0430-net-ethtool-linkstate-genuine-rust.patch",
   "0431-drivers-input-misc-amd-sfh-tabletmode-genuine-rust.patch",
-  "0432-fs-kernfs-symlink-genuine-rust.patch"
+  "0432-fs-kernfs-symlink-genuine-rust.patch",
+  "0433-drivers-input-touch-overlay-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
