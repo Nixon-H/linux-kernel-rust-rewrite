@@ -65,8 +65,11 @@ unsafe fn csum_ipv6_magic(
     add_word(ptr::read_unaligned(d.add(1)));
     add_word(0);
 
-    let folded = (sum64 as u32).wrapping_add((sum64 >> 32) as u32);
-    let folded = folded.wrapping_add(folded >> 16);
+    let (mut folded, carry) = (sum64 as u32).overflowing_add((sum64 >> 32) as u32);
+    if carry {
+        folded = folded.wrapping_add(1);
+    }
+    let folded = (folded & 0xffff) + (folded >> 16);
     !(folded as u16)
 }
 
