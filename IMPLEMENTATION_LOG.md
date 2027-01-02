@@ -10511,6 +10511,10 @@ Replaced the object transcription with a source-level implementation (`kernel-ru
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/drivers/gpu/drm/display/drm_display_helper_mod.c.rs`, patch `0427-drivers-gpu-drm-display-drm-display-helper-mod-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined parity; function layouts match. Evidence: `evidence/drivers-gpu-drm-display-drm-display-helper-mod-genuine-20270102/`.
 
+## 2027-01-02 — net/ethtool/debug.c converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation (`kernel-rust/net/ethtool/debug.c.rs`, patch `0428-net-ethtool-debug-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined parity; zero panic/unwrap relocations. Evidence: `evidence/net-ethtool-debug-genuine-20270102/`.
+
 ## 2027-01-02 — net/ethtool/phc_vclocks.c converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/net/ethtool/phc_vclocks.c.rs`, patch `0429-net-ethtool-phc-vclocks-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined parity; zero panic/unwrap relocations. Evidence: `evidence/net-ethtool-phc-vclocks-genuine-20270102/`.
