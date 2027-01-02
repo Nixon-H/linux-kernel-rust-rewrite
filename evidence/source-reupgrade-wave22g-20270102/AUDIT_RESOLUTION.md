@@ -238,3 +238,41 @@ correctly with the genuine-port scheduler.  Full stress validation should
 be re-run once the RCU/kthread defect is fixed in the shared tree; the
 genuine port was restored in tree/kernel/sched/ (byte-identical to the
 repo copy) so combined-tree validation uses the upgraded scheduler.
+
+## Diagnostic analysis of the concurrent rcu_exp_gp_kthr corruption (for the rcu wave)
+
+Mechanism analysis of the deterministic crash shared here for the
+concurrent wave's debugging — the defect is in their code, but the
+mechanism is now precisely constrained:
+
+- `synchronize_rcu_expedited()` queues `rew` — a STACK-allocated
+  `struct rcu_exp_work` — onto `rcu_exp_gp_kworker` and then sleeps in
+  `wait_event(rnp->exp_wq[...], sync_exp_work_done(s))`.  The C lifetime
+  argument: the GP cannot complete unless the worker dequeued and entered
+  `wait_rcu_exp_gp()` (which reads `rewp->rew_s` once at entry), so the
+  stack frame physically outlives every use.  In LLVM, the bytes can be
+  reused as soon as the alloca's live range ends — the wait_queue_entry
+  or other temporaries in the same frame can overlap `rew` while it is
+  still queued, corrupting the func pointer at +0x10 before the worker
+  reads it.  The crash signature (`call *0x10(%rbx)` in kthread_worker_fn
+  jumping into rcu data, deterministic PID 16) matches exactly.
+- The rcu port already carries a volatile lifetime anchor
+  (tree_exp.rs:630-641) but the crash persists — so either the anchor
+  does not actually pin the alloca across the wait loop (inspect the
+  generated frame layout: if the wait entry overlaps rew the anchor is
+  ineffective), or the early-return path is the real culprit:
+  `sync_exp_work_done()` returning true before the work is consumed
+  would let `synchronize_rcu_expedited` RETURN while the item is still
+  queued — no anchor can help after frame destruction.  Prime suspects
+  for spurious completion: the wrapping sequence-number comparisons
+  (`rcu_exp_gp_seq_done`/`ulong_cmp_lt`/`ulong_cmp_ge` helpers) and the
+  funnel-lock fast/slow path ordering in exp_funnel_lock.
+- A robust fix independent of compiler lifetime behavior: allocate the
+  rew in storage that outlives the handoff by construction — e.g. re-wait
+  on work-item completion (kthread_flush_work) instead of only GP
+  completion before returning, or use a small pool/static-per-CPU rew
+  guarded by the exp_mutex serialization (upstream relies on C lifetime
+  semantics that LLVM does not guarantee).
+- The scheduler's only role in this path is the TASK_UNINTERRUPTIBLE
+  sleep/wake of the waiter, which the byte-transcription control experiment
+  shows behaves identically either way.
