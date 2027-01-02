@@ -1,0 +1,40 @@
+--- /dev/null
++++ b/kernel/trace/trace_selftest_dynamic_rust.rs
+@@ -0,0 +1,17 @@
++// SPDX-License-Identifier: GPL-2.0
++//! Source-level Rust implementation of kernel/trace/trace_selftest_dynamic.c.
++
++#![allow(missing_docs)]
++#![allow(unsafe_op_in_unsafe_fn)]
++
++#[inline(never)]
++#[no_mangle]
++pub unsafe extern "C" fn trace_selftest_dynamic_test_func() -> i32 {
++    0
++}
++
++#[inline(never)]
++#[no_mangle]
++pub unsafe extern "C" fn trace_selftest_dynamic_test_func2() -> i32 {
++    0
++}
+--- a/kernel/trace/Makefile
++++ b/kernel/trace/Makefile
+@@ -12,7 +12,7 @@
+ ifdef CONFIG_FTRACE_SELFTEST
+ # selftest needs instrumentation
+ CFLAGS_trace_selftest_dynamic.o = $(CC_FLAGS_FTRACE)
+-obj-y += trace_selftest_dynamic.o
++obj-y += trace_selftest_dynamic_rust.o
+ endif
+ endif
+ 
+@@ -124,7 +124,7 @@
+ obj-$(CONFIG_BOOTTIME_TRACING) += trace_boot.o
+ obj-$(CONFIG_FTRACE_RECORD_RECURSION) += trace_recursion_record.o
+ obj-$(CONFIG_FPROBE) += fprobe.o
+-obj-$(CONFIG_RETHOOK) += rethook.o
++obj-$(CONFIG_RETHOOK) += rethook_rust.o
+ obj-$(CONFIG_FPROBE_EVENTS) += trace_fprobe.o
+ 
+ obj-$(CONFIG_TRACEPOINT_BENCHMARK) += trace_benchmark.o
