@@ -10174,3 +10174,7 @@ Replaced the object transcription with a source-level implementation (`kernel-ru
 ## 2027-01-02 — drivers/gpu/drm/i915/display/intel_display_conversion.c converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/drivers/gpu/drm/i915/display/intel_display_conversion.c.rs`, patch `0343-drivers-gpu-drm-i915-display-intel_display_conversion-genuine-rust.patch`). Warning-free compile; no undefined symbols; zero panic/unwrap relocations. Evidence: `evidence/drivers-gpu-drm-i915-display-intel_display_conversion-genuine-20270102/`.
+
+## 2027-01-02 — sound/firewire/dice/dice-weiss.c converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation (`kernel-rust/sound/firewire/dice/dice-weiss.c.rs`, patch `0344-sound-firewire-dice-dice-weiss-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined parity; zero panic/unwrap relocations. Evidence: `evidence/sound-firewire-dice-dice-weiss-genuine-20270102/`.
