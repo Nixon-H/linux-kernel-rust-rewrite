@@ -1258,10 +1258,13 @@
    "artifact_path": "kernel-rust/lib/memcat_p.c.rs",
    "integrated_path": "lib/memcat_p_rust.rs",
    "kind": "bulk-transcription",
-   "paradigm": "object-level-transcription",
-   "sha256": "4398ab3a8b95d085855e14b3c8b270902b7c69887b55dc2d83f8bef41f2f1e24",
+   "paradigm": "source-level-rust",
+   "sha256": "c4fc40778c7cd97324010c2d2019f6202d91dd6ce4e7e9ad0098326b6865de3f",
    "source_path": "lib/memcat_p.c",
-   "validation_level": "byte-exact-transcription"
+   "validation_level": "byte-exact-transcription",
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02"
   },
   {
    "artifact_path": "kernel-rust/lib/memregion.c.rs",
@@ -294793,7 +294796,8 @@
   "0363-lib-crypto-mpi-generic_mpih-lshift-genuine-rust.patch",
   "0364-lib-crypto-mpi-generic_mpih-rshift-genuine-rust.patch",
   "0366-lib-crypto-arc4-genuine-rust.patch",
-  "0365-lib-crypto-mpi-mpi-sub-ui-genuine-rust.patch"
+  "0365-lib-crypto-mpi-mpi-sub-ui-genuine-rust.patch",
+  "0367-lib-memcat_p-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
