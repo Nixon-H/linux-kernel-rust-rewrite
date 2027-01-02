@@ -1,0 +1,24 @@
+--- /dev/null
++++ b/drivers/misc/lkdtm/rodata_rust.rs
+@@ -0,0 +1,10 @@
++// SPDX-License-Identifier: GPL-2.0
++//! Source-level Rust implementation of drivers/misc/lkdtm/rodata.c.
++
++#![allow(missing_docs)]
++#![allow(improper_ctypes)]
++#![allow(unsafe_op_in_unsafe_fn)]
++
++#[no_mangle]
++#[link_section = ".noinstr.text"]
++pub unsafe extern "C" fn lkdtm_rodata_do_nothing() {}
+--- a/drivers/misc/lkdtm/Makefile
++++ b/drivers/misc/lkdtm/Makefile
+@@ -20,6 +20,6 @@
+ OBJCOPYFLAGS :=
+ OBJCOPYFLAGS_rodata_objcopy.o	:= \
+ 			--rename-section .noinstr.text=.rodata,alloc,readonly,load,contents
+-targets += rodata.o rodata_objcopy.o
+-$(obj)/rodata_objcopy.o: $(obj)/rodata.o FORCE
++targets += rodata_rust.o rodata_objcopy.o
++$(obj)/rodata_objcopy.o: $(obj)/rodata_rust.o FORCE
+ 	$(call if_changed,objcopy)

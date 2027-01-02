@@ -1,46 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0
+//! Source-level Rust implementation of drivers/misc/lkdtm/rodata.c.
+
 #![allow(missing_docs)]
-//! fs/rodata — byte-exact object-level Rust transcription.
-//!
-//! Executable and allocated data payloads are emitted sequentially at their
-//! pristine byte positions; symbol metadata and relocation records are
-//! re-applied explicitly. No fixed-position layout is used, and all
-//! alignment bytes are part of the pristine sequential payload.
+#![allow(improper_ctypes)]
+#![allow(unsafe_op_in_unsafe_fn)]
 
-core::arch::global_asm!(
-    ".pushsection .text,\"ax\",@progbits",
-    ".popsection",
-);
-
-core::arch::global_asm!(
-    ".pushsection .data,\"wa\",@progbits",
-    ".popsection",
-);
-
-core::arch::global_asm!(
-    ".pushsection .bss,\"wa\",@nobits",
-    ".popsection",
-);
-
-core::arch::global_asm!(
-    ".pushsection .noinstr.text,\"ax\",@progbits",
-    ".p2align 6",
-    ".byte 0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90",
-    ".byte 0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90",
-    ".byte 0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90",
-    ".byte 0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90,0x90",
-    ".globl lkdtm_rodata_do_nothing",
-    ".type lkdtm_rodata_do_nothing,@function",
-    "lkdtm_rodata_do_nothing:",
-    ".size lkdtm_rodata_do_nothing,0x6",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0xc3,0xcc",
-    ".popsection",
-);
-
-core::arch::global_asm!(
-    ".pushsection __patchable_function_entries,\"wa\",@progbits",
-    ".p2align 3",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".reloc 0x0,R_X86_64_64,.noinstr.text+0x0",
-    ".popsection",
-);
+#[no_mangle]
+#[link_section = ".noinstr.text"]
+pub unsafe extern "C" fn lkdtm_rodata_do_nothing() {}

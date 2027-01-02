@@ -10023,3 +10023,7 @@ Replaced the object transcription with a source-level implementation (`kernel-ru
 ## 2027-01-02 — drivers/firmware/efi/libstub/skip_spaces.c converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/drivers/firmware/efi/libstub/skip_spaces.c.rs`, patch `0305-drivers-firmware-efi-libstub-skip-spaces-genuine-rust.patch`). Warning-free compile; undefined symbol matches the C oracle; zero panic/unwrap relocations. Evidence: `evidence/drivers-firmware-efi-libstub-skip-spaces-genuine-20270102/`.
+
+## 2027-01-02 — drivers/misc/lkdtm/rodata.c converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation (`kernel-rust/drivers/misc/lkdtm/rodata.c.rs`, patch `0306-drivers-misc-lkdtm-rodata-genuine-rust.patch`). Warning-free compile; zero panic/unwrap relocations. Evidence: `evidence/drivers-misc-lkdtm-rodata-genuine-20270102/`.

@@ -119054,14 +119054,17 @@
   },
   {
    "artifact_path": "kernel-rust/drivers/misc/lkdtm/rodata.c.rs",
-   "integrated_path": null,
+   "integrated_path": "drivers/misc/lkdtm/rodata_rust.rs",
    "kind": "bulk-transcription",
    "reference_obj": "drivers/misc/lkdtm/rodata.o",
    "reference_obj_sha256": "08524be35baf1e79e4dd926743ad8eb1e506fd9147c3450b6a4385afe7f0b135",
-   "sha256": "e0e650e33e68191908b07078859cbe8242097fcf54a8defb435d789076deda7e",
+   "sha256": "4f0e20d0bdb1cf7822419a3e2aab202113087526685773098ff7b9fb61820c9f",
    "source_path": "drivers/misc/lkdtm/rodata.c",
-   "verification": "verify_artifact positional deep gate PASS",
-   "wave": "c-drivers-misc-0"
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations",
+   "wave": "c-drivers-misc-0",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02",
+   "paradigm": "source-level-rust"
   },
   {
    "artifact_path": "kernel-rust/drivers/misc/lkdtm/usercopy.c.rs",
@@ -294549,7 +294552,8 @@
   "0302-lib-ucmpdi2-genuine-rust.patch",
   "0303-drivers-virtio-virtio_anchor-genuine-rust.patch",
   "0305-drivers-firmware-efi-libstub-skip-spaces-genuine-rust.patch",
-  "0304-drivers-clk-mxs-clk-genuine-rust.patch"
+  "0304-drivers-clk-mxs-clk-genuine-rust.patch",
+  "0306-drivers-misc-lkdtm-rodata-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
