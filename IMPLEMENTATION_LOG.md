@@ -9957,6 +9957,9 @@ Replaced the empty object transcription with a source-level `CONFIG_INET`/`CONFI
 ## 2027-01-02 — lib/check_signature.c converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/lib/check_signature.c.rs`, patch `0293-lib-check-signature-genuine-rust.patch`). Warning-free compile; zero panic/unwrap relocations. Evidence: `evidence/lib-check-signature-genuine-20270102/`.
+## 2027-01-02 — net/ipv6/ip6_checksum.c converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation of `udp6_set_csum` (`kernel-rust/net/ipv6/ip6_checksum.c.rs`, patch `0292-net-ipv6-ip6_checksum-genuine-rust.patch`). Warning-free compile; undefined symbol matches the C oracle; zero panic/unwrap relocations. Evidence: `evidence/net-ipv6-ip6_checksum-genuine-20270102/`.
 ## 2027-01-02 — fs/fs_pin.c transcription converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation of the fs pinning paths (`kernel-rust/fs/fs_pin.c.rs`, patch `0280-fs-pin-genuine-rust.patch`). Warning-free compile; undefined symbols match the C oracle; zero panic/unwrap relocations. Evidence: `evidence/fs-fs_pin-genuine-20270102/`.
