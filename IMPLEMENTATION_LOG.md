@@ -10627,6 +10627,10 @@ Added the hash and scatterwalk crypto headers to the Rust bindings helper, compi
 
 Built the pristine `drivers/rtc/lib.o` oracle on demand and replaced the transcription with a source-level implementation (`kernel-rust/drivers/rtc/lib.c.rs`, patch `0457-drivers-rtc-lib-genuine-rust.patch`). Warning-free compile; oracle undefined/export/addressable metadata parity; zero panic/unwrap relocations. Evidence: `evidence/drivers-rtc-lib-genuine-20270102/`.
 
+## 2027-01-02 — drivers/tty/tty_baudrate.c converted to genuine Rust
+
+Built the pristine `drivers/tty/tty_baudrate.o` oracle on demand and replaced the transcription with a source-level implementation (`kernel-rust/drivers/tty/tty_baudrate.c.rs`, patch `0456-drivers-tty-tty-baudrate-genuine-rust.patch`). Warning-free compile; oracle export/addressable metadata and table parity; zero panic/unwrap relocations. Evidence: `evidence/drivers-tty-tty-baudrate-genuine-20270102/`.
+
 ## 2027-01-02 — drivers/tty/vt/ucs.c converted to genuine Rust
 
 Built the pristine `drivers/tty/vt/ucs.o` oracle on demand and replaced the transcription with a source-level implementation (`kernel-rust/drivers/tty/vt/ucs.c.rs`, patch `0458-drivers-tty-vt-ucs-genuine-rust.patch`). Warning-free compile; oracle undefined-symbol and lookup-table parity; zero panic/unwrap relocations. Evidence: `evidence/drivers-tty-vt-ucs-genuine-20270102/`.
