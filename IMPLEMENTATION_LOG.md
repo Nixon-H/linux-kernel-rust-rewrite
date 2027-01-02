@@ -9957,3 +9957,7 @@ Replaced the empty object transcription with a source-level `CONFIG_INET`/`CONFI
 ## 2027-01-02 — genuine batch 5: tty_mutex, min_addr, fs/stack
 
 Converted `drivers/tty/tty_mutex.c` (`0287`), `security/min_addr.c` (`0288`), and `fs/stack.c` (`0289`) to genuine source-level Rust on `capy/genuine-batch-5`.
+
+## 2027-01-02 — drivers/tty/n_null.c transcription converted to genuine Rust
+
+Replaced the object transcription with a source-level null line discipline (`kernel-rust/drivers/tty/n_null.c.rs`, patch `0290-drivers-tty-n_null-genuine-rust.patch`). Warning-free compile; undefined symbols match the C oracle; zero panic/unwrap relocations. Evidence: `evidence/drivers-tty-n_null-genuine-20270102/`.
