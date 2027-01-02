@@ -10470,3 +10470,7 @@ Replaced the object transcription with a source-level per-CPU pointer definition
 ## 2027-01-02 — lib/packing.c converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/lib/packing.c.rs`, patch `0417-lib-packing-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined parity; zero panic/unwrap relocations. Evidence: `evidence/lib-packing-genuine-20270102/`.
+
+## 2027-01-02 — lib/zlib_deflate/deflate_syms.c converted to genuine Rust
+
+Replaced the object transcription with source-level extern declarations and export metadata (`kernel-rust/lib/zlib_deflate/deflate_syms.c.rs`, patch `0419-lib-zlib-deflate-syms-genuine-rust.patch`). Warning-free compile; oracle symbol/undefined/export parity. Evidence: `evidence/lib-zlib-deflate-syms-genuine-20270102/`.
