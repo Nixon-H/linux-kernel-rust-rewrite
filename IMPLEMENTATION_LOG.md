@@ -9957,3 +9957,6 @@ Replaced the empty object transcription with a source-level `CONFIG_INET`/`CONFI
 ## 2027-01-02 — net/ipv6/ip6_checksum.c converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation of `udp6_set_csum` (`kernel-rust/net/ipv6/ip6_checksum.c.rs`, patch `0292-net-ipv6-ip6_checksum-genuine-rust.patch`). Warning-free compile; undefined symbol matches the C oracle; zero panic/unwrap relocations. Evidence: `evidence/net-ipv6-ip6_checksum-genuine-20270102/`.
+## 2027-01-02 — genuine batch 4: net/devres and fs/ramfs/file-mmu
+
+Converted `net/devres.c` (`0285`) and `fs/ramfs/file-mmu.c` (`0286`) to genuine source-level Rust on `capy/genuine-batch-4`.
