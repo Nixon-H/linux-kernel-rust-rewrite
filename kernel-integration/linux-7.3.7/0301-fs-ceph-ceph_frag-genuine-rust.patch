@@ -1,0 +1,53 @@
+--- /dev/null
++++ b/fs/ceph/ceph_frag_rust.rs
+@@ -0,0 +1,39 @@
++// SPDX-License-Identifier: GPL-2.0
++//! Source-level Rust implementation of fs/ceph/ceph_frag.c.
++
++#![allow(missing_docs)]
++#![allow(improper_ctypes)]
++#![allow(unsafe_op_in_unsafe_fn)]
++
++use kernel::ffi::c_int;
++
++#[inline(always)]
++fn frag_value(f: u32) -> u32 {
++    f & 0xffffff
++}
++
++#[inline(always)]
++fn frag_bits(f: u32) -> u32 {
++    f >> 24
++}
++
++#[no_mangle]
++pub unsafe extern "C" fn ceph_frag_compare(a: u32, b: u32) -> c_int {
++    let va = frag_value(a);
++    let vb = frag_value(b);
++    if va < vb {
++        return -1;
++    }
++    if va > vb {
++        return 1;
++    }
++    let va = frag_bits(a);
++    let vb = frag_bits(b);
++    if va < vb {
++        return -1;
++    }
++    if va > vb {
++        return 1;
++    }
++    0
++}
+--- a/fs/ceph/Makefile
++++ b/fs/ceph/Makefile
+@@ -7,7 +7,7 @@
+ 
+ ceph-y := super.o inode.o dir.o file.o locks.o addr.o ioctl.o \
+ 	export.o caps.o snap.o xattr.o quota.o io.o \
+-	mds_client.o mdsmap.o strings.o ceph_frag.o \
++	mds_client.o mdsmap.o strings.o ceph_frag_rust.o \
+ 	debugfs.o util.o metric.o subvolume_metrics.o
+ 
+ ceph-$(CONFIG_CEPH_FSCACHE) += cache.o
