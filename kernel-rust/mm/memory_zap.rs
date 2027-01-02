@@ -394,13 +394,14 @@ unsafe fn zap_pte_range(
     details: *mut bindings::zap_details,
 ) -> c_ulong {
     unsafe {
-        let can_reclaim_pt = pte_table_reclaim_possible(addr, end, details as *mut c_void);
+        let mut can_reclaim_pt = pte_table_reclaim_possible(addr, end, details as *mut c_void);
         let mut force_flush = false;
         let mut force_break = false;
         let mm = tlb_mm_z(tlb);
         let mut rss: [c_int; 4] = [0; 4];
         let start = addr;
         let mut direct_reclaim = true;
+        let mut pmdval: bindings::pmd_t = native_make_pmd_z(0);
 
         'retry: loop {
             pgt::tlb_change_page_size(tlb, PAGE_SIZE);
@@ -413,16 +414,16 @@ unsafe fn zap_pte_range(
             let mut pte = start_pte;
             flush_tlb_batched_pending_impl(mm);
             ins::lazy_mmu_mode_enable();
-            let mut skipped = can_reclaim_pt;
+            let mut nr: c_int;
             loop {
                 let mut any_skipped = false;
                 if cpy::need_resched_mem() {
                     direct_reclaim = false;
                     break;
                 }
-                let nr = do_zap_pte_range(tlb, vma, pte, addr, end, details, rss.as_mut_ptr(), &mut force_flush, &mut force_break, &mut any_skipped);
+                nr = do_zap_pte_range(tlb, vma, pte, addr, end, details, rss.as_mut_ptr(), &mut force_flush, &mut force_break, &mut any_skipped);
                 if any_skipped {
-                    skipped = false;
+                    can_reclaim_pt = false;
                 }
                 if force_break {
                     addr = addr.wrapping_add((nr as c_ulong) << PAGE_SHIFT);
@@ -437,19 +438,252 @@ unsafe fn zap_pte_range(
             }
             add_mm_rss_vec_z(mm, rss.as_mut_ptr());
             ins::lazy_mmu_mode_disable();
+            /* Do the actual TLB flush before dropping ptl. */
             if force_flush {
                 tlb_flush_mmu_tlbonly_impl(tlb);
                 tlb_flush_rmaps(tlb, vma);
             }
+            /* upstream: attempt the direct empty-table reclamation while the
+             * pte lock is still held — the pmd lock gymnastics inside. */
+            if can_reclaim_pt && direct_reclaim && addr == end {
+                direct_reclaim = zap_empty_pte_table_mem(mm, pmd, ptl, &mut pmdval);
+            }
             ins::pte_unmap_unlock(start_pte, ptl);
-            if force_break {
-                if addr != end {
-                    continue 'retry;
-                }
+            /* forced flush: free the batched memory too; come back if the
+             * range was not completed. */
+            if force_flush {
+                tlb_flush_mmu_impl_full(tlb);
+            }
+            if addr != end {
+                cpy::cond_resched_mem();
+                force_flush = false;
+                force_break = false;
+                continue 'retry;
             }
             break 'retry;
         }
+        /* empty page-table reclamation epilogue — exact upstream. */
+        if can_reclaim_pt {
+            if direct_reclaim || zap_pte_table_if_empty_mem(mm, pmd, start, &mut pmdval) {
+                pte_free_tlb_mem(tlb, pmd_pgtable_mem(pmdval), start);
+                mm_dec_nr_ptes_mem(mm);
+            }
+        }
         addr
+    }
+}
+
+
+/* ------------------------------------------------------------------
+ * empty page-table reclamation — exact upstream compositions.
+ * CONFIG_PT_RECLAIM=y in this oracle; missing this machinery leaked an
+ * entire PTE page per fully-unmapped PMD range.
+ * ------------------------------------------------------------------ */
+
+#[inline(always)]
+pub(crate) unsafe fn native_make_pmd_z(val: c_ulong) -> bindings::pmd_t {
+    bindings::pmd_t { pmd: val }
+}
+
+extern "C" {
+    #[link_name = "_raw_spin_trylock"]
+    fn raw_spin_trylock_ext(lock: *mut bindings::spinlock) -> c_int;
+    #[link_name = "___pte_free_tlb"]
+    fn pte_free_tlb_ext(tlb: *mut bindings::mmu_gather, pte: *mut bindings::page);
+}
+
+/* pmd_lockptr — x86: the pmd lock is the mm page_table_lock unless the
+ * pmd is shared; with no split-pt-lock-sharing nuance here it is always
+ * the mm lock. */
+#[inline(always)]
+unsafe fn pmd_lockptr_z(mm: *mut bindings::mm_struct, _pmd: *mut bindings::pmd_t) -> *mut bindings::spinlock {
+    core::ptr::addr_of_mut!((*mm).__bindgen_anon_1.page_table_lock)
+}
+
+#[inline(always)]
+unsafe fn spin_lock_z(lock: *mut bindings::spinlock) {
+    unsafe {
+        extern "C" {
+            #[link_name = "_raw_spin_lock"]
+            fn rsl(l: *mut bindings::spinlock);
+        }
+        rsl(lock)
+    }
+}
+#[inline(always)]
+unsafe fn spin_unlock_z(lock: *mut bindings::spinlock) {
+    unsafe {
+        extern "C" {
+            #[link_name = "_raw_spin_unlock"]
+            fn rsu(l: *mut bindings::spinlock);
+        }
+        rsu(lock)
+    }
+}
+
+/* zap_empty_pte_table — exact upstream: trylock the pmd lock when
+ * distinct, snapshot+clear the pmd, release. */
+#[inline(always)]
+unsafe fn zap_empty_pte_table_mem(
+    mm: *mut bindings::mm_struct,
+    pmd: *mut bindings::pmd_t,
+    ptl: *mut bindings::spinlock,
+    pmdval: *mut bindings::pmd_t,
+) -> bool {
+    unsafe {
+        let pml = pmd_lockptr_z(mm, pmd);
+        if ptl != pml && raw_spin_trylock_ext(pml) == 0 {
+            return false;
+        }
+        write_once(&mut (*pmdval).pmd, pmdp_get(pmd).pmd);
+        write_once(core::ptr::addr_of_mut!((*pmd).pmd), 0);
+        if ptl != pml {
+            spin_unlock_z(pml);
+        }
+        true
+    }
+}
+
+/* zap_pte_table_if_empty — exact upstream rescan: lock the pmd, map the
+ * table, verify all entries none, clear the pmd. */
+#[inline(always)]
+unsafe fn zap_pte_table_if_empty_mem(
+    mm: *mut bindings::mm_struct,
+    pmd: *mut bindings::pmd_t,
+    addr: c_ulong,
+    pmdval: *mut bindings::pmd_t,
+) -> bool {
+    unsafe {
+        let pml = pmd_lockptr_z(mm, pmd);
+        spin_lock_z(pml);
+        let mut ptl: *mut bindings::spinlock = ptr::null_mut();
+        let start_pte = pte_offset_map_rw_nolock_impl_z(mm, pmd, addr, pmdval, &mut ptl);
+        if start_pte.is_null() {
+            spin_unlock_z(pml);
+            return false;
+        }
+        if ptl != pml {
+            spin_lock_nested_z(ptl);
+        }
+        let mut empty = true;
+        for i in 0..512usize {
+            if !pte_none_z(ptep_get_z(start_pte.add(i))) {
+                empty = false;
+                break;
+            }
+        }
+        if !empty {
+            pte_unmap_unlock_z(start_pte, ptl);
+            if ptl != pml {
+                spin_unlock_z(pml);
+            }
+            return false;
+        }
+        pte_unmap_z(start_pte);
+        write_once(core::ptr::addr_of_mut!((*pmd).pmd), 0);
+        if ptl != pml {
+            spin_unlock_z(ptl);
+        }
+        spin_unlock_z(pml);
+        true
+    }
+}
+
+#[inline(always)]
+unsafe fn spin_lock_nested_z(lock: *mut bindings::spinlock) {
+    spin_lock_z(lock)
+}
+
+/* pte_free_tlb — exact upstream macro composition: pmd-range flush hint,
+ * freed_tables bit set, then the real table-free extern.  pmd_pgtable
+ * extraction yields the table virtual address on x86. */
+#[inline(always)]
+unsafe fn pmd_pgtable_mem(pmdval: bindings::pmd_t) -> c_ulong {
+    unsafe {
+        /* x86 pmd_pgtable: __va(pmd_val & PTE_PFN_MASK). */
+        let pfn_mask: c_ulong = 0x0000_ffff_ffff_f000;
+        let phys = pmdval.pmd & pfn_mask;
+        extern "C" {
+            #[link_name = "page_offset_base"]
+            static POB: c_ulong;
+        }
+        read_once(core::ptr::addr_of!(POB)).wrapping_add(phys)
+    }
+}
+#[inline(always)]
+unsafe fn pte_free_tlb_mem(tlb: *mut bindings::mmu_gather, table: c_ulong, address: c_ulong) {
+    unsafe {
+        let _ = address;
+        /* tlb_flush_pmd_range folds on x86; set freed_tables bit 1 in the
+         * bitfield word at +0x20, then ___pte_free_tlb with the table's
+         * struct page — virt_to_page through the abi vmemmap arithmetic. */
+        let bf = (tlb as *mut u8).add(0x20) as *mut c_ulong;
+        write_once(bf, read_once(bf as *const c_ulong) | 0x2);
+        extern "C" {
+            #[link_name = "page_offset_base"]
+            static POB2: c_ulong;
+        }
+        let phys = table.wrapping_sub(read_once(core::ptr::addr_of!(POB2)));
+        let page = abi::pfn_to_page_mem(phys >> PAGE_SHIFT);
+        pte_free_tlb_ext(tlb, page);
+    }
+}
+
+/* mm_dec_nr_ptes — exact upstream: atomic_long_sub of one table's bytes. */
+#[inline(always)]
+unsafe fn mm_dec_nr_ptes_mem(mm: *mut bindings::mm_struct) {
+    unsafe {
+        let p = core::ptr::addr_of_mut!((*mm).__bindgen_anon_1.pgtables_bytes) as *mut c_long;
+        core::sync::atomic::AtomicUsize::fetch_sub(
+            &*(p as *const core::sync::atomic::AtomicUsize),
+            512 * 8,
+            core::sync::atomic::Ordering::Relaxed,
+        );
+    }
+}
+
+/* tlb_flush_mmu full — the real extern. */
+#[inline(always)]
+unsafe fn tlb_flush_mmu_impl_full(tlb: *mut bindings::mmu_gather) {
+    unsafe {
+        extern "C" {
+            #[link_name = "tlb_flush_mmu"]
+            fn tfm(tlb: *mut bindings::mmu_gather);
+        }
+        tfm(tlb);
+    }
+}
+
+#[inline(always)]
+unsafe fn ptep_get_z(pte: *mut bindings::pte_t) -> bindings::pte_t {
+    ptep_get(pte)
+}
+#[inline(always)]
+unsafe fn pte_none_z(pte: bindings::pte_t) -> bool {
+    pte_none(pte)
+}
+#[inline(always)]
+unsafe fn pte_unmap_z(pte: *mut bindings::pte_t) {
+    ins::pte_unmap_impl(pte)
+}
+#[inline(always)]
+unsafe fn pte_unmap_unlock_z(pte: *mut bindings::pte_t, ptl: *mut bindings::spinlock) {
+    ins::pte_unmap_unlock(pte, ptl)
+}
+#[inline(always)]
+unsafe fn pte_offset_map_rw_nolock_impl_z(
+    mm: *mut bindings::mm_struct,
+    pmd: *mut bindings::pmd_t,
+    addr: c_ulong,
+    pmdval: *mut bindings::pmd_t,
+    ptl: *mut *mut bindings::spinlock,
+) -> *mut bindings::pte_t {
+    unsafe {
+        extern "C" {
+            #[link_name = "pte_offset_map_rw_nolock"]
+            fn pomrn(mm: *mut bindings::mm_struct, pmd: *mut bindings::pmd_t, addr: c_ulong, pmdval: *mut bindings::pmd_t, ptlp: *mut *mut bindings::spinlock) -> *mut bindings::pte_t;
+        }
+        pomrn(mm, pmd, addr, pmdval, ptl)
     }
 }
 
