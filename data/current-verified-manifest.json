@@ -250792,14 +250792,17 @@
   },
   {
    "artifact_path": "kernel-rust/sound/firewire/dice/dice-focusrite.c.rs",
-   "integrated_path": null,
+   "integrated_path": "sound/firewire/dice/dice-focusrite_rust.rs",
    "kind": "bulk-transcription",
    "reference_obj": "sound/firewire/dice/dice-focusrite.o",
    "reference_obj_sha256": "77ef8e9137d70f931d5c31ed3070381d32bc50de8b31629ccd42df77aceddaa3",
-   "sha256": "2fef364e237c155cf6f1c282655abff084819568000585d5f3d6e984e765b394",
+   "sha256": "ff11929ba6245d3a298f9ec0be43bf200ac18f7efbac797160d81a022d3b3146",
    "source_path": "sound/firewire/dice/dice-focusrite.c",
-   "verification": "verify_artifact positional deep gate PASS",
-   "wave": "c-sound-0"
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; generated code matches oracle; zero panic/unwrap relocations",
+   "wave": "c-sound-0",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02",
+   "paradigm": "source-level-rust"
   },
   {
    "artifact_path": "kernel-rust/sound/firewire/dice/dice-harman.c.rs",
@@ -294669,7 +294672,8 @@
   "0332-drivers-media-platform-dreamchip-rppx1-rppx1_rmap-genuine-rust.patch",
   "0333-drivers-media-platform-dreamchip-rppx1-rppx1_dpcc-genuine-rust.patch",
   "0334-drivers-media-platform-dreamchip-rppx1-rppx1_outregs-genuine-rust.patch",
-  "0335-drivers-media-dvb-frontends-cxd2880-common-genuine-rust.patch"
+  "0335-drivers-media-dvb-frontends-cxd2880-common-genuine-rust.patch",
+  "0338-sound-firewire-dice-dice-focusrite-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
