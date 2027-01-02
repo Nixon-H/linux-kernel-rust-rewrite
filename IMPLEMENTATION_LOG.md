@@ -10095,6 +10095,10 @@ Replaced the object transcription with a source-level implementation (`kernel-ru
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/drivers/media/platform/dreamchip/rppx1/rppx1_is.c.rs`, patch `0322-drivers-media-platform-dreamchip-rppx1-rppx1_is-genuine-rust.patch`). Warning-free compile; oracle parity verified; zero panic/unwrap relocations. Evidence: `evidence/drivers-media-platform-dreamchip-rppx1-rppx1_is-genuine-20270102/`.
 
+## 2027-01-02 — drivers/media/platform/dreamchip/rppx1/rppx1_xyz2luv.c converted to genuine Rust
+
+Replaced the object transcription with a source-level implementation (`kernel-rust/drivers/media/platform/dreamchip/rppx1/rppx1_xyz2luv.c.rs`, patch `0320-drivers-media-platform-dreamchip-rppx1-rppx1_xyz2luv-genuine-rust.patch`). Warning-free compile; oracle parity verified; zero panic/unwrap relocations. Evidence: `evidence/drivers-media-platform-dreamchip-rppx1-rppx1_xyz2luv-genuine-20270102/`.
+
 ## 2027-01-02 — drivers/media/platform/dreamchip/rppx1/rppx1_rmapmeas.c converted to genuine Rust
 
 Replaced the object transcription with a source-level implementation (`kernel-rust/drivers/media/platform/dreamchip/rppx1/rppx1_rmapmeas.c.rs`, patch `0324-drivers-media-platform-dreamchip-rppx1-rppx1_rmapmeas-genuine-rust.patch`). Warning-free compile; oracle parity verified; zero panic/unwrap relocations. Evidence: `evidence/drivers-media-platform-dreamchip-rppx1-rppx1_rmapmeas-genuine-20270102/`.
