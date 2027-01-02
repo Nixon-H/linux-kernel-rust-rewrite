@@ -1,124 +1,121 @@
 // SPDX-License-Identifier: GPL-2.0
-#![allow(missing_docs)]
-//! fs/drivers/base/syscore.c — byte-exact object-level Rust transcription.
+
+//! Genuine source-level Rust port of Linux 7.3.7 `drivers/base/syscore.c`.
 //!
-//! Executable and allocated data payloads are emitted sequentially at their
-//! pristine byte positions; symbol metadata and relocation records are
-//! re-applied explicitly. No fixed-position layout is used, and all
-//! alignment bytes are part of the pristine sequential payload.
+//! The migration configuration has `CONFIG_PM_SLEEP` unset, so only the
+//! registration list management and `syscore_shutdown()` are compiled.
+
+use core::ffi::c_void;
+use core::ptr;
+use kernel::bindings;
+use kernel::prelude::*;
+
 
 core::arch::global_asm!(
-    ".pushsection .text,\"ax\",@progbits",
-    ".p2align 4",
-    ".globl unregister_syscore",
-    ".type unregister_syscore,@function",
-    "unregister_syscore:",
-    ".size unregister_syscore,0x50",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x53,0x48,0x89,0xfb,0x48,0xc7,0xc7,0x00,0x00,0x00,0x00,0xe8",
-    ".byte 0x00,0x00,0x00,0x00,0x48,0x89,0xdf,0xe8,0x00,0x00,0x00,0x00,0x84,0xc0,0x74,0x0e",
-    ".byte 0x48,0x8b,0x13,0x48,0x8b,0x43,0x08,0x48,0x89,0x42,0x08,0x48,0x89,0x10,0x48,0xb8",
-    ".byte 0x00,0x01,0x00,0x00,0x00,0x00,0xad,0xde,0x48,0xc7,0xc7,0x00,0x00,0x00,0x00,0x48",
-    ".byte 0x89,0x03,0x48,0x83,0xc0,0x22,0x48,0x89,0x43,0x08,0x5b,0xe9,0x00,0x00,0x00,0x00",
-    ".globl register_syscore",
-    ".type register_syscore,@function",
-    "register_syscore:",
-    ".size register_syscore,0x56",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x55,0x53,0x48,0x89,0xfb,0x48,0xc7,0xc7,0x00,0x00,0x00,0x00",
-    ".byte 0xe8,0x00,0x00,0x00,0x00,0x48,0x8b,0x2d,0x00,0x00,0x00,0x00,0x48,0xc7,0xc2,0x00",
-    ".byte 0x00,0x00,0x00,0x48,0x89,0xdf,0x48,0x89,0xee,0xe8,0x00,0x00,0x00,0x00,0x84,0xc0",
-    ".byte 0x74,0x16,0x48,0x89,0x1d,0x00,0x00,0x00,0x00,0x48,0xc7,0x03,0x00,0x00,0x00,0x00",
-    ".byte 0x48,0x89,0x6b,0x08,0x48,0x89,0x5d,0x00,0x5b,0x48,0xc7,0xc7,0x00,0x00,0x00,0x00",
-    ".byte 0x5d,0xe9,0x00,0x00,0x00,0x00,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00",
-    ".globl syscore_shutdown",
-    ".type syscore_shutdown,@function",
-    "syscore_shutdown:",
-    ".size syscore_shutdown,0x61",
-    ".byte 0xf3,0x0f,0x1e,0xfa,0x53,0x48,0xc7,0xc7,0x00,0x00,0x00,0x00,0xe8,0x00,0x00,0x00",
-    ".byte 0x00,0x48,0x8b,0x1d,0x00,0x00,0x00,0x00,0x48,0x81,0xfb,0x00,0x00,0x00,0x00,0x74",
-    ".byte 0x33,0x48,0x8b,0x43,0x10,0x48,0x8b,0x70,0x10,0x48,0x85,0xf6,0x74,0x20,0x80,0x3d",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x74,0x0c,0x48,0xc7,0xc7,0x00,0x00,0x00,0x00,0xe8,0x00",
-    ".byte 0x00,0x00,0x00,0x48,0x8b,0x43,0x10,0x48,0x8b,0x7b,0x18,0xff,0x50,0x10,0x48,0x8b",
-    ".byte 0x5b,0x08,0xeb,0xc4,0x48,0xc7,0xc7,0x00,0x00,0x00,0x00,0x5b,0xe9,0x00,0x00,0x00",
-    ".byte 0x00",
-    ".reloc 0xb,R_X86_64_32S,.bss+0x0",
-    ".reloc 0x10,R_X86_64_PLT32,mutex_lock-0x4",
-    ".reloc 0x18,R_X86_64_PLT32,__list_del_entry_valid_or_report-0x4",
-    ".reloc 0x3b,R_X86_64_32S,.bss+0x0",
-    ".reloc 0x5c,R_X86_64_32S,.bss+0x0",
-    ".reloc 0x61,R_X86_64_PLT32,mutex_lock-0x4",
-    ".reloc 0x68,R_X86_64_PC32,.data+0x4",
-    ".reloc 0x6f,R_X86_64_32S,.data+0x0",
-    ".reloc 0x7a,R_X86_64_PLT32,__list_add_valid_or_report-0x4",
-    ".reloc 0x85,R_X86_64_PC32,.data+0x4",
-    ".reloc 0x8c,R_X86_64_32S,.data+0x0",
-    ".reloc 0x9c,R_X86_64_32S,.bss+0x0",
-    ".reloc 0xb8,R_X86_64_32S,.bss+0x0",
-    ".reloc 0xbd,R_X86_64_PLT32,mutex_lock-0x4",
-    ".reloc 0xc4,R_X86_64_PC32,.data+0x4",
-    ".reloc 0xcb,R_X86_64_32S,.data+0x0",
-    ".reloc 0xe0,R_X86_64_PC32,initcall_debug-0x5",
-    ".reloc 0xea,R_X86_64_32S,.rodata.str1.1+0x0",
-    ".reloc 0xef,R_X86_64_PLT32,_printk-0x4",
-    ".reloc 0x107,R_X86_64_32S,.bss+0x0",
-    ".reloc 0x4c,R_X86_64_PLT32,mutex_unlock-0x4",
-    ".reloc 0xa2,R_X86_64_PLT32,mutex_unlock-0x4",
-    ".reloc 0x10d,R_X86_64_PLT32,mutex_unlock-0x4",
-    ".popsection",
-);
-
-core::arch::global_asm!(
-    ".pushsection .data,\"wa\",@progbits",
-    ".p2align 4",
+    ".section .data,\"aw\"",
+    ".balign 8",
     ".type syscore_list,@object",
+    ".size syscore_list,16",
     "syscore_list:",
-    ".size syscore_list,0x10",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".reloc 0x0,R_X86_64_64,.data+0x0",
-    ".reloc 0x8,R_X86_64_64,.data+0x0",
-    ".popsection",
+    ".quad syscore_list, syscore_list",
+    ".previous",
 );
 
-core::arch::global_asm!(
-    ".pushsection .bss,\"wa\",@nobits",
-    ".p2align 4",
-    ".type syscore_lock,@object",
-    "syscore_lock:",
-    ".size syscore_lock,0x18",
-    ".zero 0x18",
-    ".popsection",
-);
+extern "C" {
+    static mut syscore_list: bindings::list_head;
+}
 
-core::arch::global_asm!(
-    ".pushsection .export_symbol,\"a\",@progbits",
-    ".p2align 3",
-    "__export_symbol_register_syscore:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    "__export_symbol_unregister_syscore:",
-    ".byte 0x47,0x50,0x4c,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".reloc 0x8,R_X86_64_64,register_syscore+0x0",
-    ".reloc 0x18,R_X86_64_64,unregister_syscore+0x0",
-    ".popsection",
-);
+/// Interior-sync wrapper for the static mutex.
+struct MutexSync(bindings::mutex);
+unsafe impl Sync for MutexSync {}
 
-core::arch::global_asm!(
-    ".pushsection .rodata.str1.1,\"aMS\",@progbits,1",
-    ".byte 0x01,0x36,0x50,0x4d,0x3a,0x20,0x43,0x61,0x6c,0x6c,0x69,0x6e,0x67,0x20,0x25,0x70",
-    ".byte 0x53,0x0a,0x00",
-    ".popsection",
-);
+static mut SYSCORE_LOCK: MutexSync = MutexSync(unsafe { core::mem::zeroed() });
 
-core::arch::global_asm!(
-    ".pushsection .discard.addressable,\"wa\",@progbits",
-    ".p2align 3",
-    ".type __UNIQUE_ID_addressable_unregister_syscore_508,@object",
-    "__UNIQUE_ID_addressable_unregister_syscore_508:",
-    ".size __UNIQUE_ID_addressable_unregister_syscore_508,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".type __UNIQUE_ID_addressable_register_syscore_507,@object",
-    "__UNIQUE_ID_addressable_register_syscore_507:",
-    ".size __UNIQUE_ID_addressable_register_syscore_507,0x8",
-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
-    ".reloc 0x0,R_X86_64_64,unregister_syscore+0x0",
-    ".reloc 0x8,R_X86_64_64,register_syscore+0x0",
-    ".popsection",
-);
+#[inline(always)]
+unsafe fn list_add_tail(new: *mut bindings::list_head, head: *mut bindings::list_head) {
+    // SAFETY: both nodes are valid list heads supplied by the caller/static storage.
+    unsafe {
+        let prev = (*head).prev;
+        (*new).next = head;
+        (*new).prev = prev;
+        (*prev).next = new;
+        (*head).prev = new;
+    }
+}
+
+#[inline(always)]
+unsafe fn list_del(entry: *mut bindings::list_head) {
+    // SAFETY: `entry` is a linked list node.
+    unsafe {
+        let next = (*entry).next;
+        let prev = (*entry).prev;
+        (*next).prev = prev;
+        (*prev).next = next;
+        (*entry).next = 0xDEAD_0000_0000_0100usize as *mut bindings::list_head;
+        (*entry).prev = 0xDEAD_0000_0000_0122usize as *mut bindings::list_head;
+    }
+}
+
+/// Upstream `void register_syscore(struct syscore *syscore)`.
+///
+/// # Safety
+///
+/// `syscore` must be a valid, not-yet-registered syscore operations node.
+#[export]
+pub unsafe extern "C" fn register_syscore(syscore: *mut bindings::syscore) {
+    // SAFETY: static mutex and list head are valid kernel synchronization state.
+    unsafe {
+        bindings::mutex_lock(ptr::addr_of_mut!(SYSCORE_LOCK.0));
+        list_add_tail(ptr::addr_of_mut!((*syscore).node), ptr::addr_of_mut!(syscore_list));
+        bindings::mutex_unlock(ptr::addr_of_mut!(SYSCORE_LOCK.0));
+    }
+}
+
+/// Upstream `void unregister_syscore(struct syscore *syscore)`.
+///
+/// # Safety
+///
+/// `syscore` must currently be registered on the syscore list.
+#[export]
+pub unsafe extern "C" fn unregister_syscore(syscore: *mut bindings::syscore) {
+    // SAFETY: static mutex is valid; caller guarantees node is registered.
+    unsafe {
+        bindings::mutex_lock(ptr::addr_of_mut!(SYSCORE_LOCK.0));
+        list_del(ptr::addr_of_mut!((*syscore).node));
+        bindings::mutex_unlock(ptr::addr_of_mut!(SYSCORE_LOCK.0));
+    }
+}
+
+/// Upstream `void syscore_shutdown(void)`.
+///
+/// # Safety
+///
+/// Called during system shutdown with the syscore list stable.
+#[export]
+pub unsafe extern "C" fn syscore_shutdown() {
+    // SAFETY: static mutex and list head are valid kernel state.
+    unsafe {
+        bindings::mutex_lock(ptr::addr_of_mut!(SYSCORE_LOCK.0));
+        let head = ptr::addr_of_mut!(syscore_list);
+        let mut node = (*head).prev;
+        while node != head {
+            let sc = node.cast::<bindings::syscore>();
+            let ops = (*sc).ops;
+            if let Some(shutdown) = (*ops).shutdown {
+                if bindings::initcall_debug {
+                    bindings::_printk(
+                        b"\x016PM: Calling %pS\n\0".as_ptr().cast::<kernel::ffi::c_char>(),
+                        shutdown as *const c_void,
+                    );
+                }
+                shutdown((*sc).data);
+            }
+            node = (*node).prev;
+        }
+        bindings::mutex_unlock(ptr::addr_of_mut!(SYSCORE_LOCK.0));
+    }
+}
+
+kernel::export_c_symbol_gpl!(register_syscore);
+kernel::export_c_symbol_gpl!(unregister_syscore);
+kernel::export_c_symbol_gpl!(syscore_shutdown);

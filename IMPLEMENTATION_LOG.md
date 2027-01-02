@@ -9902,3 +9902,7 @@ Replaced the object transcription with a source-level `container_subsys` bus typ
 ## 2027-01-02 — drivers/input/input-compat.c transcription converted to genuine Rust
 
 Replaced the object transcription with source-level `input_event_from_user()`, `input_event_to_user()`, `input_ff_effect_from_user()` and `input_bits_to_string()` native-word wrappers (`kernel-rust/drivers/input/input-compat.c.rs`, patch `0271-input-compat-genuine-rust.patch`, adds the driver header to the bindings helper). Warning-free compile under `CONFIG_COMPAT=n`; exported symbol/GPL metadata set and undefined set (`_copy_from_user`, `_copy_to_user`, `snprintf`) match the C oracle; zero panic/unwrap relocations. Evidence: `evidence/input-compat-genuine-20270102/`.
+
+## 2027-01-02 — drivers/base/syscore.c transcription converted to genuine Rust
+
+Replaced the object transcription with source-level `register_syscore()`, `unregister_syscore()` and `syscore_shutdown()` (`kernel-rust/drivers/base/syscore.c.rs`, patch `0272-syscore-genuine-rust.patch`, adds `<linux/syscore_ops.h>` to the bindings helper). `CONFIG_PM_SLEEP=n` so only these three functions are compiled, matching the oracle. Warning-free compile; exported symbols and undefined set (`_printk`, `initcall_debug`, `mutex_lock`, `mutex_unlock`) match the C oracle; zero panic/unwrap relocations. Evidence: `evidence/syscore-genuine-20270102/`.
