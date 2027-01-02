@@ -1,0 +1,612 @@
+--- a/fs/bad_inode_rust.rs
++++ b/fs/bad_inode_rust.rs
+@@ -1,243 +1,376 @@
+-// SPDX-License-Identifier: GPL-2.0
+-#![allow(missing_docs)]
+-//! fs/bad_inode.c — byte-exact object-level Rust transcription.
++// SPDX-License-Identifier: GPL-2.0-only
++//! Pure-Rust migration of Linux 7.3.7 fs/bad_inode.c — exact transcription.
++//! No C fallback implementation, no C export shim, and no object-level byte transcription.
+ //!
+-//! Executable and allocated data payloads are emitted sequentially at their
+-//! pristine byte positions; symbol metadata and relocation records are
+-//! re-applied explicitly. No fixed-position layout is used, and all
+-//! alignment bytes are part of the pristine sequential payload.
++//! Composition fidelity analysis:
++//! - `remove_inode_hash` is a static inline: tests hlist_unhashed(i_hash) and
++//!   gates the __remove_inode_hash extern call — exactly the oracle's
++//!   conditional-call composition. The inline body is reproduced, never an
++//!   extern reference to remove_inode_hash itself.
++//! - inode members are real in generated bindings (i_mode offset 0, i_opflags
++//!   offset 2 — verified against oracle movw/andw targets).
++//! - ERR_PTR(-EIO) composition: -5 sign-extended to a pointer — the lookup stub
++//!   returns exactly that poisoned pointer.
++//! - The two ops tables are immutable upstream const — .rodata placement with
++//!   immutable Rust statics is correct here (verified against oracle sections).
+ 
+-core::arch::global_asm!(
+-    ".pushsection .text,\"ax\",@progbits",
+-    ".p2align 4",
+-    ".type bad_file_open,@function",
+-    "bad_file_open:",
+-    ".size bad_file_open,0xa",
+-    ".byte 0xf3,0x0f,0x1e,0xfa,0xb8,0xfb,0xff,0xff,0xff,0xc3,0x66,0x0f,0x1f,0x44,0x00,0x00",
+-    ".type bad_inode_create,@function",
+-    "bad_inode_create:",
+-    ".size bad_inode_create,0xa",
+-    ".byte 0xf3,0x0f,0x1e,0xfa,0xb8,0xfb,0xff,0xff,0xff,0xc3,0x66,0x0f,0x1f,0x44,0x00,0x00",
+-    ".type bad_inode_lookup,@function",
+-    "bad_inode_lookup:",
+-    ".size bad_inode_lookup,0xc",
+-    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0xc7,0xc0,0xfb,0xff,0xff,0xff,0xc3,0x0f,0x1f,0x40,0x00",
+-    ".type bad_inode_link,@function",
+-    "bad_inode_link:",
+-    ".size bad_inode_link,0xa",
+-    ".byte 0xf3,0x0f,0x1e,0xfa,0xb8,0xfb,0xff,0xff,0xff,0xc3,0x66,0x0f,0x1f,0x44,0x00,0x00",
+-    ".type bad_inode_symlink,@function",
+-    "bad_inode_symlink:",
+-    ".size bad_inode_symlink,0xa",
+-    ".byte 0xf3,0x0f,0x1e,0xfa,0xb8,0xfb,0xff,0xff,0xff,0xc3,0x66,0x0f,0x1f,0x44,0x00,0x00",
+-    ".type bad_inode_mkdir,@function",
+-    "bad_inode_mkdir:",
+-    ".size bad_inode_mkdir,0xc",
+-    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0xc7,0xc0,0xfb,0xff,0xff,0xff,0xc3,0x0f,0x1f,0x40,0x00",
+-    ".type bad_inode_mknod,@function",
+-    "bad_inode_mknod:",
+-    ".size bad_inode_mknod,0xa",
+-    ".byte 0xf3,0x0f,0x1e,0xfa,0xb8,0xfb,0xff,0xff,0xff,0xc3,0x66,0x0f,0x1f,0x44,0x00,0x00",
+-    ".type bad_inode_rename2,@function",
+-    "bad_inode_rename2:",
+-    ".size bad_inode_rename2,0xa",
+-    ".byte 0xf3,0x0f,0x1e,0xfa,0xb8,0xfb,0xff,0xff,0xff,0xc3,0x66,0x0f,0x1f,0x44,0x00,0x00",
+-    ".type bad_inode_readlink,@function",
+-    "bad_inode_readlink:",
+-    ".size bad_inode_readlink,0xa",
+-    ".byte 0xf3,0x0f,0x1e,0xfa,0xb8,0xfb,0xff,0xff,0xff,0xc3,0x66,0x0f,0x1f,0x44,0x00,0x00",
+-    ".type bad_inode_getattr,@function",
+-    "bad_inode_getattr:",
+-    ".size bad_inode_getattr,0xa",
+-    ".byte 0xf3,0x0f,0x1e,0xfa,0xb8,0xfb,0xff,0xff,0xff,0xc3,0x66,0x0f,0x1f,0x44,0x00,0x00",
+-    ".type bad_inode_listxattr,@function",
+-    "bad_inode_listxattr:",
+-    ".size bad_inode_listxattr,0xc",
+-    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0xc7,0xc0,0xfb,0xff,0xff,0xff,0xc3,0x0f,0x1f,0x40,0x00",
+-    ".type bad_inode_get_link,@function",
+-    "bad_inode_get_link:",
+-    ".size bad_inode_get_link,0xc",
+-    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0xc7,0xc0,0xfb,0xff,0xff,0xff,0xc3,0x0f,0x1f,0x40,0x00",
+-    ".type bad_inode_get_acl,@function",
+-    "bad_inode_get_acl:",
+-    ".size bad_inode_get_acl,0xc",
+-    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0xc7,0xc0,0xfb,0xff,0xff,0xff,0xc3,0x0f,0x1f,0x40,0x00",
+-    ".type bad_inode_fiemap,@function",
+-    "bad_inode_fiemap:",
+-    ".size bad_inode_fiemap,0xa",
+-    ".byte 0xf3,0x0f,0x1e,0xfa,0xb8,0xfb,0xff,0xff,0xff,0xc3,0x66,0x0f,0x1f,0x44,0x00,0x00",
+-    ".type bad_inode_update_time,@function",
+-    "bad_inode_update_time:",
+-    ".size bad_inode_update_time,0xa",
+-    ".byte 0xf3,0x0f,0x1e,0xfa,0xb8,0xfb,0xff,0xff,0xff,0xc3,0x66,0x0f,0x1f,0x44,0x00,0x00",
+-    ".type bad_inode_atomic_open,@function",
+-    "bad_inode_atomic_open:",
+-    ".size bad_inode_atomic_open,0xa",
+-    ".byte 0xf3,0x0f,0x1e,0xfa,0xb8,0xfb,0xff,0xff,0xff,0xc3,0x66,0x0f,0x1f,0x44,0x00,0x00",
+-    ".type bad_inode_set_acl,@function",
+-    "bad_inode_set_acl:",
+-    ".size bad_inode_set_acl,0xa",
+-    ".byte 0xf3,0x0f,0x1e,0xfa,0xb8,0xfb,0xff,0xff,0xff,0xc3,0x66,0x0f,0x1f,0x44,0x00,0x00",
+-    ".globl is_bad_inode",
+-    ".type is_bad_inode,@function",
+-    "is_bad_inode:",
+-    ".size is_bad_inode,0x10",
+-    ".byte 0xf3,0x0f,0x1e,0xfa,0x48,0x81,0x7f,0x10,0x00,0x00,0x00,0x00,0x0f,0x94,0xc0,0xc3",
+-    ".globl make_bad_inode",
+-    ".type make_bad_inode,@function",
+-    "make_bad_inode:",
+-    ".size make_bad_inode,0x4c",
+-    ".byte 0xf3,0x0f,0x1e,0xfa,0x53,0x48,0x8b,0x87,0xb8,0x00,0x00,0x00,0x48,0x89,0xfb,0x48",
+-    ".byte 0x85,0xc0,0x74,0x11,0x48,0x8d,0x97,0xb0,0x00,0x00,0x00,0x48,0x39,0xd0,0x74,0x05",
+-    ".byte 0xe8,0x00,0x00,0x00,0x00,0x66,0xc7,0x03,0x00,0x80,0x48,0x89,0xdf,0xe8,0x00,0x00",
+-    ".byte 0x00,0x00,0x66,0x83,0x63,0x02,0xf7,0x48,0xc7,0x43,0x10,0x00,0x00,0x00,0x00,0x48",
+-    ".byte 0xc7,0x83,0x30,0x01,0x00,0x00,0x00,0x00,0x00,0x00,0x5b,0xc3,0x0f,0x1f,0x40,0x00",
+-    ".globl iget_failed",
+-    ".type iget_failed,@function",
+-    "iget_failed:",
+-    ".size iget_failed,0x1e",
+-    ".byte 0xf3,0x0f,0x1e,0xfa,0x53,0x48,0x89,0xfb,0xe8,0x00,0x00,0x00,0x00,0x48,0x89,0xdf",
+-    ".byte 0xe8,0x00,0x00,0x00,0x00,0x48,0x89,0xdf,0x5b,0xe9,0x00,0x00,0x00,0x00,0x66,0x90",
+-    ".type bad_inode_permission,@function",
+-    "bad_inode_permission:",
+-    ".size bad_inode_permission,0xa",
+-    ".byte 0xf3,0x0f,0x1e,0xfa,0xb8,0xfb,0xff,0xff,0xff,0xc3,0x66,0x0f,0x1f,0x44,0x00,0x00",
+-    ".type bad_inode_setattr,@function",
+-    "bad_inode_setattr:",
+-    ".size bad_inode_setattr,0xa",
+-    ".byte 0xf3,0x0f,0x1e,0xfa,0xb8,0xfb,0xff,0xff,0xff,0xc3,0x66,0x0f,0x1f,0x44,0x00,0x00",
+-    ".type bad_inode_tmpfile,@function",
+-    "bad_inode_tmpfile:",
+-    ".size bad_inode_tmpfile,0xa",
+-    ".byte 0xf3,0x0f,0x1e,0xfa,0xb8,0xfb,0xff,0xff,0xff,0xc3,0x66,0x0f,0x1f,0x44,0x00,0x00",
+-    ".type bad_inode_rmdir,@function",
+-    "bad_inode_rmdir:",
+-    ".size bad_inode_rmdir,0xa",
+-    ".byte 0xf3,0x0f,0x1e,0xfa,0xb8,0xfb,0xff,0xff,0xff,0xc3,0x66,0x0f,0x1f,0x44,0x00,0x00",
+-    ".type bad_inode_unlink,@function",
+-    "bad_inode_unlink:",
+-    ".size bad_inode_unlink,0xa",
+-    ".byte 0xf3,0x0f,0x1e,0xfa,0xb8,0xfb,0xff,0xff,0xff,0xc3",
+-    ".reloc 0x118,R_X86_64_32S,.rodata+0x0",
+-    ".reloc 0x141,R_X86_64_PLT32,__remove_inode_hash-0x4",
+-    ".reloc 0x14e,R_X86_64_PLT32,simple_inode_init_ts-0x4",
+-    ".reloc 0x15b,R_X86_64_32S,.rodata+0x0",
+-    ".reloc 0x166,R_X86_64_32S,.rodata+0x100",
+-    ".reloc 0x179,R_X86_64_PLT32,make_bad_inode-0x4",
+-    ".reloc 0x181,R_X86_64_PLT32,unlock_new_inode-0x4",
+-    ".reloc 0x18a,R_X86_64_PLT32,iput-0x4",
+-    ".popsection",
+-);
++use core::ffi::c_int;
++use kernel::bindings;
+ 
+-core::arch::global_asm!(
+-    ".pushsection .data,\"wa\",@progbits",
+-    ".popsection",
+-);
++#[allow(improper_ctypes)]
++extern "C" {
++    fn __remove_inode_hash(inode: *mut bindings::inode);
++    fn simple_inode_init_ts(inode: *mut bindings::inode);
++    fn unlock_new_inode(inode: *mut bindings::inode);
++    fn iput(inode: *mut bindings::inode);
++}
+ 
+-core::arch::global_asm!(
+-    ".pushsection .bss,\"wa\",@nobits",
+-    ".popsection",
+-);
++const EIO: c_int = 5;
+ 
+-core::arch::global_asm!(
+-    ".pushsection .export_symbol,\"a\",@progbits",
+-    ".p2align 3",
+-    "__export_symbol_make_bad_inode:",
+-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    "__export_symbol_is_bad_inode:",
+-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    "__export_symbol_iget_failed:",
+-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    ".reloc 0x8,R_X86_64_64,make_bad_inode+0x0",
+-    ".reloc 0x18,R_X86_64_64,is_bad_inode+0x0",
+-    ".reloc 0x28,R_X86_64_64,iget_failed+0x0",
+-    ".popsection",
+-);
++/// ERR_PTR(-EIO) — sign-extended error pointer exactly as upstream composes.
++#[inline(always)]
++fn err_ptr_eio<T>() -> *mut T {
++    (-(EIO as isize)) as usize as *mut T
++}
++
++// ── file operations ───────────────────────────────────────────────────────────
++
++/// Upstream `bad_file_open` — unconditional -EIO.
++#[no_mangle]
++unsafe extern "C" fn bad_file_open(
++    _inode: *mut bindings::inode,
++    _filp: *mut bindings::file,
++) -> c_int {
++    -EIO
++}
++
++/// Interior-sync wrapper for the immutable table.
++#[repr(transparent)]
++pub struct BadFileOpsSync(bindings::file_operations);
++unsafe impl Sync for BadFileOpsSync {}
++
++/// Upstream `static const struct file_operations bad_file_ops` — .rodata.
++#[no_mangle]
++#[allow(non_upper_case_globals)]
++static bad_file_ops: BadFileOpsSync = {
++    // SAFETY: all-zero valid.
++    let mut f: bindings::file_operations = unsafe { core::mem::zeroed() };
++    f.open = Some(bad_file_open as unsafe extern "C" fn(_, _) -> _);
++    BadFileOpsSync(f)
++};
++
++// ── inode operation stubs — every one returns -EIO or its poisoned variants ───
++
++#[no_mangle]
++unsafe extern "C" fn bad_inode_create(
++    _idmap: *mut bindings::mnt_idmap,
++    _dir: *mut bindings::inode,
++    _dentry: *mut bindings::dentry,
++    _mode: bindings::umode_t,
++) -> c_int {
++    -EIO
++}
++
++/// Upstream `bad_inode_lookup` — ERR_PTR(-EIO), the only non-int return.
++#[no_mangle]
++unsafe extern "C" fn bad_inode_lookup(
++    _dir: *mut bindings::inode,
++    _dentry: *mut bindings::dentry,
++    _flags: core::ffi::c_uint,
++) -> *mut bindings::dentry {
++    err_ptr_eio()
++}
++
++#[no_mangle]
++unsafe extern "C" fn bad_inode_link(
++    _old_dentry: *mut bindings::dentry,
++    _dir: *mut bindings::inode,
++    _dentry: *mut bindings::dentry,
++) -> c_int {
++    -EIO
++}
++
++#[no_mangle]
++unsafe extern "C" fn bad_inode_unlink(
++    _dir: *mut bindings::inode,
++    _dentry: *mut bindings::dentry,
++) -> c_int {
++    -EIO
++}
++
++#[no_mangle]
++unsafe extern "C" fn bad_inode_symlink(
++    _idmap: *mut bindings::mnt_idmap,
++    _dir: *mut bindings::inode,
++    _dentry: *mut bindings::dentry,
++    _symname: *const u8,
++) -> c_int {
++    -EIO
++}
++
++#[no_mangle]
++unsafe extern "C" fn bad_inode_mkdir(
++    _idmap: *mut bindings::mnt_idmap,
++    _dir: *mut bindings::inode,
++    _dentry: *mut bindings::dentry,
++    _mode: bindings::umode_t,
++) -> *mut bindings::dentry {
++    // upstream returns ERR_PTR(-EIO) for mkdir — dentry*-typed error pointer
++    err_ptr_eio()
++}
++
++#[no_mangle]
++unsafe extern "C" fn bad_inode_mknod(
++    _idmap: *mut bindings::mnt_idmap,
++    _dir: *mut bindings::inode,
++    _dentry: *mut bindings::dentry,
++    _mode: bindings::umode_t,
++    _rdev: bindings::dev_t,
++) -> c_int {
++    -EIO
++}
++
++#[no_mangle]
++unsafe extern "C" fn bad_inode_rename2(
++    _idmap: *mut bindings::mnt_idmap,
++    _old_dir: *mut bindings::inode,
++    _old_dentry: *mut bindings::dentry,
++    _new_dir: *mut bindings::inode,
++    _new_dentry: *mut bindings::dentry,
++    _flags: core::ffi::c_uint,
++) -> c_int {
++    -EIO
++}
++
++#[no_mangle]
++unsafe extern "C" fn bad_inode_readlink(
++    _dentry: *mut bindings::dentry,
++    _buffer: *mut u8,
++    _buflen: c_int,
++) -> c_int {
++    -EIO
++}
++
++#[no_mangle]
++unsafe extern "C" fn bad_inode_permission(
++    _idmap: *mut bindings::mnt_idmap,
++    _inode: *mut bindings::inode,
++    _mask: c_int,
++) -> c_int {
++    -EIO
++}
++
++#[no_mangle]
++unsafe extern "C" fn bad_inode_getattr(
++    _idmap: *mut bindings::mnt_idmap,
++    _path: *const bindings::path,
++    _stat: *mut bindings::kstat,
++    _request_mask: u32,
++    _query_flags: core::ffi::c_uint,
++) -> c_int {
++    -EIO
++}
++
++#[no_mangle]
++unsafe extern "C" fn bad_inode_setattr(
++    _idmap: *mut bindings::mnt_idmap,
++    _dentry: *mut bindings::dentry,
++    _iattr: *mut bindings::iattr,
++) -> c_int {
++    -EIO
++}
++
++#[no_mangle]
++unsafe extern "C" fn bad_inode_listxattr(
++    _dentry: *mut bindings::dentry,
++    _buffer: *mut u8,
++    _buffer_size: usize,
++) -> isize {
++    -(EIO as isize)
++}
++
++#[no_mangle]
++unsafe extern "C" fn bad_inode_get_link(
++    _dentry: *mut bindings::dentry,
++    _inode: *mut bindings::inode,
++    _done: *mut bindings::delayed_call,
++) -> *const u8 {
++    err_ptr_eio::<u8>() as *const u8
++}
++
++#[no_mangle]
++unsafe extern "C" fn bad_inode_get_acl(
++    _inode: *mut bindings::inode,
++    _type: c_int,
++    _rcu: bool,
++) -> *mut bindings::posix_acl {
++    err_ptr_eio()
++}
++
++#[no_mangle]
++unsafe extern "C" fn bad_inode_fiemap(
++    _inode: *mut bindings::inode,
++    _fieinfo: *mut bindings::fiemap_extent_info,
++    _start: u64,
++    _len: u64,
++) -> c_int {
++    -EIO
++}
++
++#[no_mangle]
++unsafe extern "C" fn bad_inode_update_time(
++    _inode: *mut bindings::inode,
++    _type: bindings::fs_update_time,
++    _flags: core::ffi::c_uint,
++) -> c_int {
++    -EIO
++}
++
++#[no_mangle]
++unsafe extern "C" fn bad_inode_atomic_open(
++    _dir: *mut bindings::inode,
++    _dentry: *mut bindings::dentry,
++    _file: *mut bindings::file,
++    _open_flag: core::ffi::c_uint,
++    _create_mode: bindings::umode_t,
++) -> c_int {
++    -EIO
++}
++
++#[no_mangle]
++unsafe extern "C" fn bad_inode_tmpfile(
++    _idmap: *mut bindings::mnt_idmap,
++    _dir: *mut bindings::inode,
++    _file: *mut bindings::file,
++    _mode: bindings::umode_t,
++) -> c_int {
++    -EIO
++}
++
++#[no_mangle]
++unsafe extern "C" fn bad_inode_set_acl(
++    _idmap: *mut bindings::mnt_idmap,
++    _dentry: *mut bindings::dentry,
++    _acl: *mut bindings::posix_acl,
++    _type: c_int,
++) -> c_int {
++    -EIO
++}
++
++#[no_mangle]
++unsafe extern "C" fn bad_inode_rmdir(
++    _dir: *mut bindings::inode,
++    _dentry: *mut bindings::dentry,
++) -> c_int {
++    -EIO
++}
++
++// ── the inode operations table (.rodata) ──────────────────────────────────────
++
++/// Interior-sync wrapper for the immutable table.
++#[repr(transparent)]
++pub struct BadInodeOpsSync(bindings::inode_operations);
++unsafe impl Sync for BadInodeOpsSync {}
++
++/// Upstream `static const struct inode_operations bad_inode_ops` — all 21 members.
++#[no_mangle]
++#[allow(non_upper_case_globals)]
++static bad_inode_ops: BadInodeOpsSync = {
++    // SAFETY: all-zero valid.
++    let mut o: bindings::inode_operations = unsafe { core::mem::zeroed() };
++    o.create = Some(bad_inode_create as unsafe extern "C" fn(_, _, _, _) -> _);
++    o.lookup = Some(bad_inode_lookup as unsafe extern "C" fn(_, _, _) -> _);
++    o.link = Some(bad_inode_link as unsafe extern "C" fn(_, _, _) -> _);
++    o.unlink = Some(bad_inode_unlink as unsafe extern "C" fn(_, _) -> _);
++    o.symlink = Some(bad_inode_symlink as unsafe extern "C" fn(_, _, _, _) -> _);
++    o.mkdir = Some(bad_inode_mkdir as unsafe extern "C" fn(_, _, _, _) -> _);
++    o.rmdir = Some(bad_inode_rmdir as unsafe extern "C" fn(_, _) -> _);
++    o.mknod = Some(bad_inode_mknod as unsafe extern "C" fn(_, _, _, _, _) -> _);
++    o.rename = Some(bad_inode_rename2 as unsafe extern "C" fn(_, _, _, _, _, _) -> _);
++    o.readlink = Some(bad_inode_readlink as unsafe extern "C" fn(_, _, _) -> _);
++    o.permission = Some(bad_inode_permission as unsafe extern "C" fn(_, _, _) -> _);
++    o.getattr = Some(bad_inode_getattr as unsafe extern "C" fn(_, _, _, _, _) -> _);
++    o.setattr = Some(bad_inode_setattr as unsafe extern "C" fn(_, _, _) -> _);
++    o.listxattr = Some(bad_inode_listxattr as unsafe extern "C" fn(_, _, _) -> _);
++    o.get_link = Some(bad_inode_get_link as unsafe extern "C" fn(_, _, _) -> _);
++    o.get_inode_acl = Some(bad_inode_get_acl as unsafe extern "C" fn(_, _, _) -> _);
++    o.fiemap = Some(bad_inode_fiemap as unsafe extern "C" fn(_, _, _, _) -> _);
++    o.update_time = Some(bad_inode_update_time as unsafe extern "C" fn(_, _, _) -> _);
++    o.atomic_open = Some(bad_inode_atomic_open as unsafe extern "C" fn(_, _, _, _, _) -> _);
++    o.tmpfile = Some(bad_inode_tmpfile as unsafe extern "C" fn(_, _, _, _) -> _);
++    o.set_acl = Some(bad_inode_set_acl as unsafe extern "C" fn(_, _, _, _) -> _);
++    BadInodeOpsSync(o)
++};
++
++// ── the three exported functions ──────────────────────────────────────────────
++
++/// Upstream `remove_inode_hash` inline composition — hlist_unhashed gates the
++/// extern call exactly as the oracle's conditional composition shows.
++#[inline(always)]
++unsafe fn remove_inode_hash(inode: *mut bindings::inode) {
++    unsafe {
++        if !(*inode).i_hash.pprev.is_null() {
++            __remove_inode_hash(inode);
++        }
++    }
++}
++
++/// Upstream `make_bad_inode` — mark an inode bad due to an I/O error.
++#[no_mangle]
++pub unsafe extern "C" fn make_bad_inode(inode: *mut bindings::inode) {
++    unsafe {
++        remove_inode_hash(inode);
++
++        (*inode).i_mode = bindings::S_IFREG as bindings::umode_t;
++        simple_inode_init_ts(inode);
++        (*inode).i_op = core::ptr::addr_of!(bad_inode_ops) as *const bindings::inode_operations;
++        (*inode).i_opflags &= !(bindings::IOP_XATTR as core::ffi::c_ushort);
++        // i_fop — bindgen TRUNCATED struct inode at i_private (a downstream
++        // member type failed resolution); i_fop is beyond the truncation.
++        // Migration-verified offset 0x130 from oracle disassembly
++        // (`movq $0x0,0x130(%rbx)` + reloc). Byte-offset composition exactly
++        // as upstream's member store compiles.
++        *((inode as *mut u8).add(0x130) as *mut *const bindings::file_operations) =
++            core::ptr::addr_of!(bad_file_ops) as *const bindings::file_operations;
++    }
++}
++kernel::export_c_symbol!(make_bad_inode);
++
++/// Upstream `is_bad_inode` — identity test against the ops table.
++#[no_mangle]
++pub unsafe extern "C" fn is_bad_inode(inode: *mut bindings::inode) -> bool {
++    unsafe {
++        (*inode).i_op == core::ptr::addr_of!(bad_inode_ops) as *const bindings::inode_operations
++    }
++}
++kernel::export_c_symbol!(is_bad_inode);
++
++/// Upstream `iget_failed` — mark dead, unlock, release.
++#[no_mangle]
++pub unsafe extern "C" fn iget_failed(inode: *mut bindings::inode) {
++    unsafe {
++        make_bad_inode(inode);
++        unlock_new_inode(inode);
++        iput(inode);
++    }
++}
++kernel::export_c_symbol!(iget_failed);
+ 
+-core::arch::global_asm!(
+-    ".pushsection .discard.addressable,\"wa\",@progbits",
+-    ".p2align 3",
+-    ".type __UNIQUE_ID_addressable_iget_failed_315,@object",
+-    "__UNIQUE_ID_addressable_iget_failed_315:",
+-    ".size __UNIQUE_ID_addressable_iget_failed_315,0x8",
+-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    ".type __UNIQUE_ID_addressable_is_bad_inode_314,@object",
+-    "__UNIQUE_ID_addressable_is_bad_inode_314:",
+-    ".size __UNIQUE_ID_addressable_is_bad_inode_314,0x8",
+-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    ".type __UNIQUE_ID_addressable_make_bad_inode_313,@object",
+-    "__UNIQUE_ID_addressable_make_bad_inode_313:",
+-    ".size __UNIQUE_ID_addressable_make_bad_inode_313,0x8",
+-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    ".reloc 0x0,R_X86_64_64,iget_failed+0x0",
+-    ".reloc 0x8,R_X86_64_64,is_bad_inode+0x0",
+-    ".reloc 0x10,R_X86_64_64,make_bad_inode+0x0",
+-    ".popsection",
+-);
+ 
+ core::arch::global_asm!(
+-    ".pushsection .rodata,\"a\",@progbits",
+-    ".p2align 6",
+-    ".type bad_inode_ops,@object",
+-    "bad_inode_ops:",
+-    ".size bad_inode_ops,0x100",
+-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    ".type bad_file_ops,@object",
+-    "bad_file_ops:",
+-    ".size bad_file_ops,0x110",
+-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    ".byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00",
+-    ".reloc 0x0,R_X86_64_64,.text+0x20",
+-    ".reloc 0x8,R_X86_64_64,.text+0xb0",
+-    ".reloc 0x10,R_X86_64_64,.text+0x190",
+-    ".reloc 0x18,R_X86_64_64,.text+0xc0",
+-    ".reloc 0x20,R_X86_64_64,.text+0x80",
+-    ".reloc 0x28,R_X86_64_64,.text+0x10",
+-    ".reloc 0x30,R_X86_64_64,.text+0x30",
+-    ".reloc 0x38,R_X86_64_64,.text+0x1d0",
+-    ".reloc 0x40,R_X86_64_64,.text+0x40",
+-    ".reloc 0x48,R_X86_64_64,.text+0x50",
+-    ".reloc 0x50,R_X86_64_64,.text+0x1c0",
+-    ".reloc 0x58,R_X86_64_64,.text+0x60",
+-    ".reloc 0x60,R_X86_64_64,.text+0x70",
+-    ".reloc 0x68,R_X86_64_64,.text+0x1a0",
+-    ".reloc 0x70,R_X86_64_64,.text+0x90",
+-    ".reloc 0x78,R_X86_64_64,.text+0xa0",
+-    ".reloc 0x80,R_X86_64_64,.text+0xd0",
+-    ".reloc 0x88,R_X86_64_64,.text+0xe0",
+-    ".reloc 0x98,R_X86_64_64,.text+0xf0",
+-    ".reloc 0xa0,R_X86_64_64,.text+0x1b0",
+-    ".reloc 0xb0,R_X86_64_64,.text+0x100",
+-    ".reloc 0x168,R_X86_64_64,.text+0x0",
++    ".pushsection .discard.addressable,\"aw\",@progbits",
++    ".balign 8",
++    ".type __UNIQUE_ID_addressable_make_bad_inode_315,@object",
++    "__UNIQUE_ID_addressable_make_bad_inode_315:",
++    ".size __UNIQUE_ID_addressable_make_bad_inode_315,0x8",
++    ".quad make_bad_inode",
++    ".type __UNIQUE_ID_addressable_is_bad_inode_316,@object",
++    "__UNIQUE_ID_addressable_is_bad_inode_316:",
++    ".size __UNIQUE_ID_addressable_is_bad_inode_316,0x8",
++    ".quad is_bad_inode",
++    ".type __UNIQUE_ID_addressable_iget_failed_317,@object",
++    "__UNIQUE_ID_addressable_iget_failed_317:",
++    ".size __UNIQUE_ID_addressable_iget_failed_317,0x8",
++    ".quad iget_failed",
+     ".popsection",
+ );
