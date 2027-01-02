@@ -293666,6 +293666,20 @@
    "tier": "source-level-genuine",
    "tier_upgrade_date": "2027-01-02",
    "paradigm": "source-level-rust"
+  },
+  {
+   "artifact_path": "kernel-rust/lib/kasprintf.c.rs",
+   "integrated_path": "lib/kasprintf_rust.rs",
+   "kind": "bulk-transcription",
+   "reference_obj": "lib/kasprintf.o",
+   "reference_obj_sha256": "1f6a4d37d4bb17c151fb7a06af5fb872f8929d68211e9ecdc7d9608076f80d71",
+   "sha256": "912060aa0d0c3ce4913894fc775bf921e30eaead9855e01bc3ec677094913167",
+   "source_path": "lib/kasprintf.c",
+   "verification": "source-level implementation; baseline kbuild compile warning-free; oracle symbols/undefined match; zero panic/unwrap relocations",
+   "wave": "c-lib",
+   "tier": "source-level-genuine",
+   "tier_upgrade_date": "2027-01-02",
+   "paradigm": "source-level-rust"
   }
  ],
  "control_files": {
@@ -295398,7 +295412,8 @@
   "0419-lib-zlib-deflate-syms-genuine-rust.patch",
   "0420-lib-is-single-threaded-genuine-rust.patch",
   "0421-lib-ts-kmp-genuine-rust.patch",
-  "0422-lib-ts-bm-genuine-rust.patch"
+  "0422-lib-ts-bm-genuine-rust.patch",
+  "0424-lib-kasprintf-genuine-rust.patch"
  ],
  "patch_touched_missing": [
   "lib/argv_split.c",
