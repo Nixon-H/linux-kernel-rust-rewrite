@@ -2036,7 +2036,7 @@ pub(crate) const ZAP_FLAG_UNMAP: c_uint = 1 << 1;
 pub(crate) const MM_SWAPENTS: usize = 2;
 
 /* gfp masks used by the fault paths. */
-pub(crate) const GFP_HIGHUSER_MOVABLE: c_uint = 0x1000c0;
+pub(crate) const GFP_HIGHUSER_MOVABLE: c_uint = 0x100cca; /* oracle-decoded: both copy and fault alloc paths carry this immediate */
 pub(crate) const __GFP_ZERO: c_uint = 0x100;
 pub(crate) const __GFP_IO: c_uint = 0x40;
 pub(crate) const __GFP_FS: c_uint = 0x80;
@@ -3584,9 +3584,9 @@ unsafe extern "C" {
     pub(crate) fn memcpy_fromio(dst: *mut c_void, src: *const c_void, len: c_ulong);
     pub(crate) fn rep_movs_alternative(to: *mut c_void, from: *const c_void, len: c_uint) -> c_ulong;
     pub(crate) fn __clear_pages_unrolled(page: *mut c_void, len: c_uint);
-    pub(crate) fn expand_stack(vma: *mut bindings::vm_area_struct, addr: c_ulong) -> c_int;
+    pub(crate) fn expand_stack(mm: *mut bindings::mm_struct, addr: c_ulong) -> *mut bindings::vm_area_struct;
     pub(crate) fn file_update_time(file: *mut bindings::file);
-    pub(crate) fn get_user_pages_remote(mm: *mut bindings::mm_struct, start: c_ulong, nr: c_ulong, flags: c_uint, pages: *mut *mut bindings::page, vmas: *mut *mut bindings::vm_area_struct, locked: *mut c_int) -> c_long;
+    pub(crate) fn get_user_pages_remote(mm: *mut bindings::mm_struct, start: c_ulong, nr: c_ulong, flags: c_uint, pages: *mut *mut bindings::page, locked: *mut c_int) -> c_long;
     pub(crate) fn get_task_mm(task: *mut bindings::task_struct) -> *mut bindings::mm_struct;
     pub(crate) fn mmput(mm: *mut bindings::mm_struct);
     pub(crate) fn unlink_file_vma_batch_init(batch: *mut c_void);

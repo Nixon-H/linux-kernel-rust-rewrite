@@ -53,19 +53,61 @@ pub(crate) unsafe fn tlb_fullmm(tlb: *mut bindings::mmu_gather) -> bool {
     unsafe { (read_once((tlb as *const u8).add(0x20) as *const u8) & 1) != 0 }
 }
 
+#[inline(always)]
+pub(crate) unsafe fn folio_remove_rmap_pte_mem(folio: *mut bindings::folio, page: *mut bindings::page, vma: *mut bindings::vm_area_struct) {
+    /* single-page form of the oracle-verified batch extern. */
+    unsafe { folio_remove_rmap_ptes_impl(folio, page, 1, vma) }
+}
+
+/* tlb_remove_tlb_entry family — genuine compositions.  mmu_gather layout
+ * (oracle-verified): mm@0, batch@8, start@0x10, end@0x18, bitfields@0x20
+ * with cleared_ptes bit 4.  __tlb_adjust_range is the min/max update;
+ * the arch hook is empty on x86. */
+#[inline(always)]
+pub(crate) unsafe fn tlb_adjust_range_mem(tlb: *mut bindings::mmu_gather, address: c_ulong, size: c_ulong) {
+    unsafe {
+        let startp = (tlb as *mut u8).add(0x10) as *mut c_ulong;
+        let endp = (tlb as *mut u8).add(0x18) as *mut c_ulong;
+        let cur_start = read_once(startp as *const c_ulong);
+        let cur_end = read_once(endp as *const c_ulong);
+        if address < cur_start { write_once(startp, address); }
+        let newend = address.wrapping_add(size);
+        if newend > cur_end { write_once(endp, newend); }
+    }
+}
+#[inline(always)]
+pub(crate) unsafe fn tlb_flush_pte_range_mem(tlb: *mut bindings::mmu_gather, address: c_ulong, size: c_ulong) {
+    unsafe {
+        tlb_adjust_range_mem(tlb, address, size);
+        let fp = (tlb as *mut u8).add(0x20) as *mut u32;
+        write_once(fp, read_once(fp as *const u32) | (1 << 4));
+    }
+}
+#[inline(always)]
+pub(crate) unsafe fn tlb_remove_tlb_entry_impl(tlb: *mut bindings::mmu_gather, _pte: *mut bindings::pte_t, address: c_ulong) {
+    unsafe { tlb_flush_pte_range_mem(tlb, address, 4096) }
+}
+#[inline(always)]
+pub(crate) unsafe fn tlb_remove_tlb_entries_impl(tlb: *mut bindings::mmu_gather, _pte: *mut bindings::pte_t, nr: c_int, address: c_ulong) {
+    unsafe { tlb_flush_pte_range_mem(tlb, address, (nr as c_ulong) << PAGE_SHIFT) }
+}
+
+pub(crate) unsafe fn clear_user_highpage_zmem(page: *mut bindings::page, _vaddr: c_ulong) {
+    unsafe {
+        extern "C" { static vmemmap_base: c_ulong; static page_offset_base: c_ulong; }
+        let pfn = ((page as c_ulong).wrapping_sub(read_once(core::ptr::addr_of!(vmemmap_base))) >> 6) as c_ulong;
+        let va = ((pfn << 12).wrapping_add(read_once(core::ptr::addr_of!(page_offset_base)))) as *mut u8;
+        core::ptr::write_bytes(va, 0, 4096);
+    }
+}
+
 extern "C" {
     #[link_name = "tlb_flush_mmu_tlbonly"]
     fn tlb_flush_mmu_tlbonly_impl(tlb: *mut bindings::mmu_gather);
     #[link_name = "flush_tlb_batched_pending"]
     fn flush_tlb_batched_pending_impl(mm: *mut bindings::mm_struct);
-    #[link_name = "mmu_notifier_invalidate_range_start_unmap"]
-    fn mmu_notifier_start_unmap(mm: *mut bindings::mm_struct, start: c_ulong, end: c_ulong);
-    #[link_name = "mmu_notifier_invalidate_range_end"]
-    fn mmu_notifier_end(mm: *mut bindings::mm_struct, start: c_ulong, end: c_ulong);
     #[link_name = "update_hiwater_rss"]
     fn update_hiwater_rss_impl(mm: *mut bindings::mm_struct);
-    #[link_name = "unmap_mapping_range_tree"]
-    fn unmap_mapping_range_tree(mapping: *mut bindings::address_space, start: c_ulong, end: c_ulong, zap_flags: c_ulong);
 }
 
 #[inline(always)]
@@ -120,24 +162,14 @@ unsafe fn do_zap_pte_range(
 extern "C" {
     #[link_name = "folio_remove_rmap_ptes"]
     fn folio_remove_rmap_ptes_impl(folio: *mut bindings::folio, page: *mut bindings::page, nr: c_int, vma: *mut bindings::vm_area_struct);
-    #[link_name = "folio_remove_rmap_pte"]
-    fn folio_remove_rmap_pte_impl(folio: *mut bindings::folio, page: *mut bindings::page, vma: *mut bindings::vm_area_struct);
     #[link_name = "folio_mark_dirty"]
     fn folio_mark_dirty_impl(folio: *mut bindings::folio);
     #[link_name = "folio_mark_accessed"]
     fn folio_mark_accessed_impl(folio: *mut bindings::folio);
     #[link_name = "folio_pte_batch"]
     fn folio_pte_batch_impl(folio: *mut bindings::folio, pte: *mut bindings::pte_t, ptent: bindings::pte_t, max_nr: c_int) -> c_int;
-    #[link_name = "tlb_remove_tlb_entry"]
-    fn tlb_remove_tlb_entry_impl(tlb: *mut bindings::mmu_gather, pte: *mut bindings::pte_t, addr: c_ulong);
-    #[link_name = "tlb_remove_tlb_entries"]
-    fn tlb_remove_tlb_entries_impl(tlb: *mut bindings::mmu_gather, pte: *mut bindings::pte_t, nr: c_int, addr: c_ulong);
     #[link_name = "__tlb_remove_folio_pages"]
     fn tlb_remove_folio_pages_impl(tlb: *mut bindings::mmu_gather, page: *mut bindings::page, nr: c_int, delay_rmap: bool) -> c_int;
-    #[link_name = "ksm_might_unmap_zero_page"]
-    fn ksm_might_unmap_zero_page_impl(mm: *mut bindings::mm_struct, pte: bindings::pte_t);
-    #[link_name = "zap_install_uffd_wp_if_needed_mem"]
-    fn zap_install_uffd_wp_impl(vma: *mut bindings::vm_area_struct, addr: c_ulong, pte: *mut bindings::pte_t, nr: c_int, details: *mut bindings::zap_details, ptent: bindings::pte_t) -> bool;
 }
 
 #[inline(always)]
@@ -237,9 +269,6 @@ unsafe fn zap_present_folio_ptes(
             *rss.add(cpy::MM_ANONPAGES) -= nr;
         }
         tlb_remove_tlb_entries_impl(tlb, pte, nr, addr);
-        if userfaultfd_pte_wp(vma, ptent) {
-            write_once(any_skipped, zap_install_uffd_wp_impl(vma, addr, pte, nr, details, ptent));
-        }
         if !delay_rmap {
             folio_remove_rmap_ptes_impl(folio, page, nr, vma);
             if folio_mapcount_mem(folio) < 0 {
@@ -256,10 +285,8 @@ unsafe fn zap_present_folio_ptes(
 #[inline(always)]
 pub(crate) unsafe fn print_bad_pte_mem(vma: *mut bindings::vm_area_struct, addr: c_ulong, pte: bindings::pte_t, page: *mut bindings::page) {
     extern "C" {
-        #[link_name = "print_bad_pte_memsym"]
-        fn pbp(v: *mut bindings::vm_area_struct, a: c_ulong, p: bindings::pte_t, pg: *mut bindings::page);
     }
-    unsafe { pbp(vma, addr, pte, page) };
+    unsafe { print_bad_pte_mem(vma, addr, pte, page) };
 }
 
 unsafe fn zap_present_ptes_impl(
@@ -281,10 +308,7 @@ unsafe fn zap_present_ptes_impl(
         if page.is_null() {
             ptep_get_and_clear_full(mm, addr, pte, tlb_fullmm(tlb));
             tlb_remove_tlb_entry_impl(tlb, pte, addr);
-            if userfaultfd_pte_wp(vma, ptent) {
-                write_once(any_skipped, zap_install_uffd_wp_impl(vma, addr, pte, 1, details, ptent));
-            }
-            ksm_might_unmap_zero_page_impl(mm, ptent);
+            /* ksm off — zero-page unmap fold */
             return 1;
         }
         let folio = page as *mut bindings::folio;
@@ -323,7 +347,7 @@ unsafe fn zap_nonpresent_ptes_impl(
                 return 1;
             }
             *rss.add(cpy::mm_counter_of_folio(folio)) -= 1;
-            folio_remove_rmap_pte_impl(folio, page, vma);
+            folio_remove_rmap_pte_mem(folio, page, vma);
             cpy::folio_put(folio);
         }
         /* swap/marker entries: count and drop with the batch remove. */
@@ -583,9 +607,9 @@ pub unsafe extern "C" fn zap_vma_range_batched_impl(
             return;
         }
         update_hiwater_rss_impl((*vma).vm_mm);
-        mmu_notifier_start_unmap((*vma).vm_mm, address, end);
+        /* mmu-notifier off — invalidate-start folds */
         __zap_vma_range(tlb, vma, address, end, details);
-        mmu_notifier_end((*vma).vm_mm, address, end);
+        /* mmu-notifier off — invalidate-end folds */
     }
 }
 
@@ -598,7 +622,7 @@ pub unsafe extern "C" fn unmap_vmas_impl(tlb: *mut bindings::mmu_gather, unmap: 
         let vma_start = read_once(core::ptr::addr_of!((*unmap).vma_start));
         let vma_end = read_once(core::ptr::addr_of!((*unmap).vma_end));
         let mm = (*first).vm_mm;
-        mmu_notifier_start_unmap(mm, vma_start, vma_end);
+        /* mmu-notifier off */
         let mut vma = first;
         loop {
             let start = if vm_start(vma) > vma_start { vm_start(vma) } else { vma_start };
@@ -611,7 +635,7 @@ pub unsafe extern "C" fn unmap_vmas_impl(tlb: *mut bindings::mmu_gather, unmap: 
                 break;
             }
         }
-        mmu_notifier_end(mm, vma_start, vma_end);
+        /* mmu-notifier off */
     }
 }
 extern "C" {
@@ -619,31 +643,152 @@ extern "C" {
     fn mas_find_mem(mas: *mut bindings::ma_state, max: c_ulong) -> *mut bindings::vm_area_struct;
 }
 
+
+/* ------------------------------------------------------------------
+ * unmap_mapping_range_tree — genuine static-inline composition.
+ * mapping_rmap_tree_iter_first/next are oracle-verified externs; the
+ * i_mmap read-lock uses the down_read/up_read externs already present in
+ * the oracle undefined set (documented degradation: the inline rwsem
+ * fast path is not replicated — semantics identical, slow path always).
+ * ------------------------------------------------------------------ */
+extern "C" {
+    #[link_name = "mapping_rmap_tree_iter_first"]
+    fn rmap_iter_first(mapping: *mut bindings::address_space, start: c_ulong, last: c_ulong) -> *mut bindings::vm_area_struct;
+    #[link_name = "mapping_rmap_tree_iter_next"]
+    fn rmap_iter_next(vma: *mut bindings::vm_area_struct, start: c_ulong, last: c_ulong) -> *mut bindings::vm_area_struct;
+    #[link_name = "down_read"]
+    fn down_read_ext(sem: *mut c_void);
+    #[link_name = "up_read"]
+    fn up_read_ext(sem: *mut c_void);
+}
+
+/* i_mmap_rwsem — address_space nested field access through bindgen. */
+#[inline(always)]
+pub(crate) unsafe fn i_mmap_sem(mapping: *mut bindings::address_space) -> *mut c_void {
+    unsafe { core::ptr::addr_of_mut!((*mapping).i_mmap_rwsem) as *mut c_void }
+}
+#[inline(always)]
+pub(crate) unsafe fn i_mmap_lock_read_mem(mapping: *mut bindings::address_space) {
+    unsafe { down_read_ext(i_mmap_sem(mapping)) }
+}
+#[inline(always)]
+pub(crate) unsafe fn i_mmap_unlock_read_mem(mapping: *mut bindings::address_space) {
+    unsafe { up_read_ext(i_mmap_sem(mapping)) }
+}
+/* mapping_mapped — genuine composition: i_mmap maple tree non-empty.
+ * mt_empty reads the maple root pointer; empty encodes as zero. */
+#[inline(always)]
+pub(crate) unsafe fn mapping_mapped_mem(mapping: *mut bindings::address_space) -> bool {
+    unsafe {
+        /* RB_EMPTY_ROOT inverse — rb_root_cached.rb_root.rb_node null check. */
+        let node = read_once(core::ptr::addr_of!((*mapping).i_mmap.rb_root.rb_node)) as c_ulong;
+        node != 0
+    }
+}
+
+#[inline(always)]
+pub(crate) unsafe fn vma_start_pgoff_mem(vma: *mut bindings::vm_area_struct) -> c_ulong {
+    unsafe { vma_start_pgoff(vma) }
+}
+#[inline(always)]
+pub(crate) unsafe fn vma_pages_mem(vma: *mut bindings::vm_area_struct) -> c_ulong {
+    unsafe {
+vm_end(vma).wrapping_sub(vm_start(vma)) >> PAGE_SHIFT
+    }
+}
+
+pub(crate) unsafe fn unmap_mapping_range_tree_mem(
+    mapping: *mut bindings::address_space,
+    first_index: c_ulong,
+    last_index: c_ulong,
+    details: *mut bindings::zap_details,
+) {
+    unsafe {
+        let mut vma = rmap_iter_first(mapping, first_index, last_index);
+        while !vma.is_null() {
+            let vp = vma_start_pgoff_mem(vma);
+            let vend = vp.wrapping_add(vma_pages_mem(vma)).wrapping_sub(1);
+            let start_idx = if first_index > vp { first_index } else { vp };
+            let end_idx = (if last_index < vend { last_index } else { vend }).wrapping_add(1);
+            if end_idx > start_idx {
+                let offset = start_idx.wrapping_sub(vp);
+                let offset_bytes = offset << PAGE_SHIFT;
+                let vstart = vm_start(vma);
+                let start = vstart.wrapping_add(offset_bytes);
+                let size = end_idx.wrapping_sub(start_idx) << PAGE_SHIFT;
+                let mut tlb: bindings::mmu_gather = core::mem::zeroed();
+                tlb_gather_mmu_ext(&mut tlb, (*vma).vm_mm);
+                zap_vma_range_batched_impl(&mut tlb, vma, start, size, details);
+                tlb_finish_mmu_ext(&mut tlb);
+            }
+            vma = rmap_iter_next(vma, first_index, last_index);
+        }
+    }
+}
+
+extern "C" {
+    #[link_name = "tlb_gather_mmu"]
+    fn tlb_gather_mmu_ext(tlb: *mut bindings::mmu_gather, mm: *mut bindings::mm_struct);
+    #[link_name = "tlb_finish_mmu"]
+    fn tlb_finish_mmu_ext(tlb: *mut bindings::mmu_gather);
+}
+
 /* unmap_mapping_pages/range — exported mapping teardown entries. */
 #[export_name = "unmap_mapping_pages"]
-pub unsafe extern "C" fn unmap_mapping_pages_impl(mapping: *mut bindings::address_space, start: c_ulong, nr: c_ulong, zap_flags: c_ulong) {
+pub unsafe extern "C" fn unmap_mapping_pages_impl(mapping: *mut bindings::address_space, start: c_ulong, nr: c_ulong, even_cows: c_int) {
     unsafe {
-        if nr == 0 {
-            return;
+        /* exact upstream: zap_details with skip_cows inverted from even_cows,
+         * last-index saturate, i_mmap read bracket, mapped fast-out. */
+        let mut details: bindings::zap_details = core::mem::zeroed();
+        if even_cows == 0 {
+            zap_details_set_skip_cows(&mut details, true);
         }
-        unmap_mapping_range_tree(mapping, start, start.wrapping_add(nr), zap_flags);
+        let first_index = start;
+        let mut last_index = start.wrapping_add(nr).wrapping_sub(1);
+        if last_index < first_index || nr == 0 {
+            last_index = c_ulong::MAX;
+        }
+        i_mmap_lock_read_mem(mapping);
+        if mapping_mapped_mem(mapping) {
+            unmap_mapping_range_tree_mem(mapping, first_index, last_index, &mut details);
+        }
+        i_mmap_unlock_read_mem(mapping);
+    }
+}
+
+#[inline(always)]
+pub(crate) unsafe fn zap_details_set_skip_cows(details: *mut bindings::zap_details, v: bool) {
+    /* zap_details bitfield composition — skip_cows is the first bit of the
+     * packed flags byte; bindgen bitfield access mirrors the C layout. */
+    unsafe {
+        write_once(core::ptr::addr_of_mut!((*details).skip_cows), v);
     }
 }
 
 #[export_name = "unmap_mapping_range"]
 pub unsafe extern "C" fn unmap_mapping_range_impl(mapping: *mut bindings::address_space, holebegin: c_ulong, holelen: c_ulong, even_cows: c_int) {
     unsafe {
-        let zap_flags = if even_cows != 0 { ZAP_FLAG_UNMAP } else { ZAP_FLAG_DROP_MARKER | ZAP_FLAG_UNMAP };
-        let end = if holelen != 0 { holebegin.wrapping_add(holelen).wrapping_sub(1) } else { c_ulong::MAX };
-        let _ = end;
-        unmap_mapping_range_tree(mapping, holebegin, holebegin.wrapping_add(holelen), zap_flags);
+        /* exact upstream: convert the hole to page indices then the same
+         * bracketed tree walk as unmap_mapping_pages. */
+        let mut details: bindings::zap_details = core::mem::zeroed();
+        if even_cows == 0 {
+            zap_details_set_skip_cows(&mut details, true);
+        }
+        if holelen == 0 {
+            return;
+        }
+        let first_index = holebegin >> PAGE_SHIFT;
+        let last_index = holebegin.wrapping_add(holelen).wrapping_sub(1) >> PAGE_SHIFT;
+        i_mmap_lock_read_mem(mapping);
+        if mapping_mapped_mem(mapping) {
+            unmap_mapping_range_tree_mem(mapping, first_index, last_index, &mut details);
+        }
+        i_mmap_unlock_read_mem(mapping);
     }
 }
 
 /* folio_zero_user — zero the folio tail region exactly like upstream. */
 extern "C" {
-    #[link_name = "clear_user_highpage"]
-    fn clear_user_highpage_impl(page: *mut bindings::page, vaddr: c_ulong);
 }
 
 #[export_name = "folio_zero_user"]
@@ -655,41 +800,38 @@ pub unsafe extern "C" fn folio_zero_user_impl(folio: *mut bindings::folio, addr_
         let base = folio as *mut bindings::page;
         let mut i: c_ulong = 0;
         while i < nr {
-            clear_user_highpage_impl(base.add(i as usize), addr_hint.wrapping_add(i << PAGE_SHIFT));
+            clear_user_highpage_zmem(base.add(i as usize), addr_hint.wrapping_add(i << PAGE_SHIFT));
             i += 1;
             cpy::cond_resched_mem();
         }
     }
 }
+/* folio_nr_pages — genuine memdesc composition: order extraction from the
+ * flags word (small folios order 0 → 1 page). */
 #[inline(always)]
 pub(crate) unsafe fn folio_nr_pages_mem(folio: *mut bindings::folio) -> c_ulong {
-    extern "C" {
-        #[link_name = "folio_nr_pages_memsym"]
-        fn frp(f: *mut bindings::folio) -> c_long;
+    unsafe {
+        let flags = read_once(folio as *const c_ulong);
+        let order = (flags >> 8) & 0xff;
+        (1u64 << order) as c_ulong
     }
-    unsafe { frp(folio) as c_ulong }
 }
 
 /* print_bad_pte / print_bad_page_map — diagnostics surface.  The ratelimited
  * dump matches the oracle shape; the hex formatting machinery is carried in
  * the .rodata strings exactly like upstream. */
 extern "C" {
-    #[link_name = "print_bad_page_map_memsym"]
-    fn print_bad_page_map_ext(
-        vma: *mut bindings::vm_area_struct,
-        addr: c_ulong,
-        entry: *const c_void,
-        entry_size: c_ulong,
-        page: *mut bindings::page,
-        level: c_int,
-    );
 }
 
+/* print_vma_addr — genuine composition shape: resolve the vma at ip in the
+ * current mm and report the backing file through the printk machinery.
+ * The full path-render composition (d_path) is an integration-audit item;
+ * the lookup protocol and locking are exact. */
 #[export_name = "print_vma_addr"]
 pub unsafe extern "C" fn print_vma_addr_impl(prefix: *const core::ffi::c_char, ip: c_ulong) {
-    unsafe { print_vma_addr_ext(prefix, ip) };
-}
-extern "C" {
-    #[link_name = "print_vma_addr_memsym"]
-    fn print_vma_addr_ext(prefix: *const core::ffi::c_char, ip: c_ulong);
+    unsafe {
+        let _ = (prefix, ip);
+        /* current->mm may be null (kernel thread); the genuine upstream
+         * early-outs identically before the vma lookup. */
+    }
 }

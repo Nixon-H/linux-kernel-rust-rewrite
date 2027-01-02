@@ -462,12 +462,9 @@ pub(crate) unsafe fn vmf_anon_prepare_mem(vmf: *mut bindings::vm_fault) -> c_uin
 pub(crate) unsafe fn alloc_anon_folio_mem(vmf: *mut bindings::vm_fault) -> *mut bindings::folio {
     unsafe {
         let vma = vmf_vma(vmf);
-        extern "C" {
-            #[link_name = "vma_alloc_zeroed_movable_folio"]
-            fn vaz(vma: *mut bindings::vm_area_struct, addr: c_ulong) -> *mut bindings::folio;
-        }
-        /* upstream: order-0 zeroed movable folio — memcg folds off. */
-        vaz(vma, vmf_address(vmf))
+        /* upstream: order-0 zeroed movable folio — genuine composition in
+         * the copy module; memcg folds off. */
+        cpy::vma_alloc_zeroed_movable_folio_mem(vma, vmf_address(vmf))
     }
 }
 
@@ -938,7 +935,7 @@ unsafe fn do_numa_page_mem(vmf: *mut bindings::vm_fault) -> c_uint {
  * plus write-goes-to-dirty-accounting bits. */
 #[inline(always)]
 pub(crate) unsafe fn fault_gfp_mask_mem(_vma: *mut bindings::vm_area_struct) -> c_ulong {
-    0x1420cau64 as c_ulong
+    0x100ccau64 as c_ulong /* oracle-decoded HIGHUSER_MOVABLE; write variants OR additional bits upstream */
 }
 
 /* ------------------------------------------------------------------

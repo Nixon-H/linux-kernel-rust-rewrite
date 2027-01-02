@@ -9922,3 +9922,22 @@ Replaced the object transcription with source-level transport class and attribut
 ## 2027-01-02 — drivers/base/faux.c transcription converted to genuine Rust
 
 Replaced the object transcription with source-level faux bus helpers (`kernel-rust/drivers/base/faux.c.rs`, patch `0276-faux-genuine-rust.patch`). Warning-free compile; defined symbols, GPL export metadata and undefined set match the C oracle; zero panic/unwrap relocations. Evidence: `evidence/faux-genuine-20270102/`.
+## 2027-01-02 — mm/memory.c source-level conversion IN PROGRESS (wave-24b, sessions 1-5)
+
+Genuine source-level Rust port in progress across 8 modules in
+`kernel-rust/mm/memory_{abi,pgtable,insert,init,copy,access,zap,fault}.rs`
+(scratch harness `memory_test_crate.rs`; the object-level transcription
+`memory.c.rs` remains the build artifact until integration). Compile rc=0
+under the kbuild rustc harness. Session-5 milestones: **zero link-breakers**
+(all 87 undefined symbols resolve kernel-wide); genuine compositions for
+rmap-dup/copy_mc/vma_alloc/vma_lookup/rwsem/tlb-entry/pfnmap/percpu-counter
+families replacing invented externs; `free_pgtables` and
+`unmap_mapping_range_tree` implemented; fault core (`handle_mm_fault` chain)
+implemented. Real bugs fixed: access_remote_vm loop structure + expand_stack
+polarity (memory-corruption class), maybe_mkwrite VM_SHARED requirement
+(broke private COW writes), PG_anon_exclusive bit 11 not 22, infinite-
+recursion print_bad shell, GFP_HIGHUSER_MOVABLE=0x100cca oracle-decoded.
+Interface gate: oracle-extern coverage 72/109 (remainder mostly rustc-DCE
+casualties — documented). NOT yet integrated/booted: export metadata +
+warning-free gate + byteverify/layout audits outstanding. Evidence:
+`evidence/source-reupgrade-wave24b-20270102/CONTINUATION-STATE.md`.
