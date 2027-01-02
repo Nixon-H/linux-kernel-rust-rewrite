@@ -9,7 +9,7 @@
 
 use core::ffi::c_void;
 use kernel::bindings;
-use kernel::ffi::{c_int, c_ulong};
+use kernel::ffi::{c_int, c_ulong, c_char};
 
 use super::memory_abi as abi;
 use abi::*;
@@ -140,4 +140,57 @@ core::arch::global_asm!(
     ".byte 71,80,76,0,0,0,0,0,0,0,0,0,0,0,0,0",
     ".reloc __export_symbol_access_process_vm+0x8,R_X86_64_64,access_process_vm",
     ".popsection",
+);
+
+/* ------------------------------------------------------------------
+ * init machinery — oracle-decoded exact forms.
+ * init_mm_sysctl degenerates to return-0 in this config (the sysctl
+ * registration is compiled out); disable_randmaps clears
+ * randomize_va_space and returns 1.  Both live in .init.text.
+ * ------------------------------------------------------------------ */
+
+#[inline(never)]
+#[link_section = ".init.text"]
+pub unsafe fn init_mm_sysctl_impl() -> c_int {
+    0
+}
+
+#[inline(never)]
+#[link_section = ".init.text"]
+pub unsafe fn disable_randmaps_impl(_s: *mut c_char) -> c_int {
+    unsafe {
+        write_once(core::ptr::addr_of_mut!(randomize_va_space), 0);
+    }
+    1
+}
+
+/* Section emission — oracle-exact:
+ * .initcall4.init: 4-byte PC32 new-style initcall record pointing at
+ *   init_mm_sysctl_impl, labeled with the oracle symbol name.
+ * .init.setup: struct obs_kernel_param — str="norandmaps" (.init.rodata+0),
+ *   setup=disable_randmaps, early/flags zero; 0x18 bytes, align 8. */
+core::arch::global_asm!(
+    ".pushsection .initcall4.init,\"a\",@progbits",
+    ".globl __initcall__kmod_memory__502_144_init_mm_sysctl4",
+    ".type __initcall__kmod_memory__502_144_init_mm_sysctl4,@object",
+    "__initcall__kmod_memory__502_144_init_mm_sysctl4:",
+    ".reloc .,R_X86_64_PC32,{initfn}",
+    ".long 0",
+    ".size __initcall__kmod_memory__502_144_init_mm_sysctl4,4",
+    ".popsection",
+    ".pushsection .init.rodata,\"a\",@progbits",
+    ".globl __setup_str_norandmaps_mem",
+    "__setup_str_norandmaps_mem:",
+    ".asciz \"norandmaps\"",
+    ".popsection",
+    ".pushsection .init.setup,\"a\",@progbits",
+    ".balign 8",
+    ".globl __setup_norandmaps_mem",
+    "__setup_norandmaps_mem:",
+    ".quad __setup_str_norandmaps_mem",
+    ".quad {setupfn}",
+    ".quad 0",
+    ".popsection",
+    initfn = sym init_mm_sysctl_impl,
+    setupfn = sym disable_randmaps_impl,
 );
